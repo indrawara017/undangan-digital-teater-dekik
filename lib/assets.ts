@@ -83,17 +83,26 @@ export function getGlobalAssetUrl(path: string, cacheBust?: number | string): st
   return cacheBust ? `${url}?t=${cacheBust}` : url;
 }
 
-/**
- * Mengonversi judul pementasan atau teks menjadi slug URL yang bersih dan terstandarisasi.
- * Menghindari perbedaan regex di berbagai halaman.
- */
-export function getEventSlug(titleOrEvent: { title: string } | string): string {
-  const title = typeof titleOrEvent === 'string' ? titleOrEvent : titleOrEvent?.title || '';
-  return title
+export function slugifyText(value: string): string {
+  return (value || '')
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)+/g, '');
+}
+
+/**
+ * Mengonversi pementasan atau teks judul menjadi slug URL yang bersih dan terstandarisasi.
+ * Jika objek event sudah memiliki kolom `slug` persisten, nilai tersebut diprioritaskan.
+ */
+export function getEventSlug(
+  titleOrEvent: { title: string; slug?: string | null } | string
+): string {
+  if (typeof titleOrEvent !== 'string' && titleOrEvent?.slug?.trim()) {
+    return titleOrEvent.slug.trim();
+  }
+  const title = typeof titleOrEvent === 'string' ? titleOrEvent : titleOrEvent?.title || '';
+  return slugifyText(title);
 }
 
 /**

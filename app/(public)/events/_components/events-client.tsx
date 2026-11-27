@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { ArrowRight, Calendar, MapPin, Ticket } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
-import { isPublicEventReadyToOrder, isPublicEventUpcoming, orderPublicEvents, type PublicEvent } from '@/lib/public-events';
+import {
+  isPublicEventReadyToOrder,
+  isPublicEventUpcoming,
+  orderPublicEvents,
+  type PublicEvent,
+} from '@/lib/public-events';
 import { Spotify, Youtube } from '@/app/components/icons/SocialIcons';
 
 interface EventItem extends PublicEvent {
@@ -19,80 +23,176 @@ interface EventItem extends PublicEvent {
 function formatDate(dateStr?: string | null) {
   if (!dateStr) return 'Segera';
   return new Date(dateStr).toLocaleDateString('id-ID', {
-    weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
   });
 }
 
-export function EventsClient({ events, referenceTime }: { events: EventItem[]; referenceTime: number }) {
+export function EventsClient({
+  events,
+  referenceTime,
+}: {
+  events: EventItem[];
+  referenceTime: number;
+}) {
   const orderedEvents = orderPublicEvents(events, referenceTime);
-  const readyEvents = orderedEvents.filter((event) => isPublicEventReadyToOrder(event, referenceTime));
+  const activeEvents = orderedEvents.filter((ev) =>
+    isPublicEventUpcoming(ev, referenceTime)
+  );
+  const pastEvents = orderedEvents.filter(
+    (ev) => !isPublicEventUpcoming(ev, referenceTime)
+  );
+
+  const showcaseEvents = activeEvents.length > 0 ? activeEvents : orderedEvents;
 
   return (
-    <div className="min-h-screen py-8 sm:py-16">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <header className="text-center mb-9 sm:mb-12">
-          <p className="text-xs font-mono tracking-[0.3em] text-primary uppercase mb-3">Jadwal Panggung</p>
-          <h1 className="font-cinzel text-2xl sm:text-4xl font-bold text-white tracking-tight">Pementasan Teater Dekik</h1>
-          <p className="text-sm text-neutral-400 max-w-xl mx-auto mt-3 leading-relaxed">
-            Seluruh pementasan kami, dengan jadwal yang tiketnya tersedia ditempatkan paling awal.
-          </p>
-        </header>
-
-        {readyEvents.length > 0 && (
-          <div className="mb-6 sm:mb-8 flex items-center justify-between gap-4 rounded-xl border border-primary/30 bg-primary-soft px-4 py-3">
-            <div className="flex items-center gap-2 text-sm text-primary font-medium"><Ticket className="w-4 h-4 shrink-0" />Tiket tersedia untuk {readyEvents.length} pementasan</div>
-            <span className="text-xs text-primary/80 hidden sm:block">Pilih pementasan untuk memesan</span>
+    <div className="min-h-screen">
+      {/* Silo /whats-on Dark Season Header */}
+      <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-14 sm:pb-20 px-4 sm:px-8 border-b border-stage-noir-line">
+        <div className="max-w-6xl mx-auto flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+          <div>
+            <p className="text-micro font-mono tracking-[0.24em] text-primary uppercase mb-3">
+              Musim Pementasan
+            </p>
+            <h1 className="text-[clamp(2rem,5.5vw,3.75rem)] font-extrabold uppercase tracking-tight leading-[0.95]">
+              Jadwal &amp;
+              <br />
+              <span className="font-serif-editorial italic font-normal lowercase">
+                repertoar panggung
+              </span>
+            </h1>
+            <p className="text-sm sm:text-base text-stage-noir-muted max-w-xl mt-5 leading-relaxed">
+              Pilih pertunjukan untuk membaca sinopsis, melihat jajaran pemeran, dan memesan tiket resmi Teater Dekik.
+            </p>
           </div>
-        )}
 
-        {orderedEvents.length === 0 ? (
-          <div className="text-center py-20"><p className="text-neutral-500 text-sm">Belum ada pementasan yang dipublikasikan.</p></div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {orderedEvents.map((event, index) => {
-              const upcoming = isPublicEventUpcoming(event, referenceTime);
-              const readyToOrder = isPublicEventReadyToOrder(event, referenceTime);
-              const status = readyToOrder ? 'Tiket tersedia' : upcoming ? 'Segera hadir' : 'Selesai';
+          <Link
+            href="/tentang"
+            className="inline-flex w-fit items-center gap-2 px-6 py-2.5 rounded-pill border border-stage-noir-ink text-xs font-semibold uppercase tracking-[0.16em] text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors shrink-0"
+          >
+            <span>Tentang Komunitas</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </section>
 
-              return (
-                <motion.div key={event.id} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05, duration: 0.4 }}>
+      {/* Main Clean Editorial 2-Column Playbill Grid */}
+      <section className="bg-paper text-paper-ink py-14 sm:py-20 px-4 sm:px-8">
+        <div className="max-w-6xl mx-auto">
+          {orderedEvents.length === 0 ? (
+            <div className="py-20 text-center border-y border-paper-line text-paper-muted text-sm">
+              Belum ada pementasan yang dipublikasikan.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 md:gap-x-8 gap-y-10 sm:gap-y-14">
+              {showcaseEvents.map((event) => {
+                const readyToOrder = isPublicEventReadyToOrder(event, referenceTime);
+                const upcoming = isPublicEventUpcoming(event, referenceTime);
+                const status = readyToOrder
+                  ? 'Tiket Tersedia'
+                  : upcoming
+                    ? 'Segera Hadir'
+                    : 'Arsip';
+
+                return (
                   <Link
-                    href={'/events/' + getEventSlug(event.title)}
-                    className={'group block h-full bg-neutral-950/60 border rounded-2xl overflow-hidden transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ' + (readyToOrder ? 'border-primary/50 hover:border-primary' : 'border-neutral-800/60 hover:border-neutral-700/80')}
+                    key={event.id}
+                    href={`/events/${getEventSlug(event)}`}
+                    className="group flex flex-col focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
                   >
-                    <div className="relative h-48 bg-gradient-to-br from-neutral-900 to-neutral-950 flex items-center justify-center overflow-hidden">
-                      <img src={getEventPosterUrl(event.id)} alt={event.title} className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:opacity-85 group-hover:scale-105 transition-all duration-500" onError={(error) => { error.currentTarget.style.display = 'none'; }} />
-                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-black/40 to-transparent z-10" />
-                      <h2 className="relative z-20 font-cinzel text-xl sm:text-2xl font-bold text-white/95 text-center px-6 drop-shadow-md group-hover:text-white transition-colors">{event.title}</h2>
-                      <span className={'absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg border text-[10px] uppercase tracking-wider font-medium backdrop-blur-sm ' + (readyToOrder ? 'bg-primary text-primary-foreground border-primary' : upcoming ? 'bg-neutral-900/90 border-neutral-700/50 text-neutral-300' : 'bg-neutral-900/90 border-neutral-700/50 text-neutral-400')}>
-                        {status}
-                      </span>
+                    <div className="relative aspect-[3/4] w-full bg-stage-noir overflow-hidden">
+                      <div className="absolute inset-0 flex items-center justify-center px-6 text-center pointer-events-none">
+                        <span className="font-serif-editorial italic text-2xl text-stage-noir-muted/45">
+                          {event.title}
+                        </span>
+                      </div>
+                      <img
+                        src={getEventPosterUrl(event.id)}
+                        alt={event.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        onError={(error) => {
+                          error.currentTarget.style.display = 'none';
+                        }}
+                      />
                     </div>
 
-                    <div className="p-5">
-                      {event.creator && <p className="text-xs text-neutral-500 mb-3">Oleh {event.creator}</p>}
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2 text-sm text-neutral-400"><Calendar className="w-3.5 h-3.5 text-neutral-500" />{formatDate(event.date)}</div>
-                        {event.location && <div className="flex items-center gap-2 text-sm text-neutral-400"><MapPin className="w-3.5 h-3.5 text-neutral-500" />{event.location}</div>}
+                    <div className="pt-4 sm:pt-5 text-center space-y-1.5">
+                      <div className="flex items-center justify-center gap-2 text-micro font-mono uppercase tracking-[0.18em] text-cobalt">
+                        <span>• {status}</span>
+                        <span>· {formatDate(event.date)}</span>
                       </div>
-                      {event.description && <p className="text-xs text-neutral-500 mt-3 line-clamp-2 leading-relaxed">{event.description}</p>}
-                      <div className="mt-4 flex items-center justify-between">
-                        <span className={'flex items-center gap-1.5 text-sm font-medium group-hover:gap-2.5 transition-all ' + (readyToOrder ? 'text-primary' : 'text-white')}>
-                          {readyToOrder ? 'Pesan Tiket' : upcoming ? 'Lihat Jadwal' : 'Lihat Detail'}<ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {event.spotify_url && <span className="flex items-center gap-1 text-xs text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20" title="Soundtrack di Spotify"><Spotify className="w-3 h-3" />OST</span>}
-                          {!upcoming && event.youtube_url && <span className="flex items-center gap-1 text-xs text-red-400 font-medium"><Youtube className="w-3.5 h-3.5" />Video</span>}
+                      {event.creator && (
+                        <p className="font-serif-editorial text-xl sm:text-2xl text-paper-muted leading-none">
+                          {event.creator}
+                        </p>
+                      )}
+                      <h2 className="font-sans italic text-2xl sm:text-3xl font-semibold text-paper-ink group-hover:text-cobalt transition-colors leading-tight">
+                        {event.title}
+                      </h2>
+                      {(event.location || event.spotify_url || event.youtube_url) && (
+                        <div className="pt-1 flex items-center justify-center gap-3 text-xs text-paper-muted">
+                          {event.location && <span>{event.location}</span>}
+                          {event.spotify_url && (
+                            <span title="Soundtrack Spotify" className="text-success-solid">
+                              <Spotify className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                          {event.youtube_url && (
+                            <span title="Rekaman YouTube" className="text-danger-solid">
+                              <Youtube className="w-3.5 h-3.5" />
+                            </span>
+                          )}
                         </div>
-                      </div>
+                      )}
                     </div>
                   </Link>
-                </motion.div>
-              );
-            })}
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Past Productions Archive Ledger (Gorki Style) */}
+      {activeEvents.length > 0 && pastEvents.length > 0 && (
+        <section
+          aria-label="Arsip Pementasan Lampau"
+          className="bg-paper text-cobalt border-t border-cobalt-line py-14 sm:py-20 px-4 sm:px-8"
+        >
+          <div className="max-w-6xl mx-auto">
+            <h2 className="text-micro font-mono uppercase tracking-[0.24em] mb-6">
+              Arsip Repertoar Lampau
+            </h2>
+            <div className="divide-y divide-cobalt-line border-y border-cobalt-line">
+              {pastEvents.map((event) => (
+                <Link
+                  key={event.id}
+                  href={`/events/${getEventSlug(event)}`}
+                  className="py-4 grid grid-cols-1 md:grid-cols-[130px_minmax(0,1.5fr)_minmax(0,1fr)_auto] items-start md:items-center gap-2 md:gap-4 hover:opacity-80 transition-opacity"
+                >
+                  <span className="text-sm font-mono">{formatDate(event.date)}</span>
+                  <span className="text-lg sm:text-xl font-sans italic">
+                    {event.creator ? (
+                      <span className="font-serif-editorial not-italic mr-2">
+                        {event.creator}
+                      </span>
+                    ) : null}
+                    {event.title}
+                  </span>
+                  <span className="text-sm truncate">{event.location || '-'}</span>
+                  <span className="text-sm md:text-right inline-flex items-center md:justify-end gap-1 underline underline-offset-4">
+                    <span>Detail</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
-        )}
-      </div>
+        </section>
+      )}
     </div>
   );
 }

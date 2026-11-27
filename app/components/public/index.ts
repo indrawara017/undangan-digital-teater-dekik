@@ -1,2 +1,2 @@
 export { PublicNavbar } from './PublicNavbar';
-export { PublicFooter } from './PublicFooter';
+export { PublicFooter, PublicFooterContent } from './PublicFooter';

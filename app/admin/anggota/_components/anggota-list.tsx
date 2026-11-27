@@ -1,15 +1,17 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { 
-  Users, 
-  Trash2, 
-  Edit2, 
-  UserPlus, 
-  Search, 
-  ArrowUpDown 
-} from 'lucide-react';
-import { Button } from '@/app/components/ui/Button';
+import { Users, User, Trash2, Edit2, Search, ArrowUpDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { AdminEmptyState } from '@/app/admin/_components';
 import type { CastMember } from './types';
 
 interface AnggotaListProps {
@@ -29,16 +31,17 @@ export function AnggotaList({
   onResetSearch,
   onEditMember,
   onDeleteMember,
-  onAddMember
+  onAddMember,
 }: AnggotaListProps) {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  // Filter and sort members
   const filteredAndSortedMembers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    let result = members.filter(member => 
-      member.name.toLowerCase().includes(q) ||
-      member.id.toLowerCase().includes(q)
+    const result = members.filter(
+      (member) =>
+        member.name.toLowerCase().includes(q) ||
+        (member.position || '').toLowerCase().includes(q) ||
+        member.id.toLowerCase().includes(q)
     );
 
     result.sort((a, b) => {
@@ -50,118 +53,182 @@ export function AnggotaList({
   }, [members, searchQuery, sortDirection]);
 
   const toggleSort = () => {
-    setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
   };
+
+  if (loading) {
+    return (
+      <p className="p-8 text-xs text-muted-foreground text-center">
+        Memuat database anggota...
+      </p>
+    );
+  }
+
+  if (members.length === 0) {
+    return (
+      <div className="p-4 sm:p-6">
+        <AdminEmptyState
+          icon={Users}
+          title="Belum Ada Anggota Terdaftar"
+          description="Tambahkan profil anggota, aktor, atau kru produksi ke dalam database master Teater Dekik."
+          actionLabel="Tambah Anggota Pertama"
+          onAction={onAddMember}
+        />
+      </div>
+    );
+  }
+
+  if (filteredAndSortedMembers.length === 0) {
+    return (
+      <div className="p-4 sm:p-6">
+        <AdminEmptyState
+          icon={Search}
+          title="Tidak Ditemukan"
+          description={`Tidak ada anggota yang cocok dengan pencarian "${searchQuery}".`}
+          actionLabel="Reset Pencarian"
+          onAction={onResetSearch}
+        />
+      </div>
+    );
+  }
 
   return (
     <>
-      {/* Table Container */}
-      <div className="overflow-x-auto min-h-[350px]">
-        {loading ? (
-          <div className="p-12 text-center text-xs text-neutral-500 animate-pulse flex flex-col items-center gap-2">
-            <Users className="w-6 h-6 animate-bounce text-neutral-600" />
-            <span>Memuat data anggota...</span>
-          </div>
-        ) : members.length === 0 ? (
-          <div className="p-12 text-center flex flex-col items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-neutral-800/60 flex items-center justify-center border border-neutral-700">
-              <Users className="w-6 h-6 text-neutral-400" />
-            </div>
-            <p className="text-sm font-medium text-neutral-300">Belum ada anggota terdaftar</p>
-            <span className="text-xs text-neutral-500 max-w-xs">
-              Mulai tambahkan anggota teater dengan menekan tombol &quot;Tambah Anggota&quot; di atas.
-            </span>
-            <Button onClick={onAddMember} size="sm" variant="outline" className="mt-2">
-              <UserPlus className="w-4 h-4 mr-1.5" /> Tambah Anggota Pertama
-            </Button>
-          </div>
-        ) : filteredAndSortedMembers.length === 0 ? (
-          <div className="p-12 text-center flex flex-col items-center gap-2">
-            <Search className="w-8 h-8 text-neutral-600" />
-            <p className="text-sm text-neutral-300">Tidak ada anggota yang cocok</p>
-            <span className="text-xs text-neutral-500">
-              Tidak ditemukan hasil untuk &quot;{searchQuery}&quot;.
-            </span>
-            <Button onClick={onResetSearch} size="sm" variant="outline" className="mt-2 text-xs">
-              Reset Pencarian
-            </Button>
-          </div>
-        ) : (
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead>
-              <tr className="border-b border-neutral-800 text-neutral-400 bg-neutral-950/40 text-xs uppercase tracking-wider">
-                <th className="p-4 w-20 text-center font-medium">Foto</th>
-                <th 
-                  className="p-4 font-medium cursor-pointer hover:text-white transition-colors group"
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="px-5 w-24 text-center text-micro uppercase tracking-wider">
+                Foto
+              </TableHead>
+              <TableHead className="px-5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={toggleSort}
+                  className="-ml-2 h-8 px-2 text-micro uppercase tracking-wider cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <span>Nama Anggota</span>
-                    <ArrowUpDown className={`w-3.5 h-3.5 transition-colors ${sortDirection === 'desc' ? 'text-white' : 'text-neutral-500 group-hover:text-white'}`} />
-                    <span className="text-[10px] text-neutral-500 lowercase">({sortDirection === 'asc' ? 'A-Z' : 'Z-A'})</span>
-                  </div>
-                </th>
-                <th className="p-4 font-medium text-center w-28">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-800/50">
-              {filteredAndSortedMembers.map((member) => (
-                <tr 
-                  key={member.id} 
-                  className="hover:bg-neutral-800/30 transition-colors group"
-                >
-                  {/* Foto */}
-                  <td className="p-4 text-center">
-                    <div className="w-10 h-12 mx-auto rounded-lg overflow-hidden bg-neutral-900 border border-neutral-800/80 shrink-0 shadow-sm">
-                      <img 
-                        src={member.photoUrl} 
-                        alt={member.name} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
+                  <span>Nama Anggota</span>
+                  <ArrowUpDown />
+                  <span className="text-nano text-muted-foreground lowercase">
+                    ({sortDirection === 'asc' ? 'A-Z' : 'Z-A'})
+                  </span>
+                </Button>
+              </TableHead>
+              <TableHead className="px-5 text-right w-32 text-micro uppercase tracking-wider">
+                Aksi
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredAndSortedMembers.map((member) => (
+              <TableRow key={member.id}>
+                <TableCell className="px-5 py-3.5 text-center">
+                  <div className="w-10 h-12 mx-auto rounded-md overflow-hidden bg-muted border shrink-0 flex items-center justify-center">
+                    {member.photoUrl ? (
+                      <img
+                        src={member.photoUrl}
+                        alt={member.name}
+                        className="w-full h-full object-cover"
                       />
-                    </div>
-                  </td>
+                    ) : (
+                      <User className="size-4 text-muted-foreground" />
+                    )}
+                  </div>
+                </TableCell>
 
-                  {/* Nama */}
-                  <td className="p-4">
-                    <span className="font-medium text-white group-hover:text-white transition-colors">
-                      {member.name}
+                <TableCell className="px-5 py-3.5">
+                  <div className="flex flex-col">
+                    <span className="font-medium text-foreground">{member.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {member.position || 'Anggota Teater Dekik'}
                     </span>
-                  </td>
+                  </div>
+                </TableCell>
 
-                  {/* Aksi */}
-                  <td className="p-4">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <button 
-                        onClick={() => onEditMember(member)}
-                        className="p-1.5 rounded-lg bg-neutral-800/60 hover:bg-white hover:text-black text-neutral-400 transition-all border border-neutral-700/50 hover:border-white shadow-sm"
-                        title="Edit Anggota"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button 
-                        onClick={() => onDeleteMember(member.id)}
-                        className="p-1.5 rounded-lg bg-neutral-800/60 hover:bg-red-500 hover:text-white text-neutral-400 transition-all border border-neutral-700/50 hover:border-red-500 shadow-sm"
-                        title="Hapus Anggota"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+                <TableCell className="px-5 py-3.5 text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => onEditMember(member)}
+                      aria-label={`Edit ${member.name}`}
+                      title="Edit Anggota"
+                      className="cursor-pointer"
+                    >
+                      <Edit2 />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon-sm"
+                      onClick={() => onDeleteMember(member.id)}
+                      aria-label={`Hapus ${member.name}`}
+                      title="Hapus Anggota"
+                      className="cursor-pointer"
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
-      {/* Info Footer */}
-      {!loading && filteredAndSortedMembers.length > 0 && (
-        <div className="p-4 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-400 bg-neutral-950/20">
-          <div>
-            Menampilkan <span className="text-white font-medium">{filteredAndSortedMembers.length}</span> dari <span className="text-white font-medium">{members.length}</span> anggota
+      <div className="md:hidden divide-y">
+        {filteredAndSortedMembers.map((member) => (
+          <div key={member.id} className="p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-14 rounded-md overflow-hidden bg-muted border shrink-0 flex items-center justify-center">
+                {member.photoUrl ? (
+                  <img
+                    src={member.photoUrl}
+                    alt={member.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="size-4 text-muted-foreground" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="font-semibold text-sm text-foreground truncate">
+                  {member.name}
+                </p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {member.position || 'Anggota Teater Dekik'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={() => onEditMember(member)}
+                aria-label={`Edit ${member.name}`}
+                className="cursor-pointer"
+              >
+                <Edit2 />
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon-sm"
+                onClick={() => onDeleteMember(member.id)}
+                aria-label={`Hapus ${member.name}`}
+                className="cursor-pointer"
+              >
+                <Trash2 />
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
     </>
   );
 }

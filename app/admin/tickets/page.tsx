@@ -2,13 +2,17 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Loader } from '@/app/components/Loader';
-import { useToast } from '@/app/components/Toast';
-import { 
-  TicketsToolbar, 
-  TicketsList, 
-  TicketsModal, 
-  type TicketTierForm 
+import { toast } from 'sonner';
+import { revalidatePublicContent } from '@/lib/revalidate-client';
+import { Ticket, CheckCircle2, Layers, Users } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { AdminMetricCard } from '@/app/admin/_components';
+import type { EventItem } from '@/lib/types';
+import {
+  TicketsToolbar,
+  TicketsList,
+  TicketsModal,
+  type TicketTierForm,
 } from './_components';
 
 const EMPTY_TIER_FORM: TicketTierForm = {
@@ -23,88 +27,103 @@ const EMPTY_TIER_FORM: TicketTierForm = {
 };
 
 export default function TicketsPage() {
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [tiers, setTiers] = useState<TicketTierForm[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTier, setEditingTier] = useState<TicketTierForm | null>(null);
   const [form, setForm] = useState<TicketTierForm>(EMPTY_TIER_FORM);
 
-  const { showToast } = useToast();
-
-  // 1. Fetch Events Master
   useEffect(() => {
     const fetchEvents = async () => {
       const { data } = await supabase
         .from('events')
         .select('id, title, date')
-        .order('created_at', { ascending: false });
+        .order('date', { ascending: false });
 
       if (data && data.length > 0) {
-        setEvents(data);
-        setSelectedEventId(data[0].id);
+        setEvents(data as EventItem[]);
+        setSelectedEventId((prev) => prev || data[0].id);
       } else {
         setLoading(false);
       }
     };
-
-    fetchEvents();
+    void fetchEvents();
   }, []);
 
-  // 2. Fetch Tiers for Selected Event
+  const queryTiers = useCallback(async (eventId: string) => {
+    const { data, error } = await supabase
+      .from('ticket_tiers')
+      .select('*')
+      .eq('event_id', eventId)
+      .order('sort_order', { ascending: true })
+      .order('price', { ascending: true });
+
+    if (error) throw error;
+    return (data as TicketTierForm[]) || [];
+  }, []);
+
   const fetchTiers = useCallback(async () => {
     if (!selectedEventId) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('ticket_tiers')
-        .select('*')
-        .eq('event_id', selectedEventId)
-        .order('price', { ascending: true });
-
-      if (error) throw error;
-      setTiers(data || []);
-    } catch (err: any) {
-      showToast('Gagal memuat kategori tiket: ' + err.message, 'error');
+      const list = await queryTiers(selectedEventId);
+      setTiers(list);
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal memuat kategori tiket: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
     } finally {
       setLoading(false);
     }
-  }, [selectedEventId, showToast]);
+  }, [selectedEventId, queryTiers]);
 
   useEffect(() => {
-    if (selectedEventId) {
-      fetchTiers();
-    }
-  }, [selectedEventId, fetchTiers]);
+    if (!selectedEventId) return;
+    let active = true;
+    queryTiers(selectedEventId)
+      .then((list) => {
+        if (!active) return;
+        setTiers(list);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        toast.error(
+          'Gagal memuat kategori tiket: ' +
+            (err instanceof Error ? err.message : 'Coba lagi')
+        );
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedEventId, queryTiers]);
 
-  // Open Add Modal
   const handleOpenAdd = () => {
     setEditingTier(null);
     setForm(EMPTY_TIER_FORM);
     setIsModalOpen(true);
   };
 
-  // Open Edit Modal
   const handleOpenEdit = (tier: TicketTierForm) => {
     setEditingTier(tier);
     setForm({ ...tier });
     setIsModalOpen(true);
   };
 
-  // Save Tier (Add or Update)
   const handleSaveTier = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim()) return showToast('Nama tiket wajib diisi', 'error');
-    if (!selectedEventId) return showToast('Pilih pementasan terlebih dahulu', 'error');
+    if (!form.name.trim()) return toast.error('Nama tiket wajib diisi');
+    if (!selectedEventId) return toast.error('Pilih pementasan terlebih dahulu');
 
     setSaving(true);
     try {
       if (editingTier && editingTier.id) {
-        // Update
         const { error } = await supabase
           .from('ticket_tiers')
           .update({
@@ -120,12 +139,10 @@ export default function TicketsPage() {
           .eq('id', editingTier.id);
 
         if (error) throw error;
-        showToast('Kategori tiket berhasil diperbarui!', 'success');
+        toast.success('Kategori tiket berhasil diperbarui!');
       } else {
-        // Insert
-        const { error } = await supabase
-          .from('ticket_tiers')
-          .insert([{
+        const { error } = await supabase.from('ticket_tiers').insert([
+          {
             event_id: selectedEventId,
             name: form.name.trim(),
             price: form.price,
@@ -135,46 +152,61 @@ export default function TicketsPage() {
             description: form.description?.trim() || null,
             is_active: form.is_active,
             sort_order: form.sort_order || 0,
-          }]);
+          },
+        ]);
 
         if (error) throw error;
-        showToast('Kategori tiket baru berhasil ditambahkan!', 'success');
+        toast.success('Kategori tiket baru berhasil ditambahkan!');
       }
 
       setIsModalOpen(false);
-      fetchTiers();
-    } catch (err: any) {
-      showToast('Gagal menyimpan tiket: ' + err.message, 'error');
+      void revalidatePublicContent();
+      void fetchTiers();
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal menyimpan tiket: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  // Delete Tier
   const handleDeleteTier = async (id: string) => {
-    if (!confirm('Hapus kategori tiket ini? Tiket yang telah dibeli mungkin terpengaruh.')) return;
+    if (
+      !confirm(
+        'Hapus kategori tiket ini? Tiket yang telah dibeli mungkin terpengaruh.'
+      )
+    ) {
+      return;
+    }
 
     try {
-      const { error } = await supabase
-        .from('ticket_tiers')
-        .delete()
-        .eq('id', id);
+      const { error } = await supabase.from('ticket_tiers').delete().eq('id', id);
 
       if (error) throw error;
-      showToast('Kategori tiket berhasil dihapus', 'success');
-      fetchTiers();
-    } catch (err: any) {
-      showToast('Gagal menghapus tiket: ' + err.message, 'error');
+      toast.success('Kategori tiket berhasil dihapus');
+      void revalidatePublicContent();
+      void fetchTiers();
+    } catch (err: unknown) {
+      const pgErr = err as { code?: string };
+      const message =
+        pgErr?.code === '23503'
+          ? 'Kategori tiket tidak dapat dihapus karena masih terkait dengan pesanan atau tiket aktif.'
+          : err instanceof Error
+          ? err.message
+          : 'Coba lagi';
+      toast.error('Gagal menghapus tiket: ' + message);
     }
   };
 
-  if (loading && events.length === 0) {
-    return <Loader text="Menyiapkan Panel Tiket..." />;
-  }
+  const totalQuota = tiers.reduce((sum, t) => sum + (t.quota || 0), 0);
+  const totalAvailable = tiers.reduce((sum, t) => sum + (t.available_quota || 0), 0);
+  const totalSold = Math.max(0, totalQuota - totalAvailable);
+  const activeCount = tiers.filter((t) => t.is_active).length;
 
   return (
-    <div className="flex flex-col gap-6 animate-in fade-in duration-500 pb-20">
-      {/* 1. Toolbar */}
+    <div className="flex flex-col gap-5 pb-10">
       <TicketsToolbar
         events={events}
         selectedEventId={selectedEventId}
@@ -183,8 +215,14 @@ export default function TicketsPage() {
         totalTiers={tiers.length}
       />
 
-      {/* 2. List Tabel Tiket */}
-      <div className="w-full border border-neutral-800 bg-neutral-900/40 rounded-2xl overflow-hidden shadow-2xl">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <AdminMetricCard label="Kategori" value={tiers.length} icon={Layers} tone="primary" />
+        <AdminMetricCard label="Aktif Dijual" value={activeCount} icon={CheckCircle2} tone="success" />
+        <AdminMetricCard label="Tiket Terjual" value={totalSold} icon={Users} tone="info" />
+        <AdminMetricCard label="Sisa Kuota" value={totalAvailable} icon={Ticket} tone="default" />
+      </div>
+
+      <Card className="overflow-hidden py-0">
         <TicketsList
           tiers={tiers}
           loading={loading}
@@ -192,9 +230,8 @@ export default function TicketsPage() {
           onDelete={handleDeleteTier}
           onAdd={handleOpenAdd}
         />
-      </div>
+      </Card>
 
-      {/* 3. Modal Form */}
       <TicketsModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}

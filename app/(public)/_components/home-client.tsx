@@ -1,514 +1,694 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { ArrowRight, Calendar, MapPin, Ticket, Users, Sparkles, ShoppingBag } from 'lucide-react';
-import { getEventPosterUrl, getEventSlug, getMerchandiseImageUrl } from '@/lib/assets';
-import { isPublicEventReadyToOrder, isPublicEventUpcoming, orderPublicEvents } from '@/lib/public-events';
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import {
+  getEventBackgroundUrl,
+  getEventPosterUrl,
+  getEventSlug,
+  getMerchandiseImageUrl,
+} from "@/lib/assets";
+import {
+  isPublicEventReadyToOrder,
+  isPublicEventUpcoming,
+  orderPublicEvents,
+} from "@/lib/public-events";
 
-export interface SponsorItem {
-  name: string;
-  displayName: string;
-  url: string;
-}
+import type { GlobalConfig } from "@/lib/config";
+import type { EventItem, MerchandiseItem, SponsorItem } from "@/lib/types";
+
+export type { SponsorItem };
 
 interface HomeClientProps {
-  events: any[];
-  config: Record<string, any>;
+  events: EventItem[];
+  config?: GlobalConfig;
   sponsorLogos?: string[];
   sponsors?: SponsorItem[];
-  merchandise?: any[];
+  merchandise?: MerchandiseItem[];
+  memberCount?: number;
+  foundingYear?: string;
   referenceTime: number;
 }
 
-function formatDate(dateStr: string) {
-  if (!dateStr) return 'Segera';
+function formatDate(dateStr?: string | null) {
+  if (!dateStr) return "Segera";
   try {
-    return new Date(dateStr).toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
+    return new Date(dateStr).toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
     });
   } catch {
     return dateStr;
   }
 }
 
-function formatPrice(price: number) {
-  if (!price || price === 0) return 'Gratis';
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price);
+function formatShortDate(dateStr?: string | null) {
+  if (!dateStr) return "Segera";
+  try {
+    return new Date(dateStr).toLocaleDateString("id-ID", {
+      weekday: "short",
+      day: "numeric",
+      month: "numeric",
+    });
+  } catch {
+    return dateStr;
+  }
 }
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { delay: i * 0.1, duration: 0.6, ease: 'easeOut' as const },
-  }),
-};
+function formatTime(dateStr?: string | null) {
+  if (!dateStr) return "19:30";
+  try {
+    const parsed = new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return "19:30";
+    return parsed.toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "19:30";
+  }
+}
 
-export function HomeClient({ events, config, sponsorLogos = [], sponsors = [], merchandise = [], referenceTime }: HomeClientProps) {
+function formatPrice(price: number) {
+  if (!price || price === 0) return "Gratis";
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+  }).format(price);
+}
+
+export function HomeClient({
+  events,
+  config,
+  sponsorLogos = [],
+  sponsors = [],
+  merchandise = [],
+  memberCount = 0,
+  foundingYear = "18 Juli 2010",
+  referenceTime,
+}: HomeClientProps) {
+  const runwayRef = useRef<HTMLDivElement>(null);
   const orderedEvents = orderPublicEvents(events, referenceTime);
   const featuredEvent = orderedEvents[0];
-  const featuredEventReadyToOrder = featuredEvent && isPublicEventReadyToOrder(featuredEvent, referenceTime);
-  const featuredEventUpcoming = featuredEvent && isPublicEventUpcoming(featuredEvent, referenceTime);
+  const featuredEventReadyToOrder =
+    featuredEvent && isPublicEventReadyToOrder(featuredEvent, referenceTime);
 
-  const sponsorList: SponsorItem[] = (sponsors && sponsors.length > 0)
-    ? sponsors
-    : sponsorLogos.map((url, idx) => ({
+  const [heroImgStage, setHeroImgStage] = useState<"background" | "poster" | "none">(() =>
+    featuredEvent ? "background" : "none"
+  );
+
+  const heroImageUrl =
+    featuredEvent && heroImgStage === "background"
+      ? getEventBackgroundUrl(featuredEvent.id)
+      : featuredEvent && heroImgStage === "poster"
+        ? getEventPosterUrl(featuredEvent.id)
+        : null;
+
+  const sponsorList: SponsorItem[] =
+    sponsors && sponsors.length > 0
+      ? sponsors
+      : sponsorLogos.map((url, idx) => ({
         name: `sponsor-${idx}`,
-        displayName: 'Sponsor & Mitra',
+        displayName: "Sponsor & Mitra",
         url,
       }));
 
+  const currentYear = new Date(referenceTime).getFullYear();
+  const foundingMarqueeYear =
+    foundingYear.match(/\b(19|20)\d{2}\b/)?.[0] ?? foundingYear;
+  const marqueePhrase = featuredEvent
+    ? `TEATER DEKIK ${foundingMarqueeYear}—${currentYear} · ${featuredEvent.title.toUpperCase()} · BERSATU BERSAMA BERKARYA · `
+    : `${foundingMarqueeYear} - ${currentYear} · BERSATU BERSAMA DAN TERUS BERKARYA · Teater dekik jaya · SMA NEGERI 1 KRAKSAAN · `;
+
+  const scrollRunway = (direction: -1 | 1) => {
+    const el = runwayRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 380, behavior: "smooth" });
+  };
+
   return (
-    <div className="flex flex-col">
-      {/* ===== HERO SECTION ===== */}
-      <section className="relative min-h-[calc(100svh-4rem)] sm:min-h-[85vh] flex items-center justify-center overflow-hidden">
-        {/* Ambient BG */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute inset-0 bg-gradient-to-b from-black via-black/95 to-black" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-neutral-900/30 rounded-full blur-[200px]" />
-          <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-primary-soft rounded-full blur-[150px]" />
-        </div>
+    <div className="flex flex-col w-full">
+      {/* ===== 1. ABOVE-THE-FOLD: HERO + MARQUEE COMBINED IN FIRST VIEWPORT ===== */}
+      <div className="min-h-[100svh] flex flex-col w-full">
+        <section className="relative flex-1 w-full flex flex-col justify-between bg-stage-noir text-stage-noir-ink overflow-hidden pt-20 pb-6 sm:pb-8 px-4 sm:px-6 lg:px-8">
+          {heroImageUrl && (
+            <img
+              src={heroImageUrl}
+              alt={featuredEvent?.title || "Teater Dekik"}
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none"
+              onError={() => {
+                setHeroImgStage((prev) => (prev === "background" ? "poster" : "none"));
+              }}
+            />
+          )}
 
-        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 text-center">
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            className="flex flex-col items-center gap-5 sm:gap-6"
-          >
-            <motion.p
-              custom={0}
-              variants={fadeUp}
-              className="text-[11px] sm:text-sm font-mono tracking-[0.22em] sm:tracking-[0.3em] text-neutral-500 uppercase"
-            >
-              Selamat Datang Di
-            </motion.p>
+          <div
+            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-stage-noir/80 via-stage-noir/35 to-stage-noir"
+            aria-hidden="true"
+          />
 
-            <motion.h1
-              custom={1}
-              variants={fadeUp}
-              className="flex items-center justify-center gap-3 sm:gap-4 font-cinzel text-4xl sm:text-5xl md:text-7xl font-bold text-white tracking-tight leading-[1.05]"
-            >
-              <img
-                src="/logo.png"
-                alt=""
-                aria-hidden="true"
-                className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full object-cover shrink-0"
-              />
-              <span>Teater Dekik</span>
-            </motion.h1>
+          {/* Subtle Editorial Top Strip */}
+          <div className="relative z-10 flex items-center justify-between gap-3 text-nano font-mono uppercase tracking-[0.2em] text-stage-noir-muted">
+            <span>{featuredEventReadyToOrder ? "Tiket Tersedia" : "Teater Dekik"}</span>
+            <span>Jawa Timur · EST. {foundingYear}</span>
+          </div>
 
-            <motion.p
-              custom={2}
-              variants={fadeUp}
-              className="text-neutral-400 text-sm sm:text-base md:text-lg max-w-2xl leading-relaxed px-1 sm:px-2"
+          {/* Center Interactive Typographic Lockup (Fluid Responsive Scale) */}
+          <div className="relative z-10 max-w-5xl mx-auto w-full text-center my-auto py-8 sm:py-12 px-2">
+            <Link
+              href={
+                featuredEvent
+                  ? `/events/${getEventSlug(featuredEvent)}`
+                  : "/events"
+              }
+              className="group inline-block max-w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              Komunitas seni pertunjukan yang mendedikasikan panggung untuk bercerita, 
-              menggerakkan emosi, dan membangun generasi seniman muda yang berani berkarya.
-            </motion.p>
+              {featuredEvent ? (
+                <>
+                  <p className="font-serif-editorial text-[clamp(1.65rem,4.6vw,3.75rem)] font-normal text-stage-noir-ink tracking-tight leading-[1.04] break-words group-hover:text-primary transition-colors">
+                    {featuredEvent.creator || "Teater Dekik"}
+                  </p>
+                  <h1 className="font-sans italic text-[clamp(2.2rem,7.2vw,5.25rem)] font-normal text-stage-noir-ink tracking-tight leading-[0.98] mt-1 break-words group-hover:text-primary transition-colors">
+                    {featuredEvent.title}
+                  </h1>
+                  <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
+                    {formatDate(featuredEvent.date)}
+                    {featuredEvent.location ? ` · ${featuredEvent.location}` : ""}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-serif-editorial text-[clamp(1rem,2.3vw,1.85rem)] font-normal text-stage-noir-ink/85 tracking-wide leading-[1.15] group-hover:text-primary transition-colors">
+                    SMA Negeri 1 Kraksaan
+                  </p>
+                  <h1 className="font-sans italic text-[clamp(2.25rem,7.2vw,5.25rem)] font-normal text-stage-noir-ink tracking-tight leading-[0.98] mt-1.5 group-hover:text-primary transition-colors">
+                    Teater Dekik
+                  </h1>
+                  <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
+                    Bersatu · Bersama · Berkarya
+                  </p>
+                </>
+              )}
+            </Link>
+          </div>
 
-            <motion.div
-              custom={3}
-              variants={fadeUp}
-              className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 mt-4 w-full sm:w-auto"
+          {/* Bottom Corner Arrow Anchors */}
+          <div className="relative z-10 flex items-center justify-between gap-4 text-micro sm:text-sm font-semibold uppercase tracking-[0.12em]">
+            <Link
+              href="/tentang"
+              className="inline-flex items-center gap-1.5 sm:gap-2 text-stage-noir-ink hover:text-primary transition-colors shrink-0"
             >
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Tentang Kami</span>
+            </Link>
+
+            <Link
+              href={
+                featuredEvent
+                  ? featuredEventReadyToOrder
+                    ? `/events/${getEventSlug(featuredEvent)}/checkout`
+                    : `/events/${getEventSlug(featuredEvent)}`
+                  : "/events"
+              }
+              className="inline-flex items-center gap-1.5 sm:gap-2 text-stage-noir-ink hover:text-primary transition-colors text-right min-w-0"
+            >
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate max-w-[155px] sm:max-w-xs">
+                {featuredEvent
+                  ? featuredEventReadyToOrder
+                    ? `Tiket · ${featuredEvent.title}`
+                    : featuredEvent.title
+                  : "Jadwal Pentas"}
+              </span>
+            </Link>
+          </div>
+        </section>
+
+        {/* Kinetic Uppercase Marquee Strip Seated Cleanly at Fold Bottom */}
+        <section
+          aria-label="Sorotan Musim"
+          className="shrink-0 bg-paper text-paper-ink border-y border-paper-line py-2.5 sm:py-3.5 overflow-hidden select-none"
+        >
+          <div className="editorial-marquee-track text-xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold uppercase tracking-tight">
+            {[0, 1, 2, 3].map((idx) => (
+              <span key={idx} className="whitespace-nowrap pr-6">
+                {marqueePhrase}
+              </span>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* ===== 2. PORTRAIT POSTER RUNWAY (SWIPEABLE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
+      {orderedEvents.length > 0 && (
+        <section
+          aria-label="Repertoar Pementasan"
+          className="bg-stage-noir text-stage-noir-ink border-b border-stage-noir-line"
+        >
+          <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4 border-b border-stage-noir-line">
+            <p className="text-micro font-mono uppercase tracking-[0.22em] text-stage-noir-muted">
+              Repertoar &amp; Lakon
+            </p>
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollRunway(-1)}
+                  aria-label="Geser poster ke kiri"
+                  className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollRunway(1)}
+                  aria-label="Geser poster ke kanan"
+                  className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
+                >
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+              </div>
               <Link
                 href="/events"
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary-strong transition-all active:scale-[0.97] shadow-[0_0_20px_rgba(251,191,36,0.16)]"
+                className="inline-flex items-center gap-1.5 text-micro font-mono uppercase tracking-[0.14em] text-stage-noir-ink hover:text-primary transition-colors whitespace-nowrap"
               >
-                <Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>Jadwal & Tiket</span>
-              </Link>
-              <Link
-                href="/merchandise"
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-neutral-900/90 border border-neutral-700/80 hover:border-primary/50 text-neutral-200 hover:text-white text-xs sm:text-sm font-medium transition-all active:scale-[0.97]"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                <span>Merchandise</span>
-              </Link>
-              <Link
-                href="/tentang"
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl border border-neutral-800 text-neutral-300 text-xs sm:text-sm font-medium hover:bg-white/[0.04] hover:border-neutral-700 transition-all"
-              >
-                <span>Tentang Kami</span>
+                <span>Semua ({orderedEvents.length})</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
-            </motion.div>
-          </motion.div>
-        </div>
-
-        {/* Scroll indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2">
-          <motion.div
-            animate={{ y: [0, 8, 0] }}
-            transition={{ repeat: Infinity, duration: 2 }}
-            className="w-5 h-8 rounded-full border border-neutral-700 flex items-start justify-center pt-1.5"
-          >
-            <div className="w-1 h-1.5 rounded-full bg-neutral-500" />
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ===== FEATURED EVENT (SOROTAN) ===== */}
-      {featuredEvent && (
-        <section className="relative py-20 sm:py-28">
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute inset-0 bg-gradient-to-b from-black via-neutral-950 to-black" />
+            </div>
           </div>
-          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-100px' }}
-              transition={{ duration: 0.6 }}
-              className="text-center mb-8 sm:mb-10"
-            >
-              <p className="text-xs font-mono tracking-[0.3em] text-primary/80 uppercase mb-3">
-                {featuredEventReadyToOrder
-                  ? 'Tiket Tersedia'
-                  : featuredEventUpcoming
-                    ? 'Pementasan Mendatang'
-                    : 'Pementasan Terakhir'}
-              </p>
-              <h2 className="font-cinzel text-3xl sm:text-4xl font-bold text-white tracking-tight">
-                {featuredEvent.title}
-              </h2>
-              {featuredEvent.creator && (
-                <p className="text-neutral-500 text-sm mt-2">
-                  Oleh {featuredEvent.creator}
-                </p>
-              )}
-            </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-100px' }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="bg-neutral-950/60 border border-neutral-800/80 rounded-2xl p-4 sm:p-8 backdrop-blur-sm"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8 items-center">
-                {/* Poster Preview */}
-                <div className="relative aspect-[3/4] max-w-[200px] sm:max-w-[240px] md:max-w-none w-full mx-auto rounded-xl overflow-hidden bg-neutral-900 border border-neutral-800 shadow-xl group">
+          <div
+            ref={runwayRef}
+            className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory"
+          >
+            {orderedEvents.map((ev) => {
+              const upcoming = isPublicEventUpcoming(ev, referenceTime);
+              const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
+              const statusLabel = readyToOrder
+                ? "Tiket Tersedia"
+                : upcoming
+                  ? "Segera Hadir"
+                  : "Arsip";
+
+              return (
+                <Link
+                  key={ev.id}
+                  href={`/events/${getEventSlug(ev)}`}
+                  className="group relative aspect-[3/4] w-[82vw] sm:w-[54vw] md:w-[44vw] lg:w-[400px] xl:w-[450px] shrink-0 snap-start bg-stage-noir-surface overflow-hidden border-r border-stage-noir-line flex flex-col justify-end"
+                >
+                  <div className="absolute inset-0 flex items-center justify-center px-6 text-center pointer-events-none">
+                    <span className="font-serif-editorial italic text-xl sm:text-2xl text-stage-noir-muted/40">
+                      {ev.title}
+                    </span>
+                  </div>
                   <img
-                    src={getEventPosterUrl(featuredEvent.id)}
-                    alt={featuredEvent.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    src={getEventPosterUrl(ev.id)}
+                    alt={ev.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
                     onError={(e) => {
-                      e.currentTarget.style.display = 'none';
+                      e.currentTarget.style.display = "none";
                     }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                </div>
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-stage-noir via-stage-noir/35 to-transparent pointer-events-none"
+                    aria-hidden="true"
+                  />
 
-                {/* Event Details */}
-                <div className="md:col-span-2 flex flex-col justify-between">
-                  <div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0">
-                          <Calendar className="w-4 h-4 text-neutral-400" />
-                        </div>
-                        <div>
-                          <p className="text-xs text-neutral-500 uppercase tracking-wider mb-0.5">Tanggal</p>
-                          <p className="text-sm text-white font-medium">{formatDate(featuredEvent.date)}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0">
-                          <MapPin className="w-4 h-4 text-neutral-400" />
-                        </div>
-                        <div>
-                          <p className="text-xs text-neutral-500 uppercase tracking-wider mb-0.5">Lokasi</p>
-                          <p className="text-sm text-white font-medium">{featuredEvent.location || 'Akan diumumkan'}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0">
-                          <Ticket className="w-4 h-4 text-neutral-400" />
-                        </div>
-                        <div>
-                          <p className="text-xs text-neutral-500 uppercase tracking-wider mb-0.5">Tiket</p>
-                          <p className="text-sm text-white font-medium">
-                            {featuredEventReadyToOrder
-                              ? 'Siap dipesan'
-                              : featuredEventUpcoming
-                                ? 'Segera tersedia'
-                                : 'Pementasan selesai'}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {featuredEvent.description && (
-                      <p className="text-sm text-neutral-400 mt-6 leading-relaxed line-clamp-3">
-                        {featuredEvent.description}
+                  <div className="relative z-10 p-5 sm:p-7 text-center">
+                    <p className="text-nano sm:text-micro font-mono uppercase tracking-[0.16em] text-stage-noir-muted mb-1.5">
+                      {formatDate(ev.date)} · {statusLabel}
+                    </p>
+                    {ev.creator && (
+                      <p className="font-serif-editorial text-xl sm:text-2xl md:text-3xl leading-[1.04] text-stage-noir-ink">
+                        {ev.creator}
+                      </p>
+                    )}
+                    <h2 className="font-sans italic text-2xl sm:text-3xl md:text-4xl leading-[1.04] text-stage-noir-ink mt-0.5 group-hover:text-primary transition-colors">
+                      {ev.title}
+                    </h2>
+                    {ev.location && (
+                      <p className="mt-2 text-xs text-stage-noir-muted line-clamp-1">
+                        {ev.location}
                       </p>
                     )}
                   </div>
-
-                  <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-                    <Link
-                      href={`/events/${getEventSlug(featuredEvent.title)}`}
-                      className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-white text-black text-xs sm:text-sm font-semibold hover:bg-neutral-200 transition-all active:scale-[0.97]"
-                    >
-                      <Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      <span>{featuredEventReadyToOrder ? 'Pesan Tiket' : 'Lihat Pementasan'}</span>
-                    </Link>
-                    <Link
-                      href={`/events/${getEventSlug(featuredEvent.title)}`}
-                      className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl border border-neutral-800 text-neutral-300 text-xs sm:text-sm font-medium hover:bg-white/[0.04] transition-all"
-                    >
-                      <span>Lihat Detail</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* ===== TENTANG SINGKAT ===== */}
-      <section className="relative py-20 sm:py-28">
-        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 items-center">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: '-100px' }}
-              transition={{ duration: 0.6 }}
-            >
-              <p className="text-xs font-mono tracking-[0.3em] text-neutral-500 uppercase mb-3">
-                Tentang Kami
+      {/* ===== 3. JADWAL PENTAS LEDGER (RESPONSIVE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
+      <section
+        aria-label="Jadwal Pementasan"
+        className="bg-paper text-paper-ink py-12 sm:py-16 lg:py-20"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-6 sm:mb-8">
+            <div>
+              <p className="text-micro font-mono uppercase tracking-[0.22em] text-cobalt">
+                Jadwal Pementasan
               </p>
-              <h2 className="font-cinzel text-3xl sm:text-4xl font-bold text-white tracking-tight mb-5">
-                Panggung adalah <br />Rumah Kami
+              <h2 className="font-serif-editorial text-[clamp(1.75rem,4vw,3rem)] font-normal text-cobalt tracking-tight mt-1">
+                Kalender <span className="font-sans italic">Pementasan</span>
               </h2>
-              <p className="text-neutral-400 text-sm leading-relaxed mb-4">
-                Teater Dekik lahir dari semangat kolektif untuk menjaga seni pertunjukan teater tetap hidup 
-                dan relevan. Di panggung inilah kami belajar, bertumbuh, dan saling menguatkan melalui 
-                cerita-cerita yang bermakna.
-              </p>
-              <p className="text-neutral-400 text-sm leading-relaxed mb-6">
-                Setiap pementasan adalah hasil dari proses panjang — latihan yang tekun, 
-                eksplorasi yang berani, dan dedikasi tanpa syarat dari seluruh anggota teater.
-              </p>
-              <Link
-                href="/tentang"
-                className="inline-flex items-center gap-2 text-sm text-white font-medium hover:text-neutral-300 transition-colors"
-              >
-                Kenali lebih dekat
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: '-100px' }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="grid grid-cols-2 gap-3 sm:gap-4"
+            </div>
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-cobalt hover:text-cobalt-hover underline underline-offset-4 shrink-0"
             >
-              {[
-                { icon: Users, label: 'Anggota Aktif', value: '20+' },
-                { icon: Sparkles, label: 'Pementasan', value: `${events.length}+` },
-                { icon: Calendar, label: 'Tahun Berdiri', value: '2015' },
-                { icon: Ticket, label: 'Penonton', value: '500+' },
-              ].map((stat, idx) => (
-                <div
-                  key={stat.label}
-                  className="bg-neutral-950/60 border border-neutral-800/60 rounded-2xl p-3.5 sm:p-5 text-center"
-                >
-                  <stat.icon className="w-5 h-5 text-neutral-500 mx-auto mb-2" />
-                  <p className="font-cinzel text-xl sm:text-2xl font-bold text-white">{stat.value}</p>
-                  <p className="text-[11px] sm:text-xs text-neutral-500 mt-1">{stat.label}</p>
-                </div>
-              ))}
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== SPONSOR & MITRA ANIMATED SECTION ===== */}
-      {sponsorList.length > 0 && (
-        <motion.section
-          initial={{ opacity: 0, y: 25 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
-          className="relative py-14 sm:py-20 border-t border-b border-white/[0.04] bg-neutral-950/40 backdrop-blur-sm overflow-hidden w-full max-w-full"
-        >
-          <div className="w-full text-center mb-8 sm:mb-10 px-4">
-            <p className="text-xs font-mono tracking-[0.3em] text-neutral-500 uppercase mb-2">
-              Didukung Oleh
-            </p>
-            <h2 className="font-cinzel text-xl sm:text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Sponsor & Mitra Pementasan
-            </h2>
+              <span>Semua jadwal</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          <div className="relative w-full max-w-6xl mx-auto overflow-hidden px-2 sm:px-4">
-            {/* Fade Gradients on left & right */}
-            <div className="absolute top-0 bottom-0 left-0 w-8 sm:w-16 md:w-28 bg-gradient-to-r from-black via-black/80 to-transparent z-10 pointer-events-none" />
-            <div className="absolute top-0 bottom-0 right-0 w-8 sm:w-16 md:w-28 bg-gradient-to-l from-black via-black/80 to-transparent z-10 pointer-events-none" />
+          {orderedEvents.length === 0 ? (
+            <div className="border-y border-cobalt-line py-10 text-center text-cobalt text-sm">
+              Belum ada jadwal pementasan aktif saat ini.
+            </div>
+          ) : (
+            <div className="border-y border-cobalt-line divide-y divide-cobalt-line">
+              {orderedEvents.slice(0, 6).map((ev) => {
+                const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
+                const upcoming = isPublicEventUpcoming(ev, referenceTime);
+                const slug = getEventSlug(ev);
 
-            <div className="flex overflow-hidden py-3 w-full max-w-full">
-              <motion.div
-                className="flex items-center gap-10 sm:gap-16 md:gap-20 shrink-0 pr-10 sm:pr-16 md:pr-20"
-                animate={{ x: ['0%', '-50%'] }}
-                transition={{
-                  x: {
-                    repeat: Infinity,
-                    repeatType: 'loop',
-                    duration: Math.max(16, sponsorList.length * 5),
-                    ease: 'linear',
-                  },
-                }}
-              >
-                {[...sponsorList, ...sponsorList, ...sponsorList, ...sponsorList].map((sponsor, idx) => {
-                  const displayName = sponsor.displayName || sponsor.name.split('---')[0];
-                  return (
-                    <div
-                      key={`${sponsor.name}-${idx}`}
-                      className="flex flex-col items-center gap-2.5 shrink-0 group cursor-default"
-                    >
-                      <div className="h-12 md:h-16 flex items-center justify-center">
-                        <img
-                          src={sponsor.url}
-                          alt={`Sponsor ${displayName}`}
-                          className="h-10 md:h-14 w-auto max-w-[140px] object-contain opacity-75 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300 filter group-hover:drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      </div>
-                      <span className="text-[10px] md:text-[11px] uppercase tracking-widest text-neutral-400 group-hover:text-neutral-200 transition-colors whitespace-nowrap">
-                        {displayName}
+                return (
+                  <div
+                    key={ev.id}
+                    className="py-4 sm:py-5 grid grid-cols-1 md:grid-cols-[120px_minmax(0,1.4fr)_minmax(0,1fr)_auto] lg:grid-cols-[115px_75px_minmax(0,1.5fr)_minmax(0,1fr)_auto] items-start md:items-center gap-2 md:gap-4 text-cobalt"
+                  >
+                    <div className="flex items-center gap-3 md:contents">
+                      <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+                        {formatShortDate(ev.date)}
+                      </span>
+                      <span className="text-xs sm:text-sm text-cobalt/80 font-mono whitespace-nowrap md:hidden lg:inline">
+                        {formatTime(ev.date)}
                       </span>
                     </div>
-                  );
-                })}
-              </motion.div>
-            </div>
-          </div>
-        </motion.section>
-      )}
-
-      {/* ===== MERCHANDISE SHOWCASE SECTION ===== */}
-      {merchandise && merchandise.length > 0 && (
-        <section className="relative py-16 sm:py-24 border-t border-white/[0.04]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-7 sm:mb-10">
-              <div>
-                <h2 className="font-cinzel text-2xl sm:text-4xl font-bold text-white tracking-tight">
-                  Merchandise Teater Dekik
-                </h2>
-                <p className="text-neutral-400 text-xs sm:text-sm mt-2 max-w-lg leading-relaxed">
-                  Kaos pementasan resmi, totebag, dan cinderamata seni untuk mendukung karya kami.
-                </p>
-              </div>
-
-              <Link
-                href="/merchandise"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white text-xs font-semibold border border-white/10 transition-all hover:gap-3"
-              >
-                <span>Lihat Semua Katalog</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
-              {merchandise.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/merchandise/${item.slug}`}
-                  className="group rounded-2xl border border-neutral-800/80 bg-neutral-900/30 hover:bg-neutral-900/60 overflow-hidden flex flex-col justify-between transition-all duration-300 hover:border-neutral-700/80 hover:shadow-xl"
-                >
-                  <div className="relative aspect-square w-full bg-neutral-950 overflow-hidden">
-                    <img
-                      src={getMerchandiseImageUrl(item.image_url)}
-                      alt={item.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute top-2.5 left-2.5">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-white border border-white/10 backdrop-blur-sm">
-                        {item.category}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-3 sm:p-4 flex flex-col justify-between flex-1">
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-white group-hover:text-primary transition-colors line-clamp-2 sm:line-clamp-1">
-                        {item.name}
-                      </h3>
-                      {item.events?.title && (
-                        <p className="text-[10px] text-primary/80 mt-0.5 truncate">
-                          🎭 {item.events.title}
+                    <div className="min-w-0">
+                      {ev.creator && (
+                        <p className="font-serif-editorial text-base sm:text-lg lg:text-xl leading-tight truncate">
+                          {ev.creator}
                         </p>
                       )}
+                      <Link
+                        href={`/events/${slug}`}
+                        className="font-sans italic text-lg sm:text-xl leading-tight hover:underline block truncate"
+                      >
+                        {ev.title}
+                      </Link>
                     </div>
-
-                    <div className="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-neutral-800/60 flex items-center justify-between gap-1">
-                      <span className="font-mono font-bold text-white text-[11px] sm:text-sm">
-                        {formatPrice(item.price)}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-neutral-400 group-hover:text-white transition-colors">
-                        <span>Pesan</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </span>
+                    <span className="text-xs sm:text-sm text-cobalt/85 truncate">
+                      {ev.location || "Panggung Teater Dekik"}
+                    </span>
+                    <div className="md:text-right pt-1 md:pt-0 whitespace-nowrap">
+                      {readyToOrder ? (
+                        <Link
+                          href={`/events/${slug}/checkout`}
+                          className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold underline underline-offset-4 hover:text-cobalt-hover"
+                        >
+                          <span>Pesan Tiket</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/events/${slug}`}
+                          className="inline-flex items-center gap-1 text-xs sm:text-sm text-cobalt/75 hover:text-cobalt underline underline-offset-4"
+                        >
+                          <span>{upcoming ? "Segera Hadir" : "Arsip"}</span>
+                        </Link>
+                      )}
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ===== 4. STICKY 50/50 MANIFESTO & KOLEKSI SPLIT ===== */}
+      <section
+        aria-label="Manifesto dan Koleksi"
+        className="grid grid-cols-1 lg:grid-cols-2 border-t border-paper-line"
+      >
+        <div className="bg-stage-burgundy text-stage-sand">
+          <div className="lg:sticky lg:top-16 lg:min-h-[calc(100svh-4rem)] p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-between gap-8 lg:gap-10">
+            <div>
+              <p className="text-micro font-mono uppercase tracking-[0.24em] text-stage-sand/75 mb-3">
+                Tentang Komunitas
+              </p>
+              <h2 className="font-serif-editorial text-[clamp(2rem,4.5vw,3.75rem)] font-normal leading-[1.02] tracking-tight">
+                Panggung adalah <span className="font-sans italic">Rumah Kami</span>
+              </h2>
+              <p className="mt-5 text-sm sm:text-base text-stage-sand/85 leading-relaxed max-w-md">
+                Teater Dekik menjaga seni pertunjukan tetap hidup dan relevan melalui proses
+                kolektif — latihan yang tekun, eksplorasi artistik, serta cerita yang
+                menyatukan panggung dan penonton.
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="grid grid-cols-3 border-y border-stage-sand/25 divide-x divide-stage-sand/25">
+                {[
+                  { label: "Anggota", value: memberCount > 0 ? `${memberCount}` : "20+" },
+                  { label: "Lakon", value: `${events.length}` },
+                  { label: "Berdiri", value: foundingYear },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="py-4 px-2 sm:px-4 text-center flex flex-col items-center justify-center"
+                  >
+                    <p
+                      className={`font-serif-editorial font-semibold ${
+                        stat.value.length > 6
+                          ? "text-base sm:text-xl lg:text-2xl leading-tight"
+                          : "text-xl sm:text-2xl lg:text-3xl leading-none"
+                      }`}
+                    >
+                      {stat.value}
+                    </p>
+                    <p className="text-nano font-mono uppercase tracking-[0.16em] text-stage-sand/75 mt-1.5">
+                      {stat.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <Link
+                href="/tentang"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold uppercase tracking-[0.16em] text-stage-sand hover:opacity-80 transition-opacity"
+              >
+                <ArrowRight className="w-4 h-4" />
+                <span>Kenali Linimasa &amp; Anggota</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-stage-sand text-paper-ink p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-between gap-10">
+          {merchandise && merchandise.length > 0 ? (
+            <>
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-paper-line pb-4">
+                <div>
+                  <p className="text-micro font-mono uppercase tracking-[0.22em] text-paper-muted">
+                    Koleksi Resmi
+                  </p>
+                  <h3 className="font-serif-editorial text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight mt-1">
+                    Merchandise <span className="font-sans italic">Teater Dekik</span>
+                  </h3>
+                </div>
+                <Link
+                  href="/merchandise"
+                  className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-paper-ink hover:text-cobalt shrink-0"
+                >
+                  <span>Semua katalog</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
-              ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:gap-7">
+                {merchandise.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/merchandise/${item.slug}`}
+                    className="group flex flex-col justify-between border-b border-paper-line pb-4 sm:pb-5"
+                  >
+                    <div className="relative aspect-square w-full bg-stage-noir overflow-hidden mb-3 sm:mb-4">
+                      <img
+                        src={getMerchandiseImageUrl(item.image_url)}
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      {item.stock <= 0 && (
+                        <span className="absolute top-2 right-2 px-2 py-0.5 bg-stage-noir text-stage-noir-ink text-nano font-mono uppercase tracking-wider">
+                          Habis
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-nano font-mono uppercase tracking-[0.14em] text-paper-muted truncate">
+                        {item.category}
+                      </p>
+                      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-2 mt-1">
+                        <h4 className="text-xs sm:text-sm lg:text-base font-semibold text-paper-ink group-hover:text-cobalt transition-colors line-clamp-1">
+                          {item.name}
+                        </h4>
+                        <span className="font-mono text-xs sm:text-sm font-bold shrink-0">
+                          {formatPrice(item.price)}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="border-b border-paper-line pb-4">
+                <p className="text-micro font-mono uppercase tracking-[0.22em] text-paper-muted">
+                  Arsip Pementasan
+                </p>
+                <h3 className="font-serif-editorial text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight mt-1">
+                  Jejak <span className="font-sans italic">Karya Pementasan</span>
+                </h3>
+              </div>
+
+              <div className="divide-y divide-paper-line border-b border-paper-line">
+                {orderedEvents.slice(0, 4).map((ev) => (
+                  <Link
+                    key={ev.id}
+                    href={`/events/${getEventSlug(ev)}`}
+                    className="group py-5 flex items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-micro font-mono uppercase tracking-[0.16em] text-paper-muted">
+                        {formatDate(ev.date)}
+                      </p>
+                      <p className="font-serif-editorial text-xl sm:text-2xl mt-1 group-hover:text-cobalt transition-colors truncate">
+                        {ev.title}
+                      </p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 shrink-0 text-paper-muted group-hover:text-cobalt transition-colors" />
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="flex justify-between items-center text-xs font-mono uppercase tracking-[0.16em]">
+            <Link
+              href="/galeri"
+              className="inline-flex items-center gap-2 text-paper-ink hover:text-cobalt transition-colors"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>Lihat Galeri Dokumentasi</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== 5. SILO TRI-COLOR STAGE CTA BLOCKS ===== */}
+      <section
+        aria-label="Akses Cepat Publik"
+        className="grid grid-cols-1 md:grid-cols-3 text-stage-block-ink"
+      >
+        <Link
+          href="/events"
+          className="group min-h-48 lg:min-h-68 p-7 lg:p-10 bg-stage-crimson flex flex-col justify-between hover:opacity-95 transition-opacity"
+        >
+          <span className="text-micro font-mono uppercase tracking-[0.2em]">01 · Pementasan</span>
+          <h3 className="text-2xl lg:text-3xl xl:text-4xl font-extrabold uppercase tracking-tight leading-[0.95] text-center my-5">
+            Jadwal &amp;
+            <br />
+            Tiket Pentas
+          </h3>
+          <p className="text-xs sm:text-sm text-center max-w-xs mx-auto leading-relaxed">
+            Pilih pementasan terbaru, baca sinopsis, dan pesan tiket secara langsung.
+          </p>
+        </Link>
+
+        <Link
+          href="/merchandise"
+          className="group min-h-48 lg:min-h-68 p-7 lg:p-10 bg-stage-canary flex flex-col justify-between hover:opacity-95 transition-opacity"
+        >
+          <span className="text-micro font-mono uppercase tracking-[0.2em]">02 · Katalog</span>
+          <h3 className="text-2xl lg:text-3xl xl:text-4xl font-extrabold uppercase tracking-tight leading-[0.95] text-center my-5">
+            Merchandise
+            <br />
+            Resmi Dekik
+          </h3>
+          <p className="text-xs sm:text-sm text-center max-w-xs mx-auto leading-relaxed">
+            Busana panggung, buku naskah, dan cinderamata edisi pementasan.
+          </p>
+        </Link>
+
+        <Link
+          href="/orders"
+          className="group min-h-48 lg:min-h-68 p-7 lg:p-10 bg-stage-tangerine flex flex-col justify-between hover:opacity-95 transition-opacity"
+        >
+          <span className="text-micro font-mono uppercase tracking-[0.2em]">03 · Layanan</span>
+          <h3 className="text-2xl lg:text-3xl xl:text-4xl font-extrabold uppercase tracking-tight leading-[0.95] text-center my-5">
+            Cek Status
+            <br />
+            &amp; E-Tiket
+          </h3>
+          <p className="text-xs sm:text-sm text-center max-w-xs mx-auto leading-relaxed">
+            Unggah bukti transfer atau buka kode QR masuk gedung pertunjukan.
+          </p>
+        </Link>
+      </section>
+
+      {/* ===== 6. PARTNER & SPONSOR STRIP ===== */}
+      {config?.showSponsors !== false && sponsorList.length > 0 && (
+        <section
+          aria-label="Sponsor dan Mitra"
+          className="bg-stage-noir text-stage-noir-ink border-t border-stage-noir-line py-12 sm:py-16 px-4 sm:px-6 lg:px-8"
+        >
+          <div className="max-w-7xl mx-auto">
+            <p className="text-micro font-mono uppercase tracking-[0.24em] text-stage-noir-muted text-center mb-8">
+              Mitra &amp; Sponsor Pementasan
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-12">
+              {sponsorList.map((sponsor, idx) => {
+                const displayName = sponsor.displayName || sponsor.name.split("---")[0];
+                return (
+                  <div
+                    key={`${sponsor.name}-${idx}`}
+                    className="flex flex-col items-center gap-2 group"
+                  >
+                    <img
+                      src={sponsor.url}
+                      alt={`Sponsor ${displayName}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-9 sm:h-11 w-auto max-w-[140px] object-contain opacity-75 group-hover:opacity-100 transition-opacity"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                    <span className="text-nano font-mono uppercase tracking-[0.18em] text-stage-noir-muted">
+                      {displayName}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
       )}
-
-      {/* ===== CTA SECTION ===== */}
-      <section className="relative py-20 sm:py-28">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-primary-soft rounded-full blur-[180px]" />
-        </div>
-        <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-100px' }}
-            transition={{ duration: 0.6 }}
-          >
-            <h2 className="font-cinzel text-3xl sm:text-4xl font-bold text-white tracking-tight mb-4">
-              Bergabung Bersama Kami
-            </h2>
-            <p className="text-neutral-400 text-sm sm:text-base leading-relaxed mb-8 max-w-xl mx-auto">
-              Kami selalu terbuka untuk kolaborasi, pementasan bersama, 
-              atau sekadar bertukar cerita tentang seni pertunjukan.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3 w-full">
-              <a
-                href={`https://wa.me/${config.whatsapp || ''}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:px-7 sm:py-3 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary-strong transition-all active:scale-[0.97]"
-              >
-                Hubungi via WhatsApp
-              </a>
-              <Link
-                href="/faq"
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:px-7 sm:py-3 rounded-xl border border-neutral-800 text-neutral-300 text-xs sm:text-sm font-medium hover:bg-white/[0.04] transition-all"
-              >
-                FAQ & Bantuan
-              </Link>
-            </div>
-          </motion.div>
-        </div>
-      </section>
     </div>
   );
 }

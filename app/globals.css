@@ -1,38 +1,395 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Public theme: dark stage with theatre-gold as the single brand accent. */
+  /* ============================================================================
+   * SINGLE SOURCE OF TRUTH: DARK MACOS FROSTED GLASS & THEATRE GOLD TOKENS
+   * Ubah nilai variabel di bawah ini untuk mengganti warna, radius, atau depth
+   * secara serentak di seluruh aplikasi (Admin, Publik, Undangan, & Auth).
+   * ========================================================================== */
+
+  /* 1. Core Canvas & Surfaces */
   --app-page: #09090b;
-  --app-surface: #171717;
-  --app-surface-raised: #262626;
+  --app-surface: #141417;
+  --app-surface-raised: #1e1e23;
+  --app-surface-sunken: #050507;
+
+  /* 2. Translucent Glass Surfaces (macOS Frosted Glass) */
+  --app-glass: rgba(24, 24, 27, 0.58);
+  --app-glass-elevated: rgba(24, 24, 27, 0.88);
+  --app-glass-subtle: rgba(255, 255, 255, 0.035);
+  --app-glass-hover: rgba(255, 255, 255, 0.075);
+  --app-control: rgba(9, 9, 11, 0.62);
+  --app-backdrop: rgba(0, 0, 0, 0.72);
+
+  /* 3. Content / Typography Colors */
   --app-content: #fafafa;
-  --app-content-muted: #a3a3a3;
-  --app-line: #404040;
-  --app-primary: #fbbf24;
-  --app-primary-strong: #f59e0b;
-  --app-primary-soft: rgba(251, 191, 36, 0.14);
-  --app-primary-foreground: #1c1917;
+  --app-content-secondary: #d4d4d8;
+  --app-content-muted: #a1a1aa;
+  --app-content-subtle: #71717a;
+
+  /* 4. Hairline Borders & Dividers */
+  --app-line: rgba(255, 255, 255, 0.1);
+  --app-line-subtle: rgba(255, 255, 255, 0.06);
+  --app-line-strong: rgba(255, 255, 255, 0.18);
+
+  /* 5. Brand Primary Accent (Electric Cobalt Blue) */
+  --app-primary: #3668ff;
+  --app-primary-strong: #0014ff;
+  --app-primary-soft: rgba(54, 104, 255, 0.16);
+  --app-primary-border: rgba(82, 130, 255, 0.35);
+  --app-primary-content: #7aa2ff;
+  --app-primary-foreground: #ffffff;
+
+  /* 6. High-Contrast Inverse Action */
+  --app-inverse: #fafafa;
+  --app-inverse-hover: #e4e4e7;
+  --app-inverse-foreground: #09090b;
+
+  /* 7. Semantic Status Tokens */
+  --app-success: #6ee7b7;
+  --app-success-solid: #10b981;
+  --app-success-soft: rgba(16, 185, 129, 0.12);
+  --app-success-border: rgba(16, 185, 129, 0.28);
+
+  --app-warning: #fbbf24;
+  --app-warning-soft: rgba(245, 158, 11, 0.12);
+  --app-warning-border: rgba(245, 158, 11, 0.28);
+
+  --app-danger: #fda4af;
+  --app-danger-solid: #e11d48;
+  --app-danger-soft: rgba(244, 63, 94, 0.12);
+  --app-danger-border: rgba(244, 63, 94, 0.28);
+
+  --app-info: #7dd3fc;
+  --app-info-solid: #0ea5e9;
+  --app-info-soft: rgba(56, 189, 248, 0.12);
+  --app-info-border: rgba(56, 189, 248, 0.28);
+
+  /* 8. Corner Radii Hierarchy */
+  --app-radius-window: 1.5rem;   /* 24px: Modal sheets & hero containers */
+  --app-radius-panel: 1rem;      /* 16px: Cards, toolbars, table frames */
+  --app-radius-control: 0.75rem; /* 12px: Inputs, buttons, mobile rows */
+  --app-radius-compact: 0.5rem;  /*  8px: Small buttons, tabs, icon chips */
+  --app-radius-pill: 9999px;     /* Full: Badges, pills, avatars */
+
+  /* 9. Depth, Blur & Elevation */
+  --app-shadow-glass:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07),
+    0 18px 40px -18px rgba(0, 0, 0, 0.68);
+  --app-shadow-elevated:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 24px 64px -15px rgba(0, 0, 0, 0.85);
+  --app-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --app-shadow-primary: 0 2px 18px rgba(0, 20, 255, 0.3);
+
+  /* 10. QR Scanner High Contrast (dibutuhkan kamera QR) */
+  --app-qr-bg: #ffffff;
+  --app-qr-fg: #000000;
+
+  /* 11. Editorial Stage & Print Tokens (Gorki × Silo Design System) */
+  --app-stage-noir: #000000;
+  --app-stage-noir-surface: #0c0c0e;
+  --app-stage-noir-ink: #ffffff;
+  --app-stage-noir-muted: rgba(255, 255, 255, 0.72);
+  --app-stage-noir-line: rgba(255, 255, 255, 0.22);
+
+  --app-paper: #ffffff;
+  --app-paper-warm: #faf9f6;
+  --app-paper-ink: #000000;
+  --app-paper-muted: #4b5563;
+  --app-paper-line: rgba(0, 0, 0, 0.14);
+
+  --app-cobalt: #0014ff;
+  --app-cobalt-hover: #000fc4;
+  --app-cobalt-line: rgba(0, 20, 255, 0.32);
+
+  --app-stage-orchid: #ef74ff;
+  --app-stage-green: #4ed35b;
+  --app-stage-red: #ff0000;
+
+  --app-drawer-surface: #ededef;
+  --app-drawer-ink: #000000;
+  --app-drawer-line: rgba(0, 0, 0, 0.12);
+
+  --app-stage-burgundy: #640014;
+  --app-stage-sand: #fff4ea;
+  --app-stage-forest: #002519;
+
+  --app-stage-crimson: #d72c24;
+  --app-stage-canary: #f0dd17;
+  --app-stage-tangerine: #f37520;
+  --app-stage-block-ink: #000000;
+
+  --app-radius-sharp: 0px;
+  --app-radius-frame: 0.25rem;
+
   --background: var(--app-page);
   --foreground: var(--app-content);
+
+  /* 12. shadcn/ui & Dashboard-01 Tokens (Teater Dekik Dark Obsidian + Electric Cobalt) */
+  --card: var(--app-surface);
+  --card-foreground: var(--app-content);
+  --popover: var(--app-surface-raised);
+  --popover-foreground: var(--app-content);
+  --primary: var(--app-primary);
+  --primary-foreground: var(--app-primary-foreground);
+  --secondary: var(--app-surface-raised);
+  --secondary-foreground: var(--app-content);
+  --muted: var(--app-surface-raised);
+  --muted-foreground: var(--app-content-muted);
+  --accent: var(--app-surface-raised);
+  --accent-foreground: var(--app-content);
+  --destructive: var(--app-danger-solid);
+  --destructive-foreground: var(--app-primary-foreground);
+  --border: var(--app-line);
+  --input: var(--app-line-strong);
+  --ring: var(--app-primary);
+  --radius: 0.625rem;
+
+  --chart-1: #3668ff;
+  --chart-2: #7dd3fc;
+  --chart-3: #10b981;
+  --chart-4: #ef74ff;
+  --chart-5: #fbbf24;
+
+  --sidebar: var(--app-surface-sunken);
+  --sidebar-foreground: var(--app-content);
+  --sidebar-primary: var(--app-primary);
+  --sidebar-primary-foreground: var(--app-primary-foreground);
+  --sidebar-accent: var(--app-surface-raised);
+  --sidebar-accent-foreground: var(--app-content);
+  --sidebar-border: var(--app-line);
+  --sidebar-ring: var(--app-primary);
+}
+
+.dark {
+  --background: var(--app-page);
+  --foreground: var(--app-content);
+  --card: var(--app-surface);
+  --card-foreground: var(--app-content);
+  --popover: var(--app-surface-raised);
+  --popover-foreground: var(--app-content);
+  --primary: var(--app-primary);
+  --primary-foreground: var(--app-primary-foreground);
+  --secondary: var(--app-surface-raised);
+  --secondary-foreground: var(--app-content);
+  --muted: var(--app-surface-raised);
+  --muted-foreground: var(--app-content-muted);
+  --accent: var(--app-surface-raised);
+  --accent-foreground: var(--app-content);
+  --destructive: var(--app-danger-solid);
+  --destructive-foreground: var(--app-primary-foreground);
+  --border: var(--app-line);
+  --input: var(--app-line-strong);
+  --ring: var(--app-primary);
+
+  --chart-1: #3668ff;
+  --chart-2: #7dd3fc;
+  --chart-3: #10b981;
+  --chart-4: #ef74ff;
+  --chart-5: #fbbf24;
+
+  --sidebar: var(--app-surface-sunken);
+  --sidebar-foreground: var(--app-content);
+  --sidebar-primary: var(--app-primary);
+  --sidebar-primary-foreground: var(--app-primary-foreground);
+  --sidebar-accent: var(--app-surface-raised);
+  --sidebar-accent-foreground: var(--app-content);
+  --sidebar-border: var(--app-line);
+  --sidebar-ring: var(--app-primary);
 }
 
 @theme inline {
+  /* Color Utilities */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --color-page: var(--app-page);
   --color-surface: var(--app-surface);
   --color-surface-raised: var(--app-surface-raised);
+  --color-surface-sunken: var(--app-surface-sunken);
+  --color-glass: var(--app-glass);
+  --color-glass-elevated: var(--app-glass-elevated);
+  --color-glass-subtle: var(--app-glass-subtle);
+  --color-glass-hover: var(--app-glass-hover);
+  --color-control: var(--app-control);
+  --color-backdrop: var(--app-backdrop);
+
   --color-content: var(--app-content);
+  --color-content-secondary: var(--app-content-secondary);
   --color-content-muted: var(--app-content-muted);
+  --color-content-subtle: var(--app-content-subtle);
+
   --color-line: var(--app-line);
+  --color-line-subtle: var(--app-line-subtle);
+  --color-line-strong: var(--app-line-strong);
+
   --color-primary: var(--app-primary);
   --color-primary-strong: var(--app-primary-strong);
   --color-primary-soft: var(--app-primary-soft);
+  --color-primary-border: var(--app-primary-border);
+  --color-primary-content: var(--app-primary-content);
   --color-primary-foreground: var(--app-primary-foreground);
+
+  --color-inverse: var(--app-inverse);
+  --color-inverse-hover: var(--app-inverse-hover);
+  --color-inverse-foreground: var(--app-inverse-foreground);
+
+  --color-success: var(--app-success);
+  --color-success-solid: var(--app-success-solid);
+  --color-success-soft: var(--app-success-soft);
+  --color-success-border: var(--app-success-border);
+
+  --color-warning: var(--app-warning);
+  --color-warning-soft: var(--app-warning-soft);
+  --color-warning-border: var(--app-warning-border);
+
+  --color-danger: var(--app-danger);
+  --color-danger-solid: var(--app-danger-solid);
+  --color-danger-soft: var(--app-danger-soft);
+  --color-danger-border: var(--app-danger-border);
+
+  --color-info: var(--app-info);
+  --color-info-solid: var(--app-info-solid);
+  --color-info-soft: var(--app-info-soft);
+  --color-info-border: var(--app-info-border);
+
+  /* Editorial Stage & Print Colors */
+  --color-stage-noir: var(--app-stage-noir);
+  --color-stage-noir-surface: var(--app-stage-noir-surface);
+  --color-stage-noir-ink: var(--app-stage-noir-ink);
+  --color-stage-noir-muted: var(--app-stage-noir-muted);
+  --color-stage-noir-line: var(--app-stage-noir-line);
+
+  --color-paper: var(--app-paper);
+  --color-paper-warm: var(--app-paper-warm);
+  --color-paper-ink: var(--app-paper-ink);
+  --color-paper-muted: var(--app-paper-muted);
+  --color-paper-line: var(--app-paper-line);
+
+  --color-cobalt: var(--app-cobalt);
+  --color-cobalt-hover: var(--app-cobalt-hover);
+  --color-cobalt-line: var(--app-cobalt-line);
+
+  --color-stage-orchid: var(--app-stage-orchid);
+  --color-stage-green: var(--app-stage-green);
+  --color-stage-red: var(--app-stage-red);
+
+  --color-drawer-surface: var(--app-drawer-surface);
+  --color-drawer-ink: var(--app-drawer-ink);
+  --color-drawer-line: var(--app-drawer-line);
+
+  --color-stage-burgundy: var(--app-stage-burgundy);
+  --color-stage-sand: var(--app-stage-sand);
+  --color-stage-forest: var(--app-stage-forest);
+
+  --color-stage-crimson: var(--app-stage-crimson);
+  --color-stage-canary: var(--app-stage-canary);
+  --color-stage-tangerine: var(--app-stage-tangerine);
+  --color-stage-block-ink: var(--app-stage-block-ink);
+
+  /* Typography */
   --font-sans: var(--font-jakarta);
+  --font-geist: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-cormorant: var(--font-cinzel);
+  --font-serif-editorial: var(--font-editorial-serif);
   --font-inter: var(--font-jakarta);
+
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1.4;
+  --text-nano: 0.625rem;
+  --text-nano--line-height: 1.3;
+
+  /* Radii */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-window: var(--app-radius-window);
+  --radius-panel: var(--app-radius-panel);
+  --radius-control: var(--app-radius-control);
+  --radius-compact: var(--app-radius-compact);
+  --radius-pill: var(--app-radius-pill);
+  --radius-sharp: var(--app-radius-sharp);
+  --radius-frame: var(--app-radius-frame);
+
+  /* Shadows */
+  --shadow-glass: var(--app-shadow-glass);
+  --shadow-elevated: var(--app-shadow-elevated);
+  --shadow-control: var(--app-shadow-control);
+  --shadow-primary: var(--app-shadow-primary);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+}
+
+/* Reusable macOS Glass Surface Recipes */
+@utility mac-glass {
+  background: var(--app-glass);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid var(--app-line);
+  box-shadow: var(--app-shadow-glass);
+}
+
+@utility mac-glass-elevated {
+  background: var(--app-glass-elevated);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid var(--app-line-strong);
+  box-shadow: var(--app-shadow-elevated);
+}
+
+@utility mac-glass-subtle {
+  background: var(--app-glass-subtle);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border: 1px solid var(--app-line-subtle);
+}
+
+@utility mac-control-surface {
+  background: var(--app-control);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--app-line);
 }
 
 html {
@@ -47,6 +404,26 @@ body {
   width: 100%;
 }
 
+/* Custom scrollbar styling driven by design tokens */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--app-line-strong);
+  border-radius: var(--app-radius-pill);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--app-content-subtle);
+}
+
 /* Hide scrollbar utility for smooth mobile swiping */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -56,90 +433,97 @@ body {
   scrollbar-width: none;
 }
 
-/* Custom React Datepicker Styles for Dark Theme */
+/* Custom React Datepicker Styles driven by design tokens */
 .react-datepicker {
-  background-color: #0a0a0a !important;
-  border: 1px solid #262626 !important;
-  border-radius: 0.75rem !important;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5) !important;
+  background-color: var(--app-surface) !important;
+  border: 1px solid var(--app-line) !important;
+  border-radius: var(--app-radius-panel) !important;
+  box-shadow: var(--app-shadow-elevated) !important;
   font-family: inherit !important;
-  color: white !important;
+  color: var(--app-content) !important;
 }
 .react-datepicker__header {
-  background-color: #171717 !important;
-  border-bottom: 1px solid #262626 !important;
-  border-top-left-radius: 0.75rem !important;
-  border-top-right-radius: 0.75rem !important;
+  background-color: var(--app-surface-raised) !important;
+  border-bottom: 1px solid var(--app-line) !important;
+  border-top-left-radius: var(--app-radius-panel) !important;
+  border-top-right-radius: var(--app-radius-panel) !important;
   padding-top: 1rem !important;
 }
-.react-datepicker__current-month, .react-datepicker-time__header, .react-datepicker-year-header {
-  color: white !important;
+.react-datepicker__current-month,
+.react-datepicker-time__header,
+.react-datepicker-year-header {
+  color: var(--app-content) !important;
   font-weight: 500 !important;
   letter-spacing: 0.025em !important;
 }
-.react-datepicker__day-name, .react-datepicker__day, .react-datepicker__time-name {
-  color: #a3a3a3 !important;
+.react-datepicker__day-name,
+.react-datepicker__day,
+.react-datepicker__time-name {
+  color: var(--app-content-muted) !important;
   width: 2.25rem !important;
   line-height: 2.25rem !important;
-  border-radius: 0.375rem !important;
+  border-radius: var(--app-radius-compact) !important;
   transition: all 0.2s !important;
 }
 .react-datepicker__day:hover {
-  background-color: #262626 !important;
-  color: white !important;
+  background-color: var(--app-glass-hover) !important;
+  color: var(--app-content) !important;
 }
-.react-datepicker__day--selected, .react-datepicker__day--keyboard-selected {
-  background-color: white !important;
-  color: black !important;
+.react-datepicker__day--selected,
+.react-datepicker__day--keyboard-selected {
+  background-color: var(--app-primary) !important;
+  color: var(--app-primary-foreground) !important;
   font-weight: 600 !important;
-  box-shadow: 0 0 10px rgba(255,255,255,0.5) !important;
+  box-shadow: var(--app-shadow-primary) !important;
 }
 .react-datepicker__time-container {
-  border-left: 1px solid #262626 !important;
-  background-color: #0a0a0a !important;
+  border-left: 1px solid var(--app-line) !important;
+  background-color: var(--app-surface) !important;
 }
 .react-datepicker__time-list-item {
-  color: #a3a3a3 !important;
+  color: var(--app-content-muted) !important;
   transition: all 0.2s !important;
 }
 .react-datepicker__time-list-item:hover {
-  background-color: #262626 !important;
-  color: white !important;
+  background-color: var(--app-glass-hover) !important;
+  color: var(--app-content) !important;
 }
 .react-datepicker__time-list-item--selected {
-  background-color: white !important;
-  color: black !important;
+  background-color: var(--app-primary) !important;
+  color: var(--app-primary-foreground) !important;
   font-weight: 600 !important;
 }
 .react-datepicker-wrapper {
   width: 100% !important;
 }
-.react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle {
-  fill: #171717 !important;
-  color: #171717 !important;
-  stroke: #262626 !important;
+.react-datepicker-popper[data-placement^='bottom'] .react-datepicker__triangle {
+  fill: var(--app-surface-raised) !important;
+  color: var(--app-surface-raised) !important;
+  stroke: var(--app-line) !important;
 }
-.react-datepicker-popper[data-placement^=top] .react-datepicker__triangle {
-  fill: #0a0a0a !important;
-  color: #0a0a0a !important;
-  stroke: #262626 !important;
+.react-datepicker-popper[data-placement^='top'] .react-datepicker__triangle {
+  fill: var(--app-surface) !important;
+  color: var(--app-surface) !important;
+  stroke: var(--app-line) !important;
 }
-
 
 .react-datepicker-portal {
   z-index: 9999 !important;
-  background-color: rgba(0, 0, 0, 0.8) !important;
-  backdrop-filter: blur(4px) !important;
+  background-color: var(--app-backdrop) !important;
+  backdrop-filter: blur(8px) !important;
 }
 .react-datepicker-portal .react-datepicker {
-  border: 1px solid #333 !important;
-  box-shadow: 0 0 40px rgba(0,0,0,0.8) !important;
+  border: 1px solid var(--app-line-strong) !important;
+  box-shadow: var(--app-shadow-elevated) !important;
 }
 
-
 @keyframes scroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(calc(-50% - 1rem)); }
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-50% - 1rem));
+  }
 }
 .animate-infinite-scroll {
   animation: scroll 20s linear infinite;
@@ -148,15 +532,35 @@ body {
   animation-play-state: paused;
 }
 
-/* Fix input autofill background turning white/yellow in Chrome/Webkit */
-input:-webkit-autofill,
-input:-webkit-autofill:hover, 
-input:-webkit-autofill:focus, 
-input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px #0a0a0a inset !important;
-  -webkit-text-fill-color: #ffffff !important;
-  caret-color: #ffffff;
-  transition: background-color 5000s ease-in-out 0s;
+@keyframes editorial-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
+.editorial-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: editorial-marquee 26s linear infinite;
+}
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-infinite-scroll,
+  .editorial-marquee-track {
+    animation: none;
+  }
+}
+
+/* Fix input autofill background turning white/yellow in Chrome/Webkit */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--app-surface) inset !important;
+  -webkit-text-fill-color: var(--app-content) !important;
+  caret-color: var(--app-content);
+  transition: background-color 5000s ease-in-out 0s;
+}

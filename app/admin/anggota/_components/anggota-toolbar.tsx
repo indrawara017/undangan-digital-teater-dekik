@@ -1,7 +1,10 @@
 'use client';
 
-import { Search, Plus, X } from 'lucide-react';
-import { Button } from '@/app/components/ui/Button';
+import { Search, Plus, X, Users } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { AdminPageHeader } from '@/app/admin/_components';
 
 interface AnggotaToolbarProps {
   searchQuery: string;
@@ -14,41 +17,49 @@ export function AnggotaToolbar({
   searchQuery,
   setSearchQuery,
   totalMembers,
-  onAddMember
+  onAddMember,
 }: AnggotaToolbarProps) {
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      {/* Search Input */}
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 pointer-events-none" />
-        <input 
-          type="text" 
-          placeholder="Cari nama anggota atau ID..." 
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full h-10 bg-neutral-900/60 border border-neutral-800 text-white text-sm rounded-lg pl-9 pr-8 py-2 focus:outline-none focus:ring-1 focus:ring-white/30 transition-all placeholder:text-neutral-500"
-        />
-        {searchQuery && (
-          <button 
-            onClick={() => setSearchQuery('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-white transition-colors"
-            title="Hapus pencarian"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+    <div className="flex flex-col gap-4">
+      <AdminPageHeader
+        icon={Users}
+        title="Master Database Anggota"
+        badgeText={`${totalMembers} Anggota`}
+        description="Kelola profil seniman, pemeran, dan kru teater untuk ditugaskan di setiap pementasan."
+        actions={
+          <Button type="button" onClick={onAddMember} className="cursor-pointer">
+            <Plus />
+            <span>Tambah Anggota</span>
+          </Button>
+        }
+      />
 
-      {/* Counter & Action */}
-      <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
-        <span className="px-3 py-2 rounded-lg bg-neutral-900/60 border border-neutral-800 text-xs font-medium text-neutral-400 whitespace-nowrap h-10 flex items-center">
-          Total: <strong className="text-white ml-1">{totalMembers}</strong>&nbsp;Anggota
-        </span>
-
-        <Button onClick={onAddMember} size="sm" className="h-10 shrink-0 shadow-lg px-4">
-          <Plus className="w-4 h-4 mr-1.5" /> Tambah Anggota
-        </Button>
-      </div>
+      <Card>
+        <CardContent className="pt-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+            <Input
+              type="text"
+              placeholder="Cari nama anggota, jabatan, atau ID..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Cari anggota"
+              className="pl-9 pr-9"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Hapus pencarian anggota"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                title="Hapus pencarian"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

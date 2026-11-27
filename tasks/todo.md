@@ -1,6 +1,26 @@
-# Merchandise gallery and detail pages
+# Task Checklist: QR Tiket Bertanda Tangan Kriptografis & Penguatan Keamanan Sistem
 
-- [x] Add image gallery contract and migration.
-- [x] Add public detail route and link catalogue cards to it.
-- [x] Add admin multi-image upload workflow.
-- [x] Focused tests and TypeScript check pass; project lint has pre-existing failures and the Next build worker stops without a diagnostic after compilation begins.
+- [x] Task 1: Pure Cryptographic Core (TDD)
+  - [x] 1.1 Tulis unit test `lib/ticket-crypto.test.ts`
+  - [x] 1.2 Implementasi `lib/ticket-crypto.ts` (termasuk `getQrSecret` fail-closed di production)
+  - [x] 1.3 Verifikasi test & compile
+- [x] Task 2: Konfigurasi & Skema Database
+  - [x] 2.1 Tambah `allowLegacyTickets` di `lib/config.ts`
+  - [x] 2.2 Buat `migration-scan-logs.sql` & `migration-security-hardening.sql` (RBAC `admin_users`, RLS ketat)
+- [x] Task 3: Protected Server Endpoints (TDD)
+  - [x] 3.1 Tulis integration test `app/api/tickets/checkin/route.test.ts`
+  - [x] 3.2 Implementasi `app/api/tickets/checkin/route.ts` (authenticated/service client, RBAC admin, safe legacy lookup)
+  - [x] 3.3 Pindahkan checkout (`/api/orders`), unggah bukti bayar (`/api/orders/[orderNumber]/proof`), dan RSVP (`/api/rsvp`) ke server API tervalidasi beserta integration test
+- [x] Task 4: Penerbitan E-Tiket Bertanda Tangan di SSR & Perlindungan Rute
+  - [x] 4.1 Update `app/(public)/orders/[orderNumber]/`
+  - [x] 4.2 Update `app/undangan/[slug]/` (optimasi query `React.cache()`)
+  - [x] 4.3 Lindungi `/register`, tambah security headers di `next.config.ts`, dan `proxy.ts` (`X-Robots-Tag`)
+- [x] Task 5: Scanner Admin & Audio Feedback
+  - [x] 5.1 Integrasi audio chime & buzz Web Audio API
+  - [x] 5.2 Refactor `RSVPView.tsx` ke endpoint server
+- [x] Task 6: Sakelar Strict Mode di Dasbor Admin
+  - [x] 6.1 Tambahkan kontrol di `SystemSettings.tsx`
+- [x] Task 7: Verifikasi Sistem & Kualitas Kode Menyeluruh
+  - [x] 7.1 Full Vitest test suite
+  - [x] 7.2 Full TypeScript check
+  - [x] 7.3 Bersihkan ESLint errors & perbarui dokumentasi

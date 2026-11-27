@@ -8,6 +8,10 @@ export interface PublicEvent {
   ticket_tiers?: PublicTicketTier[] | null;
 }
 
+export function getReferenceTimestamp(): number {
+  return Date.now();
+}
+
 export function isPublicEventUpcoming(event: PublicEvent, referenceTime: number): boolean {
   if (!event.date) return true;
   return new Date(event.date).getTime() > referenceTime - 86400000;

@@ -1,7 +1,7 @@
 import { FAQClient } from '@/app/(public)/faq/faq-client';
 import { getGlobalConfig } from '@/lib/config';
 
-export const revalidate = 0;
+export const revalidate = 60;
 
 export const metadata = {
   title: 'FAQ & Kontak — Teater Dekik',

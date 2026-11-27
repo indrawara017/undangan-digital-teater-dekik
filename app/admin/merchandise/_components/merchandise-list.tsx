@@ -1,7 +1,26 @@
 'use client';
 
-import { Edit2, Trash2, ShoppingBag, Sparkles, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Edit2,
+  Trash2,
+  ShoppingBag,
+  Sparkles,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 import { getMerchandiseImageUrl } from '@/lib/assets';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { AdminEmptyState } from '@/app/admin/_components';
 import type { MerchandiseItem } from './merchandise-modal';
 
 interface MerchandiseListProps {
@@ -21,179 +40,261 @@ export function MerchandiseList({
 }: MerchandiseListProps) {
   if (loading) {
     return (
-      <div className="py-16 text-center border border-neutral-800 bg-neutral-900/30 rounded-2xl flex flex-col items-center justify-center gap-3">
-        <div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-        <p className="text-xs text-neutral-400">Memuat katalog merchandise...</p>
-      </div>
+      <Card className="p-8 text-xs text-muted-foreground text-center">
+        Memuat katalog merchandise...
+      </Card>
     );
   }
 
   if (products.length === 0) {
     return (
-      <div className="py-16 text-center border border-neutral-800 bg-neutral-900/30 rounded-2xl flex flex-col items-center justify-center gap-3">
-        <ShoppingBag className="w-8 h-8 text-neutral-600" />
-        <p className="text-xs text-neutral-400">Belum ada merchandise yang terdaftar pada filter ini.</p>
-      </div>
+      <AdminEmptyState
+        icon={ShoppingBag}
+        title="Belum Ada Merchandise"
+        description="Belum ada produk merchandise yang terdaftar untuk filter atau kata kunci pencarian ini."
+      />
     );
   }
 
-  return (
-    <div className="border border-neutral-800 bg-neutral-900/40 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs whitespace-nowrap">
-          <thead>
-            <tr className="border-b border-neutral-800 text-neutral-400 font-medium bg-neutral-900/60">
-              <th className="py-3 px-4 w-12 text-center">No</th>
-              <th className="py-3 px-4">Produk Merchandise</th>
-              <th className="py-3 px-4">Kategori & Pementasan</th>
-              <th className="py-3 px-4">Varian / Ukuran</th>
-              <th className="py-3 px-4 text-right">Harga (IDR)</th>
-              <th className="py-3 px-4 text-center">Stok</th>
-              <th className="py-3 px-4 text-center">Status</th>
-              <th className="py-3 px-4 text-right w-24">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-800/40">
-            {products.map((item, idx) => (
-              <tr key={item.id} className="hover:bg-white/[0.02] transition-colors group">
-                <td className="py-3 px-4 text-center text-neutral-500 font-mono">
-                  {idx + 1}
-                </td>
+  const getStockClass = (stock: number) => {
+    if (stock > 10) return 'border-success-border bg-success-soft text-success';
+    if (stock > 0) return 'border-warning-border bg-warning-soft text-warning';
+    return '';
+  };
 
-                {/* Info Produk & Foto */}
-                <td className="py-3 px-4">
+  return (
+    <Card className="overflow-hidden py-0">
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="w-12 text-center text-micro uppercase tracking-wider">
+                No
+              </TableHead>
+              <TableHead className="text-micro uppercase tracking-wider">
+                Produk Merchandise
+              </TableHead>
+              <TableHead className="text-micro uppercase tracking-wider">
+                Kategori &amp; Pementasan
+              </TableHead>
+              <TableHead className="text-micro uppercase tracking-wider">Varian / Ukuran</TableHead>
+              <TableHead className="text-right text-micro uppercase tracking-wider">
+                Harga (IDR)
+              </TableHead>
+              <TableHead className="text-center text-micro uppercase tracking-wider">Stok</TableHead>
+              <TableHead className="text-center text-micro uppercase tracking-wider">
+                Status
+              </TableHead>
+              <TableHead className="text-right text-micro uppercase tracking-wider">Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {products.map((item, idx) => (
+              <TableRow key={item.id}>
+                <TableCell className="text-center text-muted-foreground font-mono tabular-nums">
+                  {idx + 1}
+                </TableCell>
+
+                <TableCell>
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-lg overflow-hidden bg-neutral-900 border border-neutral-800 shrink-0">
+                    <div className="size-11 rounded-lg overflow-hidden bg-muted border shrink-0">
                       <img
                         src={getMerchandiseImageUrl(item.image_url)}
                         alt={item.name}
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div>
-                      <div className="font-semibold text-white flex items-center gap-1.5">
-                        <span>{item.name}</span>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-foreground flex items-center gap-1.5">
+                        <span className="truncate max-w-[220px]">{item.name}</span>
                         {item.is_featured && (
                           <span title="Produk Unggulan">
-                            <Sparkles className="w-3 h-3 text-amber-400 fill-amber-400" />
+                            <Sparkles className="size-3.5 text-primary fill-primary shrink-0" />
                           </span>
                         )}
                       </div>
                       {item.description && (
-                        <p className="text-[10px] text-neutral-500 line-clamp-1 max-w-[200px] mt-0.5">
+                        <p className="text-micro text-muted-foreground line-clamp-1 max-w-[220px] mt-0.5">
                           {item.description}
                         </p>
                       )}
-                      {(item.image_urls?.length || 0) > 1 && <p className="text-[10px] text-amber-400 mt-0.5">{item.image_urls?.length} foto</p>}
+                      {(item.image_urls?.length || 0) > 1 && (
+                        <p className="text-nano text-primary-content mt-0.5">
+                          {item.image_urls?.length} foto
+                        </p>
+                      )}
                     </div>
                   </div>
-                </td>
+                </TableCell>
 
-                {/* Kategori & Relasi Pementasan */}
-                <td className="py-3 px-4">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/5 text-neutral-300 border border-white/10">
-                    {item.category}
-                  </span>
-                  <div className="text-[10px] text-neutral-400 mt-1 flex items-center gap-1">
+                <TableCell>
+                  <Badge variant="secondary">{item.category}</Badge>
+                  <div className="text-micro text-muted-foreground mt-1">
                     {item.events?.title ? (
-                      <span className="text-amber-400/90 font-medium">🎭 {item.events.title}</span>
+                      <span className="text-primary-content font-medium">{item.events.title}</span>
                     ) : (
-                      <span className="text-neutral-500">★ Umum Dekik</span>
+                      <span>Umum Dekik</span>
                     )}
                   </div>
-                </td>
+                </TableCell>
 
-                {/* Varian */}
-                <td className="py-3 px-4">
+                <TableCell>
                   {item.variants && item.variants.length > 0 ? (
                     <div className="flex flex-wrap gap-1 max-w-[180px]">
                       {item.variants.map((v) => (
-                        <span
-                          key={v}
-                          className="px-1.5 py-0.2 rounded text-[10px] bg-neutral-800 text-neutral-300 border border-neutral-700/50"
-                        >
+                        <Badge key={v} variant="outline" className="text-nano px-1.5 py-0">
                           {v}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-[10px] text-neutral-500">-</span>
+                    <span className="text-micro text-muted-foreground">-</span>
                   )}
-                </td>
+                </TableCell>
 
-                {/* Harga */}
-                <td className="py-3 px-4 text-right">
-                  <span className="font-mono font-bold text-white">
+                <TableCell className="text-right">
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
                     Rp {item.price.toLocaleString('id-ID')}
                   </span>
-                </td>
+                </TableCell>
 
-                {/* Stok */}
-                <td className="py-3 px-4 text-center">
-                  <span
-                    className={`font-mono font-bold px-2 py-0.5 rounded-md text-[11px] ${
-                      item.stock > 10
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : item.stock > 0
-                        ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                        : 'bg-red-500/10 text-red-400 border border-red-500/20'
-                    }`}
+                <TableCell className="text-center">
+                  <Badge
+                    variant={item.stock <= 0 ? 'destructive' : 'outline'}
+                    className={`font-mono tabular-nums ${getStockClass(item.stock)}`}
                   >
                     {item.stock} pcs
-                  </span>
-                </td>
+                  </Badge>
+                </TableCell>
 
-                {/* Status Aktif */}
-                <td className="py-3 px-4 text-center">
+                <TableCell className="text-center">
                   <button
                     type="button"
                     onClick={() => onToggleActive(item)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all cursor-pointer ${
-                      item.is_active
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
-                        : 'bg-neutral-800 text-neutral-500 border border-neutral-700/50 hover:text-white'
-                    }`}
+                    className="inline-flex cursor-pointer"
                   >
                     {item.is_active ? (
-                      <>
-                        <CheckCircle2 className="w-3 h-3" />
+                      <Badge variant="outline" className="border-success-border bg-success-soft text-success">
+                        <CheckCircle2 />
                         <span>Aktif</span>
-                      </>
+                      </Badge>
                     ) : (
-                      <>
-                        <XCircle className="w-3 h-3" />
+                      <Badge variant="outline" className="text-muted-foreground">
+                        <XCircle />
                         <span>Nonaktif</span>
-                      </>
+                      </Badge>
                     )}
                   </button>
-                </td>
+                </TableCell>
 
-                {/* Aksi */}
-                <td className="py-3 px-4 text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <button
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="icon-sm"
                       onClick={() => onEditProduct(item)}
-                      className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+                      aria-label={`Edit ${item.name}`}
                       title="Edit Produk"
+                      className="cursor-pointer"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
+                      <Edit2 />
+                    </Button>
+                    <Button
                       type="button"
+                      variant="destructive"
+                      size="icon-sm"
                       onClick={() => onDeleteProduct(item)}
-                      className="p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      aria-label={`Hapus ${item.name}`}
                       title="Hapus Produk"
+                      className="cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <Trash2 />
+                    </Button>
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
-    </div>
+
+      <div className="md:hidden divide-y">
+        {products.map((item) => (
+          <div key={item.id} className="p-4 flex flex-col gap-3">
+            <div className="flex items-start gap-3">
+              <div className="size-14 rounded-lg overflow-hidden bg-muted border shrink-0">
+                <img
+                  src={getMerchandiseImageUrl(item.image_url)}
+                  alt={item.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">{item.name}</span>
+                    {item.is_featured && (
+                      <Sparkles className="size-3.5 text-primary fill-primary shrink-0" />
+                    )}
+                  </div>
+                  <Badge
+                    variant={item.stock <= 0 ? 'destructive' : 'outline'}
+                    className={`font-mono tabular-nums ${getStockClass(item.stock)}`}
+                  >
+                    {item.stock} pcs
+                  </Badge>
+                </div>
+                <p className="text-xs text-primary-content font-semibold font-mono tabular-nums mt-0.5">
+                  Rp {item.price.toLocaleString('id-ID')}
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <Badge variant="secondary">{item.category}</Badge>
+                  <button
+                    type="button"
+                    onClick={() => onToggleActive(item)}
+                    className="inline-flex cursor-pointer"
+                  >
+                    <Badge
+                      variant="outline"
+                      className={
+                        item.is_active
+                          ? 'border-success-border bg-success-soft text-success'
+                          : 'text-muted-foreground'
+                      }
+                    >
+                      {item.is_active ? 'Aktif' : 'Nonaktif'}
+                    </Badge>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onEditProduct(item)}
+                className="flex-1 cursor-pointer"
+              >
+                <Edit2 />
+                <span>Edit</span>
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => onDeleteProduct(item)}
+                className="flex-1 cursor-pointer"
+              >
+                <Trash2 />
+                <span>Hapus</span>
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

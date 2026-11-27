@@ -1,109 +1,160 @@
 'use client';
 
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import { Input } from '@/app/components/ui/Input';
-import { Button } from '@/app/components/ui/Button';
-import { CustomSelect } from '@/app/components/CustomSelect';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type { GuestItem } from '@/lib/types';
+
+export interface GuestFormState {
+  name: string;
+  whatsapp: string;
+  category: string;
+  gender: string;
+}
+
+export interface GuestFormErrors {
+  name?: string;
+  whatsapp?: string;
+  category?: string;
+}
 
 interface GuestAddProps {
   isOpen: boolean;
   onClose: () => void;
-  guestForm: any;
-  setGuestForm: (val: any) => void;
-  formErrors: any;
+  guestForm: GuestFormState;
+  setGuestForm: (val: GuestFormState) => void;
+  formErrors: GuestFormErrors;
   handleSaveGuest: (e: React.FormEvent) => void;
-  editingGuest: any;
+  editingGuest: GuestItem | null;
 }
 
-export function GuestAdd({ isOpen, onClose, guestForm, setGuestForm, formErrors, handleSaveGuest, editingGuest }: GuestAddProps) {
-  if (!isOpen || typeof document === 'undefined') return null;
-
-  const categories = ['Alumni', 'Teater'];
-
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-neutral-950 border border-neutral-800 rounded-lg shadow-2xl w-full max-w-md animate-in zoom-in-95 duration-200 relative">
-        <div className="flex items-center justify-between p-5 border-b border-neutral-800">
-          <h3 className="text-lg font-medium text-white">
+export function GuestAdd({
+  isOpen,
+  onClose,
+  guestForm,
+  setGuestForm,
+  formErrors,
+  handleSaveGuest,
+  editingGuest,
+}: GuestAddProps) {
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
             {editingGuest ? 'Edit Data Tamu' : 'Tambah Tamu Baru'}
-          </h3>
-          <button 
-            onClick={onClose}
-            className="text-neutral-500 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        
-        <form onSubmit={handleSaveGuest} className="p-5 flex flex-col gap-4">
+          </DialogTitle>
+          <DialogDescription>
+            Masukkan nama lengkap, nomor WhatsApp aktif, dan kategori tamu VIP.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSaveGuest} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-sm text-neutral-400 font-medium block">Nama Lengkap</label>
-            <Input 
-              type="text" 
-              placeholder="Masukkan Nama Lengkap" 
-              value={guestForm.name} 
-              onChange={(e) => setGuestForm({...guestForm, name: e.target.value})} 
-              className={formErrors.name ? 'border-red-500/80 focus-visible:ring-red-500/50 focus-visible:border-red-500/80' : ''}
+            <Label htmlFor="guest-name">Nama Lengkap</Label>
+            <Input
+              id="guest-name"
+              type="text"
+              placeholder="Masukkan Nama Lengkap"
+              value={guestForm.name}
+              onChange={(e) => setGuestForm({ ...guestForm, name: e.target.value })}
+              aria-invalid={Boolean(formErrors.name)}
             />
             {formErrors.name && (
-              <p className="text-xs text-red-500 mt-1">{formErrors.name}</p>
+              <p className="text-xs text-danger">{formErrors.name}</p>
             )}
           </div>
-          
+
           <div className="space-y-1.5">
-            <label className="text-sm text-neutral-400 font-medium block">No. WhatsApp</label>
-            <Input 
-              type="text" 
-              placeholder="Masukkan No WhatsApp" 
-              value={guestForm.whatsapp} 
-              onChange={(e) => setGuestForm({...guestForm, whatsapp: e.target.value})} 
-              className={formErrors.whatsapp ? 'border-red-500/80 focus-visible:ring-red-500/50 focus-visible:border-red-500/80' : ''}
+            <Label htmlFor="guest-wa">No. WhatsApp</Label>
+            <Input
+              id="guest-wa"
+              type="text"
+              placeholder="Contoh: 081234567890"
+              value={guestForm.whatsapp}
+              onChange={(e) => setGuestForm({ ...guestForm, whatsapp: e.target.value })}
+              aria-invalid={Boolean(formErrors.whatsapp)}
             />
             {formErrors.whatsapp && (
-              <p className="text-xs text-red-500 mt-1">{formErrors.whatsapp}</p>
+              <p className="text-xs text-danger">{formErrors.whatsapp}</p>
             )}
           </div>
-          
+
           <div className="space-y-1.5">
-            <label className="text-sm text-neutral-400 font-medium block">Kategori Tamu</label>
-            <div className="relative w-full">
-              <CustomSelect 
-                value={guestForm.category}
-                onChange={(val) => setGuestForm({...guestForm, category: val})}
-                options={categories.map(c => ({ value: c, label: c }))}
-                className={formErrors.category ? 'border border-red-500/80 rounded-md' : ''}
-              />
-            </div>
+            <Label>Kategori Tamu</Label>
+            <Select
+              value={guestForm.category || undefined}
+              onValueChange={(val) => setGuestForm({ ...guestForm, category: val })}
+            >
+              <SelectTrigger
+                className="w-full"
+                aria-invalid={Boolean(formErrors.category)}
+              >
+                <SelectValue placeholder="Pilih kategori tamu..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="Alumni">Alumni</SelectItem>
+                  <SelectItem value="Teater">Teater</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
             {formErrors.category && (
-              <p className="text-xs text-red-500 mt-1">{formErrors.category}</p>
+              <p className="text-xs text-danger">{formErrors.category}</p>
             )}
           </div>
 
           {guestForm.category === 'Alumni' && (
             <div className="space-y-1.5">
-              <label className="text-sm text-neutral-400 font-medium block">Gender</label>
-              <div className="relative w-full">
-                <CustomSelect 
-                  value={guestForm.gender}
-                  onChange={(val) => setGuestForm({...guestForm, gender: val})}
-                  options={[{value: 'Laki-laki', label: 'Laki-laki'}, {value: 'Perempuan', label: 'Perempuan'}]}
-                />
-              </div>
+              <Label>Gender</Label>
+              <Select
+                value={guestForm.gender}
+                onValueChange={(val) => setGuestForm({ ...guestForm, gender: val })}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Laki-laki">Laki-laki</SelectItem>
+                    <SelectItem value="Perempuan">Perempuan</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </div>
           )}
-          
-          <div className="flex gap-3 pt-4 border-t border-neutral-800 mt-2">
-            <Button type="button" variant="outline" onClick={onClose} className="flex-1">
+
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="cursor-pointer"
+            >
               Batal
             </Button>
-            <Button type="submit" className="flex-1">
-              {editingGuest ? 'Simpan' : 'Tambah'}
+            <Button type="submit" className="cursor-pointer">
+              {editingGuest ? 'Simpan Perubahan' : 'Tambah Tamu'}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog>
   );
 }

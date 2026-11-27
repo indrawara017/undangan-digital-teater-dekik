@@ -1,11 +1,22 @@
 'use client';
 
-import { Search, Plus, Filter, X } from 'lucide-react';
-import { Button } from '@/app/components/ui/Button';
-import { CustomSelect } from '@/app/components/CustomSelect';
+import { Search, Plus, X, Users } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { AdminPageHeader } from '@/app/admin/_components';
+import type { GuestItem } from '@/lib/types';
 
 interface GuestToolbarProps {
-  guests: any[];
+  guests: GuestItem[];
   filterCategory: string | null;
   setFilterCategory: (val: string | null) => void;
   searchQuery: string;
@@ -19,51 +30,65 @@ export function GuestToolbar({
   setFilterCategory,
   searchQuery,
   setSearchQuery,
-  onAddGuest
+  onAddGuest,
 }: GuestToolbarProps) {
-  const filterOptions = [
-    { value: '', label: `Semua Kategori` },
-    { value: 'Alumni', label: `Alumni` },
-    { value: 'Teater', label: `Teater` }
-  ];
-
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 pointer-events-none" />
-        <input 
-          type="text" 
-          placeholder="Cari nama tamu..." 
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          className="w-full h-10 bg-neutral-900/60 border border-neutral-800 text-white text-sm rounded-lg pl-9 pr-8 py-2 focus:outline-none focus:ring-1 focus:ring-white/30 transition-all placeholder:text-neutral-500"
-        />
-        {searchQuery && (
-          <button 
-            onClick={() => setSearchQuery('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-white transition-colors"
-            title="Hapus pencarian"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+    <div className="flex flex-col gap-4">
+      <AdminPageHeader
+        icon={Users}
+        title="Daftar Tamu Undangan"
+        badgeText={`${guests.length} Tamu`}
+        description="Kelola database tamu VIP alumni dan kolega teater beserta nomor WhatsApp."
+        actions={
+          <Button type="button" onClick={onAddGuest} className="cursor-pointer">
+            <Plus />
+            <span>Tambah Tamu</span>
+          </Button>
+        }
+      />
 
-      <div className="flex items-center gap-3 w-full md:w-auto">
-        <div className="w-full md:w-[200px]">
-          <CustomSelect 
-            value={filterCategory || ''}
-            onChange={(val) => setFilterCategory(val === '' ? null : val)}
-            options={filterOptions}
-            placeholder="Semua Kategori"
-            icon={<Filter className="w-4 h-4" />}
-          />
-        </div>
-        
-        <Button onClick={onAddGuest} size="sm" className="h-10 shrink-0 shadow-lg px-4">
-          <Plus className="w-4 h-4 mr-1.5" /> Tambah Tamu
-        </Button>
-      </div>
+      <Card>
+        <CardContent className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+            <Input
+              type="text"
+              placeholder="Cari nama tamu..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Cari nama tamu"
+              className="pl-9 pr-9"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Hapus pencarian tamu"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                title="Hapus pencarian"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <Select
+            value={filterCategory || '__all__'}
+            onValueChange={(val) => setFilterCategory(val === '__all__' ? null : val)}
+          >
+            <SelectTrigger className="w-full sm:w-52">
+              <SelectValue placeholder="Semua Kategori" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="__all__">Semua Kategori</SelectItem>
+                <SelectItem value="Alumni">Alumni</SelectItem>
+                <SelectItem value="Teater">Teater</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent tooling & test artifacts:
+    ".gemini/**",
+    ".agents/**",
+    "agent-skills/**",
+    "coverage/**",
   ]),
 ]);
 

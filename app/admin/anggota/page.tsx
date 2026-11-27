@@ -1,65 +1,101 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
+import { revalidatePublicContent } from '@/lib/revalidate-client';
+import { Card } from '@/components/ui/card';
 import { AnggotaToolbar, AnggotaList, AnggotaAdd, CastMember } from './_components';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_POSITION = 'Anggota Teater Dekik';
 
 export default function AnggotaPage() {
   const [masterCast, setMasterCast] = useState<CastMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Search state
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Modal form state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<CastMember | null>(null);
   const [nameInput, setNameInput] = useState('');
+  const [positionInput, setPositionInput] = useState(DEFAULT_POSITION);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchMasterCast();
-  }, []);
-
-  const fetchMasterCast = async () => {
-    setLoading(true);
+  const loadMasterCast = useCallback(async (): Promise<CastMember[]> => {
+    let loadedMaster: CastMember[] = [];
     try {
-      let loadedMaster: CastMember[] = [];
-      const { data: dbMembers } = await supabase.from('members').select('*').order('name', { ascending: true });
+      const { data: dbMembers, error } = await supabase
+        .from('members')
+        .select('id, name, position, photo_url')
+        .order('name', { ascending: true });
+      if (error) {
+        console.error('Error querying members:', error);
+      }
       if (dbMembers && dbMembers.length > 0) {
-        loadedMaster = dbMembers.map((m: any) => ({
-          id: m.id,
-          name: m.name,
-          photoUrl: m.photo_url || ''
-        }));
+        loadedMaster = dbMembers.map(
+          (m: {
+            id: string;
+            name: string;
+            position?: string | null;
+            photo_url?: string | null;
+          }) => ({
+            id: m.id,
+            name: m.name,
+            position: m.position || DEFAULT_POSITION,
+            photoUrl: m.photo_url || '',
+          })
+        );
       } else {
-        const { data: masterData } = await supabase.storage.from('assets').download('global/cast_members.json');
+        const { data: masterData } = await supabase.storage
+          .from('assets')
+          .download('global/cast_members.json');
         if (masterData) {
           try {
             const text = await masterData.text();
-            const parsed = JSON.parse(text);
-            loadedMaster = parsed.map((m: any) => ({ id: m.id, name: m.name, photoUrl: m.photoUrl }));
-            // Auto-sync into members table so both stay identical
-            for (const item of loadedMaster) {
+            const parsed = JSON.parse(text) as Array<{
+              id: string;
+              name: string;
+              position?: string;
+              photoUrl?: string;
+            }>;
+            const normalized: CastMember[] = parsed.map((m) => ({
+              id: UUID_REGEX.test(m.id) ? m.id : crypto.randomUUID(),
+              name: m.name,
+              position: m.position || DEFAULT_POSITION,
+              photoUrl: m.photoUrl || '',
+            }));
+            for (const item of normalized) {
               await supabase.from('members').upsert({
                 id: item.id,
                 name: item.name,
-                photo_url: item.photoUrl,
-                position: 'Anggota Teater Dekik'
+                photo_url: item.photoUrl || null,
+                position: item.position || DEFAULT_POSITION,
               });
             }
-          } catch (e) { }
+            loadedMaster = normalized;
+          } catch {}
         }
       }
-      setMasterCast(loadedMaster);
     } catch (err) {
       console.error('Error loading anggota data:', err);
-    } finally {
-      setLoading(false);
     }
-  };
+    return loadedMaster;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadMasterCast().then((loadedMaster) => {
+      if (!active) return;
+      setMasterCast(loadedMaster);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadMasterCast]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -72,6 +108,7 @@ export default function AnggotaPage() {
   const openAddModal = () => {
     setEditingMember(null);
     setNameInput('');
+    setPositionInput(DEFAULT_POSITION);
     setSelectedFile(null);
     setPreviewUrl(null);
     setIsFormOpen(true);
@@ -80,8 +117,9 @@ export default function AnggotaPage() {
   const openEditModal = (member: CastMember) => {
     setEditingMember(member);
     setNameInput(member.name);
+    setPositionInput(member.position || DEFAULT_POSITION);
     setSelectedFile(null);
-    setPreviewUrl(member.photoUrl);
+    setPreviewUrl(member.photoUrl || null);
     setIsFormOpen(true);
   };
 
@@ -91,91 +129,137 @@ export default function AnggotaPage() {
 
     setSaving(true);
     try {
-      const memberId = editingMember ? editingMember.id : `cast-${Date.now()}`;
+      const memberId =
+        editingMember && UUID_REGEX.test(editingMember.id)
+          ? editingMember.id
+          : crypto.randomUUID();
       let photoUrl = editingMember ? editingMember.photoUrl : '';
 
       if (selectedFile) {
         const fileExt = selectedFile.name.split('.').pop();
         const filePath = `global/cast-avatars/${memberId}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage.from('assets').upload(filePath, selectedFile, {
-          upsert: true,
-          cacheControl: '3600'
-        });
+        const { error: uploadError } = await supabase.storage
+          .from('assets')
+          .upload(filePath, selectedFile, {
+            upsert: true,
+            cacheControl: '3600',
+          });
 
         if (uploadError) {
-          alert('Gagal mengunggah foto profil: ' + uploadError.message);
+          toast.error('Gagal mengunggah foto profil: ' + uploadError.message);
           setSaving(false);
           return;
         }
 
-        photoUrl = supabase.storage.from('assets').getPublicUrl(filePath).data.publicUrl + `?t=${Date.now()}`;
+        photoUrl =
+          supabase.storage.from('assets').getPublicUrl(filePath).data.publicUrl +
+          `?t=${Date.now()}`;
       }
 
+      const trimmedPosition = positionInput.trim() || DEFAULT_POSITION;
       const updatedMember: CastMember = {
         id: memberId,
         name: nameInput.trim(),
-        photoUrl: photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop'
+        position: trimmedPosition,
+        photoUrl: photoUrl || '',
       };
 
-      // 1. Sync ke tabel database members
-      try {
-        await supabase.from('members').upsert({
-          id: memberId,
-          name: updatedMember.name,
-          photo_url: updatedMember.photoUrl,
-          position: 'Anggota Teater Dekik'
-        });
-      } catch (dbErr) {
-        console.warn('DB members upsert notice:', dbErr);
+      const { error: dbError } = await supabase.from('members').upsert({
+        id: memberId,
+        name: updatedMember.name,
+        photo_url: updatedMember.photoUrl || null,
+        position: trimmedPosition,
+      });
+
+      if (dbError) {
+        throw dbError;
       }
 
-      // 2. Sync ke JSON storage
       let newMasterList: CastMember[] = [];
       if (editingMember) {
-        newMasterList = masterCast.map(m => (m.id === editingMember.id ? updatedMember : m));
+        newMasterList = masterCast.map((m) =>
+          m.id === editingMember.id ? updatedMember : m
+        );
       } else {
         newMasterList = [...masterCast, updatedMember];
       }
 
-      const jsonBlob = new Blob([JSON.stringify(newMasterList, null, 2)], { type: 'application/json' });
-      await supabase.storage.from('assets').upload('global/cast_members.json', jsonBlob, { upsert: true });
+      const jsonBlob = new Blob([JSON.stringify(newMasterList, null, 2)], {
+        type: 'application/json',
+      });
+      const { error: jsonError } = await supabase.storage
+        .from('assets')
+        .upload('global/cast_members.json', jsonBlob, { upsert: true });
+
+      if (jsonError) {
+        console.warn('Backup cast_members.json notice:', jsonError.message);
+      }
 
       setMasterCast(newMasterList);
       setIsFormOpen(false);
-    } catch (err: any) {
-      alert('Gagal menyimpan anggota: ' + err.message);
+      void revalidatePublicContent();
+      toast.success(
+        editingMember
+          ? 'Data anggota berhasil diperbarui!'
+          : 'Anggota baru berhasil ditambahkan!'
+      );
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal menyimpan anggota: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteMember = async (id: string) => {
-    if (!confirm('Hapus anggota ini dari Database Master?')) return;
+    if (
+      !confirm(
+        'Hapus anggota ini dari Database Master? Penugasan pada pementasan juga akan terhapus.'
+      )
+    ) {
+      return;
+    }
 
-    // 1. Hapus dari tabel database members
     try {
-      await supabase.from('members').delete().eq('id', id);
-    } catch (e) {}
+      if (UUID_REGEX.test(id)) {
+        const { error: dbError } = await supabase
+          .from('members')
+          .delete()
+          .eq('id', id);
+        if (dbError) throw dbError;
+      }
 
-    // 2. Hapus dari JSON storage
-    const newMasterList = masterCast.filter(m => m.id !== id);
-    const jsonBlob = new Blob([JSON.stringify(newMasterList, null, 2)], { type: 'application/json' });
-    await supabase.storage.from('assets').upload('global/cast_members.json', jsonBlob, { upsert: true });
+      const newMasterList = masterCast.filter((m) => m.id !== id);
+      const jsonBlob = new Blob([JSON.stringify(newMasterList, null, 2)], {
+        type: 'application/json',
+      });
+      await supabase.storage
+        .from('assets')
+        .upload('global/cast_members.json', jsonBlob, { upsert: true });
 
-    setMasterCast(newMasterList);
+      setMasterCast(newMasterList);
+      void revalidatePublicContent();
+      toast.success('Anggota berhasil dihapus.');
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal menghapus anggota: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
+    }
   };
 
   return (
-    <div className="flex flex-col gap-4 animate-in fade-in duration-500">
-      <div className="w-full">
-        <AnggotaToolbar
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          totalMembers={masterCast.length}
-          onAddMember={openAddModal}
-        />
-      </div>
-      <div className="w-full border border-neutral-800 bg-neutral-900/40 rounded-xl overflow-hidden shadow-2xl">
+    <div className="flex flex-col gap-5 pb-10">
+      <AnggotaToolbar
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        totalMembers={masterCast.length}
+        onAddMember={openAddModal}
+      />
+
+      <Card className="overflow-hidden py-0">
         <AnggotaList
           members={masterCast}
           loading={loading}
@@ -185,7 +269,7 @@ export default function AnggotaPage() {
           onDeleteMember={handleDeleteMember}
           onAddMember={openAddModal}
         />
-      </div>
+      </Card>
 
       <AnggotaAdd
         isOpen={isFormOpen}
@@ -193,6 +277,8 @@ export default function AnggotaPage() {
         editingMember={editingMember}
         nameInput={nameInput}
         setNameInput={setNameInput}
+        positionInput={positionInput}
+        setPositionInput={setPositionInput}
         previewUrl={previewUrl}
         onFileChange={handleFileChange}
         onSave={handleSaveMember}

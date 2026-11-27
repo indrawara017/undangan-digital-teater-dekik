@@ -1,19 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Cinzel,
+  Cormorant_Garamond,
+  Geist,
+  Geist_Mono,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import { ToastProvider } from "./components/Toast";
 import "./globals.css";
 
 const cinzel = Cinzel({
   variable: "--font-cinzel",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
+  weight: ["400", "600", "700"],
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  variable: "--font-editorial-serif",
+  subsets: ["latin"],
+  weight: ["400", "600"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700", "800"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const geist = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
   display: "swap",
 });
 
@@ -76,10 +103,11 @@ export default function RootLayout({
   return (
     <html
       lang="id"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${cinzel.variable} ${jakarta.variable} dark scroll-smooth`}
+      className={`${cinzel.variable} ${cormorantGaramond.variable} ${jakarta.variable} ${geist.variable} ${geistMono.variable} dark scroll-smooth`}
     >
-      <body className="min-h-screen w-full bg-black font-sans text-white antialiased selection:bg-white/20">
+      <body className="min-h-screen w-full bg-page font-sans text-content antialiased selection:bg-primary-soft">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

@@ -72,23 +72,25 @@ export function FloatingAudioPlayer({ audioUrl, autoPlay = false }: { audioUrl: 
     <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3">
       <AnimatePresence>
         {!hasInteracted && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 10, filter: 'blur(4px)' }}
-            className="px-3 py-1.5 bg-black/80 backdrop-blur-md border border-neutral-800 text-white text-[10px] uppercase tracking-widest font-medium rounded-full shadow-2xl pointer-events-none"
+            className="mac-glass-elevated px-3 py-1.5 text-content text-nano uppercase tracking-widest font-medium rounded-pill pointer-events-none"
           >
             Play Music
           </motion.div>
         )}
       </AnimatePresence>
-      
+
       <button
+        type="button"
         onClick={togglePlay}
-        className={`w-12 h-12 flex items-center justify-center rounded-full shadow-2xl transition-all duration-500 border ${
-          isPlaying 
-            ? 'bg-white text-black border-white' 
-            : 'bg-black/60 backdrop-blur-md text-white border-neutral-700 hover:bg-neutral-900 hover:border-neutral-500'
+        aria-label={isPlaying ? 'Jeda musik latar' : 'Putar musik latar'}
+        className={`w-12 h-12 flex items-center justify-center rounded-pill shadow-elevated transition-all duration-500 border cursor-pointer ${
+          isPlaying
+            ? 'bg-primary text-primary-foreground border-primary'
+            : 'mac-glass text-content hover:bg-glass-hover hover:border-line-strong'
         }`}
       >
         {isPlaying ? (
@@ -97,7 +99,7 @@ export function FloatingAudioPlayer({ audioUrl, autoPlay = false }: { audioUrl: 
           <div className="relative flex items-center justify-center w-full h-full">
             <Music className="w-5 h-5 relative z-10" />
             {!hasInteracted && (
-              <span className="absolute inset-0 rounded-full border border-white/30 animate-ping" />
+              <span className="absolute inset-0 rounded-pill border border-primary-border animate-ping" />
             )}
           </div>
         )}

@@ -2,16 +2,9 @@
 -- SKEMA DATABASE TERPADU: TEATER DEKIK (PORTAL RESMI, UNDANGAN & E-TIKET)
 -- ==============================================================================
 -- File ini merupakan gabungan terpadu dari seluruh skrip migrasi database:
--- - database-setup.sql
--- - database-v2.sql
--- - event-setup.sql
--- - admin-setup.sql
--- - add-category.sql
--- - add-gmaps.sql
--- - add-creator.sql
--- - add-audio-settings.sql
--- - add-checkin-columns.sql
--- - database-ticketing.sql
+-- - database-setup.sql, database-v2.sql, event-setup.sql, admin-setup.sql
+-- - database-ticketing.sql, migration-merchandise*.sql, migration-scan-logs.sql
+-- - migration-security-hardening.sql
 --
 -- CARA PENGGUNAAN:
 -- Salin seluruh isi file ini dan jalankan di SQL Editor pada Dashboard Supabase Anda.
@@ -22,38 +15,11 @@
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ==============================================================================
--- 1. STORAGE BUCKET: ASSETS (Jalankan terpisah jika terjadi deadlock)
+-- 1. STORAGE BUCKET: ASSETS
 -- ==============================================================================
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('assets', 'assets', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
-
--- Catatan: Jika database Anda sudah berjalan aktif, lewati blok storage.objects
--- di bawah ini untuk menghindari konflik 'deadlock' dengan daemon Storage Supabase.
-DO $$
-BEGIN
-  -- Storage Policies (Hanya jika belum ada)
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies 
-    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Allow public read assets'
-  ) THEN
-    CREATE POLICY "Allow public read assets"
-      ON storage.objects FOR SELECT
-      USING (bucket_id = 'assets');
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies 
-    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Allow authenticated uploads'
-  ) THEN
-    CREATE POLICY "Allow authenticated uploads"
-      ON storage.objects FOR INSERT
-      WITH CHECK (
-        bucket_id = 'assets' AND 
-        auth.role() = 'authenticated'
-      );
-  END IF;
-END $$;
 
 
 -- ==============================================================================
@@ -74,7 +40,6 @@ CREATE TABLE IF NOT EXISTS public.events (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Pastikan seluruh kolom teranyar tersedia jika tabel sudah ada sebelumnya
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS creator TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS gmaps_url TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS is_audio_enabled BOOLEAN DEFAULT true;
@@ -91,13 +56,14 @@ CREATE TABLE IF NOT EXISTS public.guests (
   name TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
   category TEXT DEFAULT 'Umum',
+  gender TEXT,
   whatsapp TEXT,
   ai_message TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Pastikan kolom kategori & whatsapp ada
 ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'Umum';
+ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS gender TEXT;
 ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS whatsapp TEXT;
 ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS ai_message TEXT;
 
@@ -116,7 +82,6 @@ CREATE TABLE IF NOT EXISTS public.invitations (
   UNIQUE(guest_id, event_id)
 );
 
--- Pastikan kolom check-in ada
 ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS checked_in BOOLEAN DEFAULT false;
 ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMP WITH TIME ZONE;
 
@@ -140,16 +105,16 @@ CREATE TABLE IF NOT EXISTS public.members (
 CREATE TABLE IF NOT EXISTS public.ticket_tiers (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   event_id UUID REFERENCES public.events(id) ON DELETE CASCADE NOT NULL,
-  name TEXT NOT NULL,                          -- e.g. "Presale", "Reguler", "VIP"
-  description TEXT,                            -- Benefit kategori tiket
-  price INTEGER NOT NULL DEFAULT 0,            -- Harga (IDR, 0 = gratis)
-  quota INTEGER NOT NULL DEFAULT 0,            -- Total kapasitas tiket
-  available_quota INTEGER NOT NULL DEFAULT 0,  -- Sisa tiket tersedia
-  max_per_order INTEGER NOT NULL DEFAULT 5,    -- Batas pembelian per checkout
-  sales_start TIMESTAMP WITH TIME ZONE,        -- Waktu mulai penjualan
-  sales_end TIMESTAMP WITH TIME ZONE,          -- Waktu tutup penjualan
-  is_active BOOLEAN DEFAULT true,              -- Status buka/tutup penjualan
-  sort_order INTEGER DEFAULT 0,                -- Urutan tampil di katalog
+  name TEXT NOT NULL,
+  description TEXT,
+  price INTEGER NOT NULL DEFAULT 0,
+  quota INTEGER NOT NULL DEFAULT 0,
+  available_quota INTEGER NOT NULL DEFAULT 0,
+  max_per_order INTEGER NOT NULL DEFAULT 5,
+  sales_start TIMESTAMP WITH TIME ZONE,
+  sales_end TIMESTAMP WITH TIME ZONE,
+  is_active BOOLEAN DEFAULT true,
+  sort_order INTEGER DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -159,19 +124,19 @@ CREATE TABLE IF NOT EXISTS public.ticket_tiers (
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.orders (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  order_number TEXT NOT NULL UNIQUE,            -- Format: ORD-YYMM-XXXX
+  order_number TEXT NOT NULL UNIQUE,
   event_id UUID REFERENCES public.events(id) NOT NULL,
   buyer_name TEXT NOT NULL,
   buyer_email TEXT,
-  buyer_phone TEXT NOT NULL,                    -- Nomor WhatsApp pembeli
-  total_amount INTEGER NOT NULL DEFAULT 0,      -- Total nominal pembayaran
+  buyer_phone TEXT NOT NULL,
+  total_amount INTEGER NOT NULL DEFAULT 0,
   payment_method TEXT NOT NULL DEFAULT 'manual_transfer',
   payment_status TEXT NOT NULL DEFAULT 'pending'
     CHECK (payment_status IN ('pending', 'paid', 'expired', 'rejected')),
-  payment_proof_url TEXT,                       -- Bukti transfer di storage
-  expires_at TIMESTAMP WITH TIME ZONE NOT NULL, -- Waktu batas bayar
-  paid_at TIMESTAMP WITH TIME ZONE,             -- Waktu konfirmasi pembayaran
-  rejected_reason TEXT,                         -- Alasan penolakan jika ditolak
+  payment_proof_url TEXT,
+  expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  paid_at TIMESTAMP WITH TIME ZONE,
+  rejected_reason TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -183,9 +148,9 @@ CREATE TABLE IF NOT EXISTS public.tickets (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE NOT NULL,
   ticket_tier_id UUID REFERENCES public.ticket_tiers(id) NOT NULL,
-  ticket_code TEXT NOT NULL UNIQUE,             -- e.g. "TIK-DEKIK-XXXXX"
-  qr_code_hash TEXT NOT NULL UNIQUE,            -- Token unik scanner pintu masuk
-  attendee_name TEXT NOT NULL,                  -- Nama penonton pemegang tiket
+  ticket_code TEXT NOT NULL UNIQUE,
+  qr_code_hash TEXT NOT NULL UNIQUE,
+  attendee_name TEXT NOT NULL,
   is_checked_in BOOLEAN DEFAULT false,
   checked_in_at TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -204,6 +169,7 @@ CREATE TABLE IF NOT EXISTS public.merchandise (
   stock INTEGER NOT NULL DEFAULT 0,
   category TEXT NOT NULL DEFAULT 'Umum',
   image_url TEXT,
+  image_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
   variants JSONB DEFAULT '[]'::jsonb,
   event_id UUID REFERENCES public.events(id) ON DELETE SET NULL,
   is_active BOOLEAN DEFAULT true,
@@ -211,6 +177,51 @@ CREATE TABLE IF NOT EXISTS public.merchandise (
   sort_order INTEGER DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.merchandise
+  ADD COLUMN IF NOT EXISTS image_urls JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+
+-- ==============================================================================
+-- 8.6 TABEL: SCAN_LOGS & ADMIN_USERS (Audit Pemindaian & RBAC Admin)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.scan_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  event_id UUID REFERENCES public.events(id) ON DELETE CASCADE,
+  ticket_id UUID,
+  invitation_id UUID,
+  ticket_code TEXT NOT NULL,
+  scan_status TEXT NOT NULL CHECK (
+    scan_status IN ('success', 'already_checked_in', 'event_mismatch', 'unpaid', 'legacy')
+  ),
+  scanned_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  scanned_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  metadata JSONB DEFAULT '{}'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS public.admin_users (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Seed admin dari user yang sudah terdaftar (aman & idempoten)
+INSERT INTO public.admin_users (user_id, email)
+SELECT id, email FROM auth.users
+ON CONFLICT (user_id) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.admin_users
+    WHERE user_id = auth.uid()
+  );
+$$;
 
 
 -- ==============================================================================
@@ -225,11 +236,15 @@ CREATE OR REPLACE FUNCTION public.decrease_quota_atomic(
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_available INTEGER;
 BEGIN
-  -- Row-level lock pada kategori tiket
+  IF p_quantity IS NULL OR p_quantity <= 0 THEN
+    RAISE EXCEPTION 'Jumlah tiket harus lebih besar dari 0';
+  END IF;
+
   SELECT available_quota INTO v_available
   FROM public.ticket_tiers
   WHERE id = p_tier_id
@@ -240,7 +255,7 @@ BEGIN
   END IF;
 
   IF v_available < p_quantity THEN
-    RETURN false; -- Kuota tidak mencukupi
+    RETURN false;
   END IF;
 
   UPDATE public.ticket_tiers
@@ -251,18 +266,43 @@ BEGIN
 END;
 $$;
 
+-- 9.2 Pengembalian Kuota Per Tier (Rollback Checkout)
+CREATE OR REPLACE FUNCTION public.restore_tier_quota(
+  p_tier_id UUID,
+  p_quantity INTEGER
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF p_quantity IS NULL OR p_quantity <= 0 THEN
+    RAISE EXCEPTION 'Jumlah pemulihan kuota harus lebih besar dari 0';
+  END IF;
 
--- 9.2 Pengembalian Kuota Tiket saat Pesanan Kedaluwarsa atau Ditolak
+  UPDATE public.ticket_tiers
+  SET available_quota = LEAST(quota, available_quota + p_quantity)
+  WHERE id = p_tier_id;
+END;
+$$;
+
+-- 9.3 Pengembalian Kuota Tiket saat Pesanan Kedaluwarsa atau Ditolak
 CREATE OR REPLACE FUNCTION public.restore_quota(
   p_order_id UUID
 )
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
+  IF auth.role() <> 'service_role' AND NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Forbidden: hanya admin yang diizinkan mengembalikan kuota';
+  END IF;
+
   UPDATE public.ticket_tiers tt
-  SET available_quota = tt.available_quota + sub.cnt
+  SET available_quota = LEAST(tt.quota, tt.available_quota + sub.cnt)
   FROM (
     SELECT ticket_tier_id, COUNT(*)::INTEGER as cnt
     FROM public.tickets
@@ -273,30 +313,28 @@ BEGIN
 END;
 $$;
 
-
--- 9.3 Otomatisasi Kedaluwarsa Pesanan yang Melebihi Batas Waktu Bayar
+-- 9.4 Otomatisasi Kedaluwarsa Pesanan yang Melebihi Batas Waktu Bayar
 CREATE OR REPLACE FUNCTION public.expire_pending_orders()
 RETURNS INTEGER
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_expired_count INTEGER := 0;
   v_order RECORD;
 BEGIN
+  IF auth.role() <> 'service_role' AND NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Forbidden: hanya admin atau service_role yang diizinkan';
+  END IF;
+
   FOR v_order IN
     SELECT id FROM public.orders
     WHERE payment_status = 'pending'
       AND expires_at < now()
   LOOP
-    -- Pulihkan kuota tiket kembali ke tier
     PERFORM public.restore_quota(v_order.id);
-    
-    -- Tandai status pesanan sebagai expired
-    UPDATE public.orders
-    SET payment_status = 'expired'
-    WHERE id = v_order.id;
-    
+    UPDATE public.orders SET payment_status = 'expired' WHERE id = v_order.id;
     v_expired_count := v_expired_count + 1;
   END LOOP;
 
@@ -304,12 +342,22 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.decrease_quota_atomic(UUID, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.decrease_quota_atomic(UUID, INTEGER) TO service_role;
+
+REVOKE ALL ON FUNCTION public.restore_tier_quota(UUID, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.restore_tier_quota(UUID, INTEGER) TO service_role;
+
+REVOKE ALL ON FUNCTION public.restore_quota(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.restore_quota(UUID) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.expire_pending_orders() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.expire_pending_orders() TO authenticated, service_role;
+
 
 -- ==============================================================================
 -- 10. ROW LEVEL SECURITY (RLS) & KEBIJAKAN AKSES
 -- ==============================================================================
-
--- Aktifkan RLS di semua tabel
 ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
@@ -317,81 +365,104 @@ ALTER TABLE public.members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ticket_tiers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.merchandise ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.scan_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 
--- 10.1 Kebijakan Publik (Akses Publik / Frontend Pengunjung)
--- Events: Publik bisa melihat semua jadwal panggung
+-- 10.1 Kebijakan Storage Assets
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Allow public read assets'
+  ) THEN
+    CREATE POLICY "Allow public read assets"
+      ON storage.objects FOR SELECT
+      USING (bucket_id = 'assets');
+  END IF;
+END $$;
+
+DROP POLICY IF EXISTS "Allow authenticated uploads" ON storage.objects;
+CREATE POLICY "Allow authenticated uploads"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'assets' AND public.is_admin());
+
+DROP POLICY IF EXISTS "Allow authenticated updates" ON storage.objects;
+CREATE POLICY "Allow authenticated updates"
+  ON storage.objects FOR UPDATE
+  USING (bucket_id = 'assets' AND public.is_admin());
+
+DROP POLICY IF EXISTS "Allow authenticated deletes" ON storage.objects;
+CREATE POLICY "Allow authenticated deletes"
+  ON storage.objects FOR DELETE
+  USING (bucket_id = 'assets' AND public.is_admin());
+
+-- 10.2 Kebijakan Baca Publik (Frontend Pengunjung)
 DROP POLICY IF EXISTS "Public read events" ON public.events;
 DROP POLICY IF EXISTS "Allow public read access for events" ON public.events;
 CREATE POLICY "Public read events" ON public.events FOR SELECT USING (true);
 
--- Guests: Publik bisa membaca data tamu untuk halaman undangan personal
 DROP POLICY IF EXISTS "Public read guests" ON public.guests;
 DROP POLICY IF EXISTS "Allow public read access" ON public.guests;
 CREATE POLICY "Public read guests" ON public.guests FOR SELECT USING (true);
 
--- Invitations: Publik bisa membaca undangan & memperbarui status RSVP
 DROP POLICY IF EXISTS "Public read invitations" ON public.invitations;
 CREATE POLICY "Public read invitations" ON public.invitations FOR SELECT USING (true);
 
-DROP POLICY IF EXISTS "Public update RSVP" ON public.invitations;
-DROP POLICY IF EXISTS "Allow public update for RSVP" ON public.invitations;
-CREATE POLICY "Public update RSVP" ON public.invitations FOR UPDATE USING (true);
-
--- Members: Publik bisa membaca daftar anggota komunitas & pengurus
 DROP POLICY IF EXISTS "Public read members" ON public.members;
 CREATE POLICY "Public read members" ON public.members FOR SELECT USING (true);
 
--- Ticket Tiers: Publik membaca tiket yang berstatus aktif
 DROP POLICY IF EXISTS "Public read active tiers" ON public.ticket_tiers;
 CREATE POLICY "Public read active tiers" ON public.ticket_tiers FOR SELECT USING (is_active = true);
-
--- Orders: Publik membuat pesanan baru, melihat pesanan sendiri, dan upload bukti bayar
-DROP POLICY IF EXISTS "Public insert orders" ON public.orders;
-CREATE POLICY "Public insert orders" ON public.orders FOR INSERT WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Public read own order" ON public.orders;
 CREATE POLICY "Public read own order" ON public.orders FOR SELECT USING (true);
 
-DROP POLICY IF EXISTS "Public update own pending order" ON public.orders;
-CREATE POLICY "Public update own pending order" ON public.orders FOR UPDATE USING (payment_status = 'pending');
-
--- Tickets: Publik membuat tiket saat checkout dan melihat tiket di pesanannya
-DROP POLICY IF EXISTS "Public insert tickets" ON public.tickets;
-CREATE POLICY "Public insert tickets" ON public.tickets FOR INSERT WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Public read tickets" ON public.tickets;
 CREATE POLICY "Public read tickets" ON public.tickets FOR SELECT USING (true);
-
-
--- 10.2 Kebijakan Admin (Hak Akses Penuh bagi Admin Terautentikasi)
-DROP POLICY IF EXISTS "Admin full events" ON public.events;
-DROP POLICY IF EXISTS "Allow authenticated full access to events" ON public.events;
-CREATE POLICY "Admin full events" ON public.events FOR ALL USING (auth.role() = 'authenticated');
-
-DROP POLICY IF EXISTS "Admin full guests" ON public.guests;
-DROP POLICY IF EXISTS "Allow authenticated full access to guests" ON public.guests;
-CREATE POLICY "Admin full guests" ON public.guests FOR ALL USING (auth.role() = 'authenticated');
-
-DROP POLICY IF EXISTS "Admin full invitations" ON public.invitations;
-CREATE POLICY "Admin full invitations" ON public.invitations FOR ALL USING (auth.role() = 'authenticated');
-
-DROP POLICY IF EXISTS "Admin full members" ON public.members;
-CREATE POLICY "Admin full members" ON public.members FOR ALL USING (auth.role() = 'authenticated');
-
-DROP POLICY IF EXISTS "Admin full ticket_tiers" ON public.ticket_tiers;
-CREATE POLICY "Admin full ticket_tiers" ON public.ticket_tiers FOR ALL USING (auth.role() = 'authenticated');
-
-DROP POLICY IF EXISTS "Admin full orders" ON public.orders;
-CREATE POLICY "Admin full orders" ON public.orders FOR ALL USING (auth.role() = 'authenticated');
-
-DROP POLICY IF EXISTS "Admin full tickets" ON public.tickets;
-CREATE POLICY "Admin full tickets" ON public.tickets FOR ALL USING (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Public read merchandise" ON public.merchandise;
 CREATE POLICY "Public read merchandise" ON public.merchandise FOR SELECT USING (true);
 
+-- Tutup mutasi langsung dari klien publik (mutasi wajib lewat API server tervalidasi)
+DROP POLICY IF EXISTS "Public insert orders" ON public.orders;
+DROP POLICY IF EXISTS "Public update own pending order" ON public.orders;
+DROP POLICY IF EXISTS "Public insert tickets" ON public.tickets;
+DROP POLICY IF EXISTS "Public update RSVP" ON public.invitations;
+DROP POLICY IF EXISTS "Allow public update for RSVP" ON public.invitations;
+
+-- 10.3 Kebijakan Admin (Hanya akun yang terdaftar di public.admin_users)
+DROP POLICY IF EXISTS "Admins read own admin_users" ON public.admin_users;
+CREATE POLICY "Admins read own admin_users" ON public.admin_users FOR SELECT USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Admin full events" ON public.events;
+DROP POLICY IF EXISTS "Allow authenticated full access to events" ON public.events;
+CREATE POLICY "Admin full events" ON public.events FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full guests" ON public.guests;
+DROP POLICY IF EXISTS "Allow authenticated full access to guests" ON public.guests;
+CREATE POLICY "Admin full guests" ON public.guests FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full invitations" ON public.invitations;
+CREATE POLICY "Admin full invitations" ON public.invitations FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full members" ON public.members;
+CREATE POLICY "Admin full members" ON public.members FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full ticket_tiers" ON public.ticket_tiers;
+CREATE POLICY "Admin full ticket_tiers" ON public.ticket_tiers FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full orders" ON public.orders;
+CREATE POLICY "Admin full orders" ON public.orders FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full tickets" ON public.tickets;
+CREATE POLICY "Admin full tickets" ON public.tickets FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
 DROP POLICY IF EXISTS "Admin full merchandise" ON public.merchandise;
-CREATE POLICY "Admin full merchandise" ON public.merchandise FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Admin full merchandise" ON public.merchandise FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin full scan_logs" ON public.scan_logs;
+CREATE POLICY "Admin full scan_logs" ON public.scan_logs FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 
 -- ==============================================================================
@@ -412,3 +483,8 @@ CREATE INDEX IF NOT EXISTS idx_tickets_checkin ON public.tickets(is_checked_in) 
 CREATE INDEX IF NOT EXISTS idx_merchandise_event ON public.merchandise(event_id);
 CREATE INDEX IF NOT EXISTS idx_merchandise_active ON public.merchandise(is_active);
 CREATE INDEX IF NOT EXISTS idx_merchandise_featured ON public.merchandise(is_featured);
+CREATE INDEX IF NOT EXISTS idx_scan_logs_event ON public.scan_logs(event_id);
+CREATE INDEX IF NOT EXISTS idx_scan_logs_status ON public.scan_logs(scan_status);
+CREATE INDEX IF NOT EXISTS idx_scan_logs_time ON public.scan_logs(scanned_at DESC);
+CREATE INDEX IF NOT EXISTS idx_scan_logs_ticket ON public.scan_logs(ticket_id);
+CREATE INDEX IF NOT EXISTS idx_scan_logs_invitation ON public.scan_logs(invitation_id);

@@ -3,176 +3,476 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { LogOut, Menu } from 'lucide-react';
+import {
+  Camera,
+  ChevronDown,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { submitTicketCheckIn } from '@/lib/checkin-client';
+import { QRScannerModal } from '@/app/components/QRScannerModal';
 
 interface NavbarProps {
   onLogout: () => void;
 }
 
+interface AdminMenuLink {
+  href: string;
+  label: string;
+  desc: string;
+  badgeKey?: 'pendingOrders';
+}
+
+interface AdminMenuGroup {
+  id: string;
+  label: string;
+  items: AdminMenuLink[];
+}
+
+const OVERVIEW_ITEM = { href: '/admin', label: 'Ringkasan' };
+
+const MENU_GROUPS: AdminMenuGroup[] = [
+  {
+    id: 'pementasan',
+    label: 'Pementasan',
+    items: [
+      {
+        href: '/admin/events',
+        label: 'Kelola Pementasan',
+        desc: 'Jadwal, lokasi & informasi lakon',
+      },
+      {
+        href: '/admin/design',
+        label: 'Studio Visual',
+        desc: 'Poster, audio, logo, sponsor & cast',
+      },
+    ],
+  },
+  {
+    id: 'penjualan',
+    label: 'Penjualan',
+    items: [
+      {
+        href: '/admin/tickets',
+        label: 'Kategori Tiket',
+        desc: 'Harga, kuota & masa penjualan',
+      },
+      {
+        href: '/admin/orders',
+        label: 'Pesanan',
+        desc: 'Verifikasi transfer & E-Tiket',
+        badgeKey: 'pendingOrders',
+      },
+      {
+        href: '/admin/merchandise',
+        label: 'Merchandise',
+        desc: 'Katalog produk & cinderamata',
+      },
+    ],
+  },
+  {
+    id: 'undangan',
+    label: 'Undangan VIP',
+    items: [
+      {
+        href: '/admin/guests',
+        label: 'Daftar Tamu',
+        desc: 'Data tamu undangan khusus',
+      },
+      {
+        href: '/admin/distribution',
+        label: 'Kirim Undangan',
+        desc: 'Distribusi tautan & WhatsApp',
+      },
+      {
+        href: '/admin/rsvp',
+        label: 'RSVP & Check-In',
+        desc: 'Status hadir & pemindaian QR',
+      },
+    ],
+  },
+  {
+    id: 'sistem',
+    label: 'Komunitas',
+    items: [
+      {
+        href: '/admin/anggota',
+        label: 'Anggota',
+        desc: 'Direktori pengurus & aktor',
+      },
+      {
+        href: '/admin/system',
+        label: 'Sistem',
+        desc: 'Kontak, rekening bank & linimasa',
+      },
+    ],
+  },
+];
+
+function isPathActive(pathname: string, href: string): boolean {
+  if (href === '/admin') return pathname === '/admin';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function Navbar({ onLogout }: NavbarProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const navContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
+    const handleScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const menus = [
-    { href: '/admin/events', label: 'Panggung' },
-    { href: '/admin/tickets', label: 'Tiket' },
-    { href: '/admin/orders', label: 'Pesanan' },
-    { href: '/admin/merchandise', label: 'Merch' },
-    { href: '/admin/guests', label: 'Tamu' },
-    { href: '/admin/design', label: 'Visual' },
-    { href: '/admin/distribution', label: 'Kirim' },
-    { href: '/admin/rsvp', label: 'RSVP' },
-    { href: '/admin/anggota', label: 'Anggota' },
-    { href: '/admin/system', label: 'Sistem' },
-  ];
+  useEffect(() => {
+    let active = true;
+    const fetchPendingCount = async () => {
+      try {
+        const { count } = await supabase
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('payment_status', 'pending');
 
-  const renderNavLinks = (items: typeof menus) => {
-    return items.map((menu) => {
-      const isActive = pathname === menu.href || pathname.startsWith(`${menu.href}/`);
-      return (
-        <Link
-          key={menu.href}
-          href={menu.href}
-          className={cn(
-            "relative group px-2.5 lg:px-3 py-1.5 rounded-full transition-all duration-300",
-            isActive 
-              ? "bg-white/10 text-white font-bold shadow-[0_0_12px_rgba(255,255,255,0.06)]" 
-              : "text-neutral-400 font-semibold hover:text-white hover:bg-white/5"
-          )}
-        >
-          <span className={cn(
-            "relative z-10 text-[10px] lg:text-[11px] xl:text-xs uppercase tracking-[0.14em] transition-colors duration-300 whitespace-nowrap",
-            isActive ? "text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]" : "text-neutral-400 group-hover:text-neutral-200"
-          )}>
-            {menu.label}
-          </span>
-          {/* Animated active indicator */}
-          <span className={cn(
-            "absolute -bottom-1 left-1/2 h-[2px] bg-white -translate-x-1/2 transition-all duration-300 rounded-full",
-            isActive ? "w-1/2 opacity-100 shadow-[0_0_8px_rgba(255,255,255,0.8)]" : "w-0 opacity-0"
-          )} />
-        </Link>
-      );
-    });
-  };
+        if (active && typeof count === 'number') {
+          setPendingOrdersCount(count);
+        }
+      } catch {}
+    };
+
+    void fetchPendingCount();
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setOpenGroupId(null);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        navContainerRef.current &&
+        !navContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenGroupId(null);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onMouseDown);
+    };
+  }, []);
+
+  const allItems = MENU_GROUPS.flatMap((group) => group.items);
+  const activeSubmenu = isPathActive(pathname, OVERVIEW_ITEM.href)
+    ? OVERVIEW_ITEM
+    : allItems.find((item) => isPathActive(pathname, item.href));
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 flex justify-center px-4 pt-5 md:pt-6 transition-all duration-500 pointer-events-none">
-      
-      {/* The Floating Glass Pill */}
-      <div 
-        className={cn(
-          "relative pointer-events-auto flex items-center justify-between md:justify-start w-full md:w-auto max-w-lg md:max-w-none rounded-full border transition-all duration-500 px-4 md:px-5 gap-3 md:gap-4 lg:gap-5",
-          scrolled 
-            ? "h-16 bg-black/60 border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.8)] backdrop-blur-xl" 
-            : "h-20 bg-black/30 border-white/5 shadow-2xl backdrop-blur-md"
-        )}
-      >
-        {/* Subtle inner highlight for 3D glass effect */}
-        <div className="absolute inset-0 rounded-full border border-white/5 pointer-events-none" style={{ mixBlendMode: 'overlay' }} />
-
-        {/* Logo & Title */}
-        <Link 
-          href="/admin" 
-          className="flex shrink-0 items-center gap-2.5 md:gap-3 group z-20"
+    <>
+      <header className="fixed top-0 left-0 right-0 z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none">
+        <div
+          ref={navContainerRef}
+          className={cn(
+            'mx-auto max-w-7xl pointer-events-auto flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center gap-3 rounded-panel px-3.5 sm:px-4 transition-all duration-300 relative',
+            scrolled ? 'mac-glass-elevated h-14' : 'mac-glass h-15'
+          )}
         >
-          <div className="relative flex items-center justify-center overflow-hidden rounded-full ring-1 ring-white/10 shrink-0">
-            <Image 
-              src="/logo.png" 
-              alt="Teater Dekik Logo" 
-              width={40}
-              height={40}
-              className={cn(
-                "object-cover rounded-full transition-all duration-500 filter drop-shadow-[0_0_12px_rgba(255,255,255,0.2)] group-hover:drop-shadow-[0_0_18px_rgba(255,255,255,0.4)]",
-                scrolled ? "w-8 h-8 md:w-9 md:h-9" : "w-9 h-9 md:w-10 md:h-10"
-              )}
-              priority
-            />
-          </div>
-          <span className={cn(
-            "font-cormorant tracking-widest text-white font-semibold transition-all duration-500 drop-shadow-[0_2px_10px_rgba(255,255,255,0.3)] group-hover:text-neutral-200 whitespace-nowrap",
-            scrolled ? "text-base md:text-lg" : "text-lg md:text-xl"
-          )}>
-            TEATER DEKIK
-          </span>
-        </Link>
-
-        {/* Divider between Brand and Navigation Menu */}
-        <div className="hidden md:block h-4 w-px bg-white/15 shrink-0 z-20" />
-
-        {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 xl:gap-2 z-20">
-          {renderNavLinks(menus)}
-        </nav>
-
-        {/* Divider between Navigation Menu and Logout */}
-        <div className="hidden md:block h-4 w-px bg-white/15 shrink-0 z-20" />
-
-        {/* Right Actions: Mobile Menu Toggle & Logout Button */}
-        <div className="flex items-center gap-2 z-20 shrink-0">
-          {/* Mobile Menu Toggle */}
-          <button 
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-full bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white border border-white/5 hover:border-white/20 transition-all duration-300 shrink-0"
-            aria-label="Menu Navigasi"
+          <Link
+            href="/admin"
+            onClick={() => setOpenGroupId(null)}
+            className="flex shrink-0 items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-control pr-1 lg:justify-self-start"
           >
-            <Menu className="w-5 h-5" />
-          </button>
-
-          {/* Logout Button */}
-          <button 
-            onClick={onLogout}
-            className="flex items-center gap-2 p-2.5 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/20 hover:border-red-500/40 transition-all duration-300 shadow-[0_0_10px_rgba(239,68,68,0.1)] hover:shadow-[0_0_15px_rgba(239,68,68,0.2)]"
-            title="Keluar"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Nav Dropdown */}
-      {mobileMenuOpen && (
-        <>
-          <div 
-            className="fixed inset-0 z-30 md:hidden" 
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="absolute top-28 left-4 right-4 md:hidden pointer-events-auto animate-in slide-in-from-top-4 duration-300 z-40">
-            <div className="rounded-2xl border border-white/10 bg-black/80 backdrop-blur-xl shadow-2xl overflow-hidden p-2">
-              <nav className="flex flex-col">
-                {menus.map((menu) => {
-                  const isActive = pathname === menu.href || pathname.startsWith(`${menu.href}/`);
-                  return (
-                    <Link
-                      key={menu.href}
-                      href={menu.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={cn(
-                        "px-4 py-3 rounded-xl text-xs uppercase tracking-[0.2em] transition-all",
-                        isActive 
-                          ? "bg-white/15 text-white font-bold shadow-[0_0_15px_rgba(255,255,255,0.05)]" 
-                          : "text-neutral-400 font-semibold hover:text-white hover:bg-white/5"
-                      )}
-                    >
-                      {menu.label}
-                    </Link>
-                  );
-                })}
-              </nav>
+            <div className="relative flex items-center justify-center overflow-hidden rounded-control ring-1 ring-line bg-control shrink-0">
+              <Image
+                src="/logo.png"
+                alt="Teater Dekik Logo"
+                width={36}
+                height={36}
+                className="w-8 h-8 object-cover transition-transform duration-300 group-hover:scale-105"
+                priority
+              />
             </div>
+            <div className="flex flex-col leading-none">
+              <span className="font-cormorant tracking-[0.14em] text-sm sm:text-base font-semibold text-content whitespace-nowrap">
+                TEATER DEKIK
+              </span>
+              <span className="text-nano text-content-muted font-medium tracking-wide hidden sm:block">
+                {activeSubmenu ? `Admin • ${activeSubmenu.label}` : 'Panel Admin'}
+              </span>
+            </div>
+          </Link>
+
+          <nav
+            aria-label="Navigasi Admin"
+            className="hidden lg:flex items-center justify-center gap-1 justify-self-center"
+          >
+            <Link
+              href={OVERVIEW_ITEM.href}
+              onClick={() => setOpenGroupId(null)}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-compact text-xs font-medium tracking-wide transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                isPathActive(pathname, OVERVIEW_ITEM.href)
+                  ? 'bg-primary-soft text-primary-content'
+                  : 'text-content-muted hover:text-content hover:bg-glass-hover'
+              )}
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>{OVERVIEW_ITEM.label}</span>
+            </Link>
+
+            {MENU_GROUPS.map((group) => {
+              const groupIsActive = group.items.some((item) =>
+                isPathActive(pathname, item.href)
+              );
+              const isOpen = openGroupId === group.id;
+              const groupPendingCount = group.items.some(
+                (i) => i.badgeKey === 'pendingOrders'
+              )
+                ? pendingOrdersCount
+                : 0;
+
+              return (
+                <div key={group.id} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-haspopup="menu"
+                    onClick={() =>
+                      setOpenGroupId((prev) => (prev === group.id ? null : group.id))
+                    }
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-compact text-xs font-medium tracking-wide transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer',
+                      groupIsActive || isOpen
+                        ? 'bg-primary-soft text-primary-content'
+                        : 'text-content-muted hover:text-content hover:bg-glass-hover'
+                    )}
+                  >
+                    <span>{group.label}</span>
+                    {groupPendingCount > 0 && (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-primary text-primary-foreground px-1 text-nano font-bold tabular-nums">
+                        {groupPendingCount}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={cn(
+                        'w-3 h-3 transition-transform duration-200',
+                        isOpen && 'rotate-180'
+                      )}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div
+                      role="menu"
+                      aria-label={`Submenu ${group.label}`}
+                      className="absolute left-0 top-full mt-2 w-64 mac-glass-elevated rounded-panel p-1.5 shadow-elevated z-50 animate-in fade-in slide-in-from-top-1 duration-150"
+                    >
+                      {group.items.map((item) => {
+                        const active = isPathActive(pathname, item.href);
+                        const itemBadge =
+                          item.badgeKey === 'pendingOrders' ? pendingOrdersCount : 0;
+
+                        return (
+                          <Link
+                            key={item.href}
+                            role="menuitem"
+                            href={item.href}
+                            onClick={() => setOpenGroupId(null)}
+                            className={cn(
+                              'flex items-start justify-between gap-2.5 rounded-control px-3 py-2 transition-colors',
+                              active
+                                ? 'bg-primary-soft border border-primary-border text-primary-content'
+                                : 'text-content-secondary border border-transparent hover:bg-glass-hover hover:text-content'
+                            )}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold leading-snug">
+                                {item.label}
+                              </div>
+                              <div className="text-nano text-content-subtle truncate mt-0.5">
+                                {item.desc}
+                              </div>
+                            </div>
+                            {itemBadge > 0 && (
+                              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-pill bg-primary text-primary-foreground px-1.5 text-nano font-bold tabular-nums">
+                                {itemBadge}
+                              </span>
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 lg:justify-self-end">
+            {activeSubmenu && (
+              <span className="lg:hidden inline-flex items-center rounded-pill border border-primary-border bg-primary-soft px-2.5 py-1 text-micro font-medium text-primary-content">
+                {activeSubmenu.label}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setOpenGroupId(null);
+                setIsScannerOpen(true);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 px-2.5 sm:px-3 rounded-control border border-primary-border bg-primary-soft text-primary-content hover:bg-primary hover:text-primary-foreground text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
+              aria-label="Scan QR Tiket"
+              title="Scan QR Check-In"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Scan QR</span>
+            </button>
+
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-control border border-line bg-glass-subtle text-content-secondary hover:bg-glass-hover hover:text-content transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              aria-label="Lihat situs publik"
+              title="Lihat Situs Publik"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-control border border-line bg-glass-subtle text-content-secondary hover:bg-glass-hover hover:text-content transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
+              aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex h-9 items-center gap-1.5 px-2.5 sm:px-3 rounded-control border border-danger-border bg-danger-soft text-danger hover:bg-danger-solid/20 hover:border-danger/50 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 cursor-pointer"
+              aria-label="Keluar dari panel admin"
+              title="Keluar"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Keluar</span>
+            </button>
           </div>
-        </>
-      )}
-    </header>
+        </div>
+
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-30 lg:hidden bg-backdrop backdrop-blur-xs pointer-events-auto"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="relative mx-auto max-w-7xl mt-2.5 lg:hidden pointer-events-auto z-40 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="mac-glass-elevated rounded-panel p-3.5 max-h-[calc(100dvh-6rem)] overflow-y-auto space-y-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      'flex items-center justify-between px-3.5 py-2.5 rounded-control text-xs font-medium tracking-wide transition-all',
+                      isPathActive(pathname, '/admin')
+                        ? 'bg-primary-soft text-primary-content border border-primary-border'
+                        : 'text-content-secondary border border-line-subtle bg-glass-subtle hover:bg-glass-hover hover:text-content'
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <LayoutDashboard className="w-3.5 h-3.5" />
+                      Ringkasan
+                    </span>
+                    {isPathActive(pathname, '/admin') && (
+                      <span className="h-1.5 w-1.5 rounded-pill bg-primary" />
+                    )}
+                  </Link>
+                  <Link
+                    href="/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-control text-xs font-medium tracking-wide text-content-secondary border border-line-subtle bg-glass-subtle hover:bg-glass-hover hover:text-content transition-all"
+                  >
+                    <span>Situs Publik</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-content-subtle" />
+                  </Link>
+                </div>
+
+                <nav aria-label="Menu Mobile Admin" className="space-y-3">
+                  {MENU_GROUPS.map((group) => (
+                    <div key={group.id} className="space-y-1.5">
+                      <p className="px-1 text-nano font-semibold uppercase tracking-widest text-content-subtle">
+                        {group.label}
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                        {group.items.map((item) => {
+                          const active = isPathActive(pathname, item.href);
+                          const itemBadge =
+                            item.badgeKey === 'pendingOrders' ? pendingOrdersCount : 0;
+
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={cn(
+                                'flex items-center justify-between px-3 py-2.5 rounded-control text-xs font-medium tracking-wide transition-all',
+                                active
+                                  ? 'bg-primary-soft text-primary-content border border-primary-border'
+                                  : 'text-content-secondary border border-line-subtle bg-glass-subtle hover:bg-glass-hover hover:text-content'
+                              )}
+                            >
+                              <span className="truncate">{item.label}</span>
+                              {itemBadge > 0 ? (
+                                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-primary text-primary-foreground px-1 text-nano font-bold tabular-nums">
+                                  {itemBadge}
+                                </span>
+                              ) : (
+                                active && (
+                                  <span className="h-1.5 w-1.5 rounded-pill bg-primary shrink-0" />
+                                )
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </nav>
+              </div>
+            </div>
+          </>
+        )}
+      </header>
+
+      <QRScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onCheckIn={(scannedCode) => submitTicketCheckIn(scannedCode)}
+      />
+    </>
   );
 }
-

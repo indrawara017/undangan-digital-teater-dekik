@@ -52,7 +52,7 @@ export function ScriptTypewriterHeader({
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: false, amount: 0.3 }}
           transition={{ duration: 0.35 }}
-          className={`text-xs tracking-[0.3em] uppercase text-neutral-500 font-medium ${align === 'left' ? 'text-left' : 'text-center'}`}
+          className={`text-xs tracking-[0.3em] uppercase text-content-subtle font-medium ${align === 'left' ? 'text-left' : 'text-center'}`}
         >
           {subtitle}
         </motion.p>
@@ -63,7 +63,7 @@ export function ScriptTypewriterHeader({
         whileInView="visible"
         viewport={{ once: false, amount: 0.3 }}
         variants={containerVariants}
-        className={`font-cormorant text-2xl sm:text-4xl md:text-5xl text-neutral-200 font-medium leading-tight flex flex-wrap items-center gap-x-2 gap-y-1 ${alignmentClass}`}
+        className={`font-cormorant text-2xl sm:text-4xl md:text-5xl text-content font-medium leading-tight flex flex-wrap items-center gap-x-2 gap-y-1 ${alignmentClass}`}
         aria-label={title}
       >
         {words.map((word, wordIndex) => (

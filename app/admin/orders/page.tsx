@@ -2,29 +2,26 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useToast } from '@/app/components/Toast';
-import { 
-  OrdersToolbar, 
-  OrdersList, 
-  OrdersModal, 
-  type OrderDetail 
+import { toast } from 'sonner';
+import type { EventItem } from '@/lib/types';
+import {
+  OrdersToolbar,
+  OrdersList,
+  OrdersModal,
+  type OrderDetail,
 } from './_components';
 
 export default function OrdersPage() {
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('all');
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
-  // Modal State
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const { showToast } = useToast();
-
-  // 1. Fetch Events Master
   useEffect(() => {
     const fetchEvents = async () => {
       const { data } = await supabase
@@ -33,139 +30,191 @@ export default function OrdersPage() {
         .order('created_at', { ascending: false });
 
       if (data) {
-        setEvents(data);
+        setEvents(data as EventItem[]);
       }
     };
 
-    fetchEvents();
+    void fetchEvents();
   }, []);
 
-  // 2. Fetch Orders
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      let query = supabase
-        .from('orders')
-        .select(`
+  const queryOrders = useCallback(async (): Promise<OrderDetail[]> => {
+    let query = supabase
+      .from('orders')
+      .select(`
+        id,
+        order_number,
+        event_id,
+        buyer_name,
+        buyer_email,
+        buyer_phone,
+        total_amount,
+        payment_method,
+        payment_status,
+        payment_proof_url,
+        expires_at,
+        paid_at,
+        rejected_reason,
+        created_at,
+        events (
           id,
-          order_number,
-          event_id,
-          buyer_name,
-          buyer_email,
-          buyer_phone,
-          total_amount,
-          payment_method,
-          payment_status,
-          payment_proof_url,
-          expires_at,
-          paid_at,
-          rejected_reason,
-          created_at,
-          events (
+          title,
+          date
+        ),
+        tickets (
+          id,
+          ticket_code,
+          qr_code_hash,
+          attendee_name,
+          is_checked_in,
+          checked_in_at,
+          ticket_tiers (
             id,
-            title,
-            date
-          ),
-          tickets (
-            id,
-            ticket_code,
-            qr_code_hash,
-            attendee_name,
-            is_checked_in,
-            checked_in_at,
-            ticket_tiers (
-              id,
-              name,
-              price
-            )
+            name,
+            price
           )
-        `)
-        .order('created_at', { ascending: false });
+        )
+      `)
+      .order('created_at', { ascending: false });
 
-      if (selectedEventId !== 'all') {
-        query = query.eq('event_id', selectedEventId);
-      }
+    if (selectedEventId !== 'all') {
+      query = query.eq('event_id', selectedEventId);
+    }
 
-      const { data, error } = await query;
-      if (error) throw error;
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data as unknown as OrderDetail[]) || [];
+  }, [selectedEventId]);
 
-      setOrders((data as any[]) || []);
-    } catch (err: any) {
+  const fetchOrders = useCallback(async () => {
+    try {
+      const list = await queryOrders();
+      setOrders(list);
+    } catch (err: unknown) {
       console.error('Error fetching orders:', err);
-      showToast('Gagal memuat daftar pesanan: ' + (err.message || 'Coba lagi'), 'error');
+      toast.error(
+        'Gagal memuat daftar pesanan: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
     } finally {
       setLoading(false);
     }
-  }, [selectedEventId, showToast]);
+  }, [queryOrders]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    let active = true;
+    queryOrders()
+      .then((list) => {
+        if (!active) return;
+        setOrders(list);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        console.error('Error fetching orders:', err);
+        toast.error(
+          'Gagal memuat daftar pesanan: ' +
+            (err instanceof Error ? err.message : 'Coba lagi')
+        );
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [queryOrders]);
 
-  // 3. Confirm Payment
   const handleConfirmPaid = async (orderId: string) => {
     try {
       const nowIso = new Date().toISOString();
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('orders')
         .update({
           payment_status: 'paid',
           paid_at: nowIso,
         })
-        .eq('id', orderId);
+        .eq('id', orderId)
+        .eq('payment_status', 'pending')
+        .select('id')
+        .maybeSingle();
 
       if (error) throw error;
-
-      showToast('Pesanan berhasil dikonfirmasi lunas! E-Tiket kini aktif.', 'success');
-      fetchOrders();
-      if (selectedOrder?.id === orderId) {
-        setSelectedOrder((prev) => prev ? { ...prev, payment_status: 'paid', paid_at: nowIso } : null);
+      if (!updated) {
+        toast.info('Pesanan ini sudah diproses atau statusnya bukan pending.');
+        void fetchOrders();
+        return;
       }
-    } catch (err: any) {
+
+      toast.success('Pesanan berhasil dikonfirmasi lunas! E-Tiket kini aktif.');
+      window.dispatchEvent(new Event('admin:orders-updated'));
+      void fetchOrders();
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder((prev) =>
+          prev ? { ...prev, payment_status: 'paid', paid_at: nowIso } : null
+        );
+      }
+    } catch (err: unknown) {
       console.error('Error confirming order:', err);
-      showToast('Gagal konfirmasi pesanan: ' + (err.message || 'Coba lagi'), 'error');
+      toast.error(
+        'Gagal konfirmasi pesanan: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
       throw err;
     }
   };
 
-  // 4. Reject Order & Restore Quota
   const handleRejectOrder = async (orderId: string, reason?: string) => {
     try {
-      // 1. Attempt restore quota via RPC
-      try {
-        await supabase.rpc('restore_quota', { p_order_id: orderId });
-      } catch (rpcErr) {
-        console.warn('RPC restore_quota error (or not defined):', rpcErr);
-      }
-
-      // 2. Update order status
-      const { error } = await supabase
+      const rejectReason = reason || 'Pembayaran ditolak panitia';
+      const { data: updated, error } = await supabase
         .from('orders')
         .update({
           payment_status: 'rejected',
-          rejected_reason: reason || 'Pembayaran ditolak panitia',
+          rejected_reason: rejectReason,
         })
-        .eq('id', orderId);
+        .eq('id', orderId)
+        .eq('payment_status', 'pending')
+        .select('id')
+        .maybeSingle();
 
       if (error) throw error;
-
-      showToast('Pesanan ditolak dan kuota tiket berhasil dikembalikan.', 'success');
-      fetchOrders();
-      if (selectedOrder?.id === orderId) {
-        setSelectedOrder((prev) => prev ? { 
-          ...prev, 
-          payment_status: 'rejected', 
-          rejected_reason: reason || 'Pembayaran ditolak panitia' 
-        } : null);
+      if (!updated) {
+        toast.info('Pesanan ini sudah diproses atau statusnya bukan pending.');
+        void fetchOrders();
+        return;
       }
-    } catch (err: any) {
+
+      const { error: rpcErr } = await supabase.rpc('restore_quota', {
+        p_order_id: orderId,
+      });
+      if (rpcErr) {
+        console.warn('RPC restore_quota error:', rpcErr);
+        toast.info('Pesanan ditolak, namun pengembalian kuota perlu diperiksa.');
+      } else {
+        toast.success('Pesanan ditolak dan kuota tiket berhasil dikembalikan.');
+      }
+
+      window.dispatchEvent(new Event('admin:orders-updated'));
+      void fetchOrders();
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                payment_status: 'rejected',
+                rejected_reason: rejectReason,
+              }
+            : null
+        );
+      }
+    } catch (err: unknown) {
       console.error('Error rejecting order:', err);
-      showToast('Gagal menolak pesanan: ' + (err.message || 'Coba lagi'), 'error');
+      toast.error(
+        'Gagal menolak pesanan: ' +
+          (err instanceof Error ? err.message : 'Coba lagi')
+      );
       throw err;
     }
   };
 
-  // 5. Filter orders by search and status
   const filteredOrders = orders.filter((order) => {
     const matchStatus = filterStatus === 'all' || order.payment_status === filterStatus;
     const q = searchQuery.toLowerCase();
@@ -180,17 +229,15 @@ export default function OrdersPage() {
     return matchStatus && matchSearch;
   });
 
-  // Calculate stats
   const totalRevenue = orders
     .filter((o) => o.payment_status === 'paid')
     .reduce((sum, o) => sum + (o.total_amount || 0), 0);
 
   const pendingCount = orders.filter((o) => o.payment_status === 'pending').length;
 
-  // 6. Export CSV
   const handleExportCSV = () => {
     if (filteredOrders.length === 0) {
-      return showToast('Tidak ada data pesanan untuk diekspor.', 'info');
+      return toast.info('Tidak ada data pesanan untuk diekspor.');
     }
 
     const headers = [
@@ -209,7 +256,9 @@ export default function OrdersPage() {
 
     const rows = filteredOrders.map((o) => {
       const ticketsStr = (o.tickets || [])
-        .map((t) => `${t.attendee_name} (${t.ticket_code} - ${t.ticket_tiers?.name || 'Tiket'})`)
+        .map(
+          (t) => `${t.attendee_name} (${t.ticket_code} - ${t.ticket_tiers?.name || 'Tiket'})`
+        )
         .join('; ');
 
       return [
@@ -227,7 +276,8 @@ export default function OrdersPage() {
       ].join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const csvContent =
+      'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
@@ -235,11 +285,11 @@ export default function OrdersPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Export CSV pesanan berhasil diunduh.', 'success');
+    toast.success('Export CSV pesanan berhasil diunduh.');
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-5 pb-10">
       <OrdersToolbar
         events={events}
         selectedEventId={selectedEventId}
@@ -267,10 +317,7 @@ export default function OrdersPage() {
 
       <OrdersModal
         isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedOrder(null);
-        }}
+        onClose={() => setIsModalOpen(false)}
         order={selectedOrder}
         onConfirmPaid={handleConfirmPaid}
         onRejectOrder={handleRejectOrder}

@@ -1,6 +1,27 @@
 'use client';
 
-import { Eye, CheckCircle2, Clock, XCircle, AlertCircle, Image as ImageIcon, Ticket, Phone, Calendar } from 'lucide-react';
+import {
+  Eye,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  AlertCircle,
+  Image as ImageIcon,
+  Ticket,
+  Phone,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { AdminEmptyState } from '@/app/admin/_components';
 import type { OrderDetail } from './orders-modal';
 
 interface OrdersListProps {
@@ -20,19 +41,19 @@ export function OrdersList({
 }: OrdersListProps) {
   if (loading) {
     return (
-      <div className="py-16 text-center border border-neutral-800 bg-neutral-900/30 rounded-2xl flex flex-col items-center justify-center gap-3">
-        <div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-        <p className="text-xs text-neutral-400">Memuat data pesanan...</p>
-      </div>
+      <Card className="p-8 text-xs text-muted-foreground text-center">
+        Memuat daftar pesanan...
+      </Card>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div className="py-16 text-center border border-neutral-800 bg-neutral-900/30 rounded-2xl flex flex-col items-center justify-center gap-3">
-        <Ticket className="w-8 h-8 text-neutral-600" />
-        <p className="text-xs text-neutral-400">Tidak ada pesanan yang sesuai dengan filter.</p>
-      </div>
+      <AdminEmptyState
+        icon={Ticket}
+        title="Tidak Ada Pesanan"
+        description="Belum ada pesanan tiket yang cocok dengan filter pementasan, status, atau kata kunci pencarian saat ini."
+      />
     );
   }
 
@@ -40,167 +61,242 @@ export function OrdersList({
     switch (status) {
       case 'paid':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="w-3 h-3" />
+          <Badge variant="outline" className="border-success-border bg-success-soft text-success">
+            <CheckCircle2 />
             <span>Lunas</span>
-          </span>
+          </Badge>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse">
-            <Clock className="w-3 h-3" />
+          <Badge variant="outline" className="border-warning-border bg-warning-soft text-warning">
+            <Clock />
             <span>Verifikasi</span>
-          </span>
+          </Badge>
         );
       case 'rejected':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-            <XCircle className="w-3 h-3" />
+          <Badge variant="destructive">
+            <XCircle />
             <span>Ditolak</span>
-          </span>
+          </Badge>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-neutral-800 text-neutral-400">
-            <AlertCircle className="w-3 h-3" />
+          <Badge variant="outline" className="text-muted-foreground">
+            <AlertCircle />
             <span>Kedaluwarsa</span>
-          </span>
+          </Badge>
         );
     }
   };
 
   const getTicketsSummary = (order: OrderDetail) => {
     if (!order.tickets || order.tickets.length === 0) return '-';
-    
-    // Group by tier
     const countByTier: Record<string, number> = {};
     for (const t of order.tickets) {
       const tierName = t.ticket_tiers?.name || 'Tiket';
       countByTier[tierName] = (countByTier[tierName] || 0) + 1;
     }
-
     return Object.entries(countByTier)
       .map(([tier, count]) => `${count}x ${tier}`)
       .join(', ');
   };
 
   return (
-    <div className="border border-neutral-800 bg-neutral-900/40 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs whitespace-nowrap">
-          <thead>
-            <tr className="border-b border-neutral-800 text-neutral-400 font-medium bg-neutral-900/60">
-              <th className="py-3 px-4 w-12 text-center">No</th>
-              <th className="py-3 px-4">Order # / Tanggal</th>
-              {showEventColumn && <th className="py-3 px-4">Pementasan</th>}
-              <th className="py-3 px-4">Pembeli</th>
-              <th className="py-3 px-4">Rincian Tiket</th>
-              <th className="py-3 px-4 text-right">Total Bayar</th>
-              <th className="py-3 px-4 text-center">Bukti Transfer</th>
-              <th className="py-3 px-4 text-center">Status</th>
-              <th className="py-3 px-4 text-right w-24">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-800/40">
+    <Card className="overflow-hidden py-0">
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="w-12 text-center text-micro uppercase tracking-wider">
+                No
+              </TableHead>
+              <TableHead className="text-micro uppercase tracking-wider">
+                Order # / Tanggal
+              </TableHead>
+              {showEventColumn && (
+                <TableHead className="text-micro uppercase tracking-wider">Pementasan</TableHead>
+              )}
+              <TableHead className="text-micro uppercase tracking-wider">Pembeli</TableHead>
+              <TableHead className="text-micro uppercase tracking-wider">Rincian Tiket</TableHead>
+              <TableHead className="text-right text-micro uppercase tracking-wider">
+                Total Bayar
+              </TableHead>
+              <TableHead className="text-center text-micro uppercase tracking-wider">Bukti</TableHead>
+              <TableHead className="text-center text-micro uppercase tracking-wider">Status</TableHead>
+              <TableHead className="text-right text-micro uppercase tracking-wider">Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {orders.map((order, idx) => (
-              <tr key={order.id} className="hover:bg-white/[0.02] transition-colors group">
-                <td className="py-3 px-4 text-center text-neutral-500 font-mono">
+              <TableRow key={order.id}>
+                <TableCell className="text-center text-muted-foreground font-mono tabular-nums">
                   {idx + 1}
-                </td>
+                </TableCell>
 
-                <td className="py-3 px-4">
-                  <div className="font-mono font-bold text-white tracking-wide">
+                <TableCell>
+                  <div className="font-mono font-semibold text-foreground tracking-wide">
                     {order.order_number}
                   </div>
-                  <div className="text-[10px] text-neutral-500 mt-0.5">
+                  <div className="text-micro text-muted-foreground mt-0.5 tabular-nums">
                     {new Date(order.created_at).toLocaleString('id-ID', {
                       dateStyle: 'short',
                       timeStyle: 'short',
                     })}
                   </div>
-                </td>
+                </TableCell>
 
                 {showEventColumn && (
-                  <td className="py-3 px-4">
-                    <span className="text-neutral-300 font-medium line-clamp-1 max-w-[150px]">
+                  <TableCell>
+                    <span className="text-muted-foreground font-medium line-clamp-1 max-w-[160px]">
                       {order.events?.title || '-'}
                     </span>
-                  </td>
+                  </TableCell>
                 )}
 
-                <td className="py-3 px-4">
-                  <div className="font-semibold text-white">{order.buyer_name}</div>
-                  <div className="text-[10px] text-neutral-400 flex items-center gap-1 mt-0.5">
-                    <Phone className="w-2.5 h-2.5" />
+                <TableCell>
+                  <div className="font-semibold text-foreground">{order.buyer_name}</div>
+                  <div className="text-micro text-muted-foreground flex items-center gap-1 mt-0.5 tabular-nums">
+                    <Phone className="size-3" />
                     <span>{order.buyer_phone}</span>
                   </div>
-                </td>
+                </TableCell>
 
-                <td className="py-3 px-4">
-                  <div className="text-neutral-300 font-medium">
+                <TableCell>
+                  <div className="text-foreground font-medium">
                     {getTicketsSummary(order)}
                   </div>
-                  <div className="text-[10px] text-neutral-500">
+                  <div className="text-micro text-muted-foreground">
                     Total {order.tickets?.length || 0} penonton
                   </div>
-                </td>
+                </TableCell>
 
-                <td className="py-3 px-4 text-right">
-                  <span className="font-mono font-bold text-white">
+                <TableCell className="text-right">
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
                     Rp {order.total_amount.toLocaleString('id-ID')}
                   </span>
-                </td>
+                </TableCell>
 
-                <td className="py-3 px-4 text-center">
+                <TableCell className="text-center">
                   {order.payment_proof_url ? (
                     <button
                       type="button"
                       onClick={() => onViewOrder(order)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-medium hover:bg-blue-500/20 transition-colors cursor-pointer"
+                      className="inline-flex cursor-pointer"
                     >
-                      <ImageIcon className="w-3 h-3" />
-                      <span>Ada Bukti</span>
+                      <Badge variant="outline" className="border-info-border bg-info-soft text-info hover:opacity-80">
+                        <ImageIcon />
+                        <span>Ada Bukti</span>
+                      </Badge>
                     </button>
                   ) : (
-                    <span className="text-[10px] text-neutral-500">Belum Ada</span>
+                    <span className="text-micro text-muted-foreground">Belum Ada</span>
                   )}
-                </td>
+                </TableCell>
 
-                <td className="py-3 px-4 text-center">
+                <TableCell className="text-center">
                   {getStatusBadge(order.payment_status)}
-                </td>
+                </TableCell>
 
-                <td className="py-3 px-4 text-right">
+                <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1.5">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="icon-sm"
                       onClick={() => onViewOrder(order)}
-                      className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+                      aria-label={`Lihat detail ${order.order_number}`}
                       title="Lihat Detail Pesanan"
+                      className="cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                    </button>
+                      <Eye />
+                    </Button>
                     {order.payment_status === 'pending' && (
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
                         onClick={async () => {
                           if (confirm(`Konfirmasi lunas pesanan ${order.order_number}?`)) {
                             await onConfirmPaid(order.id);
                           }
                         }}
-                        className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition-colors cursor-pointer"
                         title="Langsung Konfirmasi Lunas"
+                        className="cursor-pointer"
                       >
                         Lunas
-                      </button>
+                      </Button>
                     )}
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
-    </div>
+
+      <div className="md:hidden divide-y">
+        {orders.map((order) => (
+          <div key={order.id} className="p-4 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-mono text-sm font-semibold text-foreground tracking-wide">
+                  {order.order_number}
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {order.buyer_name} • {order.buyer_phone}
+                </p>
+                {showEventColumn && order.events?.title && (
+                  <p className="text-micro text-primary-content mt-0.5 truncate">
+                    {order.events.title}
+                  </p>
+                )}
+              </div>
+              {getStatusBadge(order.payment_status)}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/25 px-3 py-2 text-xs">
+              <div className="min-w-0">
+                <p className="text-foreground font-medium truncate">
+                  {getTicketsSummary(order)}
+                </p>
+                <p className="text-micro text-muted-foreground">
+                  {order.tickets?.length || 0} E-Tiket
+                </p>
+              </div>
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                Rp {order.total_amount.toLocaleString('id-ID')}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onViewOrder(order)}
+                className="flex-1 cursor-pointer"
+              >
+                <Eye />
+                <span>Detail &amp; Bukti</span>
+              </Button>
+              {order.payment_status === 'pending' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={async () => {
+                    if (confirm(`Konfirmasi lunas pesanan ${order.order_number}?`)) {
+                      await onConfirmPaid(order.id);
+                    }
+                  }}
+                  className="flex-1 cursor-pointer"
+                >
+                  Konfirmasi Lunas
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

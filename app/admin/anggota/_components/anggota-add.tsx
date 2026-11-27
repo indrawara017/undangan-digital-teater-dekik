@@ -1,10 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { UploadCloud } from 'lucide-react';
-import { Button } from '@/app/components/ui/Button';
-import { Input } from '@/app/components/ui/Input';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { CastMember } from './types';
 
 interface AnggotaAddProps {
@@ -13,6 +20,8 @@ interface AnggotaAddProps {
   editingMember: CastMember | null;
   nameInput: string;
   setNameInput: (val: string) => void;
+  positionInput: string;
+  setPositionInput: (val: string) => void;
   previewUrl: string | null;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSave: (e: React.FormEvent) => void;
@@ -25,81 +34,93 @@ export function AnggotaAdd({
   editingMember,
   nameInput,
   setNameInput,
+  positionInput,
+  setPositionInput,
   previewUrl,
   onFileChange,
   onSave,
-  saving
+  saving,
 }: AnggotaAddProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!isOpen || !mounted) return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <form 
-        onSubmit={onSave}
-        className="w-full max-w-sm bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 relative z-[10000]"
-      >
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-          <h3 className="text-sm font-semibold text-white">
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-sm max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
             {editingMember ? 'Edit Data Anggota' : 'Tambah Anggota Baru'}
-          </h3>
-          <button 
-            type="button"
-            onClick={onClose}
-            className="text-neutral-500 hover:text-white text-xs font-medium"
-          >
-            Tutup
-          </button>
-        </div>
+          </DialogTitle>
+          <DialogDescription>
+            Unggah foto potret dan isi nama lengkap anggota teater.
+          </DialogDescription>
+        </DialogHeader>
 
-        {/* Photo Upload */}
-        <div className="flex flex-col items-center justify-center gap-3">
-          <div className="relative w-24 h-32 rounded-xl overflow-hidden border border-dashed border-neutral-700 bg-neutral-950 flex flex-col items-center justify-center cursor-pointer group">
-            <input 
-              type="file" 
-              accept="image/png, image/jpeg, image/webp" 
-              onChange={onFileChange}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
-            />
-            {previewUrl ? (
-              <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-1 p-2 text-center">
-                <UploadCloud className="w-5 h-5 text-neutral-500 group-hover:text-white transition-colors" />
-                <span className="text-[10px] text-neutral-500 group-hover:text-neutral-300">Unggah Foto</span>
-              </div>
-            )}
+        <form onSubmit={onSave} className="space-y-4">
+          <div className="flex flex-col items-center justify-center gap-2">
+            <div className="relative w-28 h-36 rounded-lg overflow-hidden border border-dashed bg-muted/30 flex flex-col items-center justify-center cursor-pointer group hover:border-primary-border transition-colors">
+              <input
+                type="file"
+                accept="image/png, image/jpeg, image/webp"
+                onChange={onFileChange}
+                aria-label="Unggah foto profil anggota"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              />
+              {previewUrl ? (
+                <img
+                  src={previewUrl}
+                  alt="Preview"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-1.5 p-2 text-center">
+                  <UploadCloud className="size-5 text-muted-foreground group-hover:text-primary-content transition-colors" />
+                  <span className="text-micro text-muted-foreground group-hover:text-foreground">
+                    Unggah Foto
+                  </span>
+                </div>
+              )}
+            </div>
+            <span className="text-micro text-muted-foreground">
+              Klik bingkai untuk memilih foto potret
+            </span>
           </div>
-        </div>
 
-        {/* Name Input */}
-        <div className="space-y-1">
-          <label className="text-xs text-neutral-400 font-medium">Nama</label>
-          <Input 
-            type="text" 
-            placeholder="Contoh: Manik Sukadana"
-            value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
-            required
-          />
-        </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="anggota-name">Nama Lengkap</Label>
+            <Input
+              id="anggota-name"
+              type="text"
+              placeholder="Contoh: Manik Sukadana"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              required
+            />
+          </div>
 
-        {/* Footer Buttons */}
-        <div className="flex gap-3 pt-3 border-t border-neutral-800">
-          <Button type="button" variant="outline" onClick={onClose} className="flex-1">
-            Batal
-          </Button>
-          <Button type="submit" disabled={saving} className="flex-1">
-            {saving ? 'Menyimpan...' : 'Simpan'}
-          </Button>
-        </div>
-      </form>
-    </div>,
-    document.body
+          <div className="space-y-1.5">
+            <Label htmlFor="anggota-position">Jabatan / Divisi</Label>
+            <Input
+              id="anggota-position"
+              type="text"
+              placeholder="Contoh: Aktor, Sutradara, Penata Musik"
+              value={positionInput}
+              onChange={(e) => setPositionInput(e.target.value)}
+            />
+          </div>
+
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="cursor-pointer"
+            >
+              Batal
+            </Button>
+            <Button type="submit" disabled={saving} className="cursor-pointer">
+              {saving ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

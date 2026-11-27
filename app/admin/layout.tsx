@@ -1,26 +1,126 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { Navbar } from '@/app/components/Navbar';
-import { useRouter } from 'next/navigation';
+import { submitTicketCheckIn } from '@/lib/checkin-client';
 import { FullScreenLoader } from '@/app/components/Loader';
+import { QRScannerModal } from '@/app/components/QRScannerModal';
+import { AppSidebar } from '@/components/app-sidebar';
+import { SiteHeader } from '@/components/site-header';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Toaster } from '@/components/ui/sonner';
+
+function formatAdminUser(session: Session) {
+  const email = session.user.email || 'admin@teaterdekik.local';
+  const rawName = email.split('@')[0] || 'Admin';
+  const name = rawName
+    .split(/[._-]/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+  return {
+    name: name || 'Admin Teater Dekik',
+    email,
+  };
+}
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const router = useRouter();
-
-  const checkSession = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    setSession(session);
-    setLoading(false);
-  };
+  const pathname = usePathname();
 
   useEffect(() => {
-    checkSession();
+    let active = true;
+
+    const verifySession = async () => {
+      try {
+        const {
+          data: { session: currentSession },
+        } = await supabase.auth.getSession();
+        if (!currentSession) {
+          if (active) {
+            setSession(null);
+            setLoading(false);
+          }
+          return;
+        }
+
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser(currentSession.access_token);
+        if (!active) return;
+
+        if (error || !user) {
+          await supabase.auth.signOut().catch(() => {});
+          setSession(null);
+        } else {
+          setSession(currentSession);
+        }
+      } catch {
+        if (active) setSession(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void verifySession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
+
+  const refreshPendingCount = useCallback(async () => {
+    try {
+      const { count } = await supabase
+        .from('orders')
+        .select('id', { count: 'exact', head: true })
+        .eq('payment_status', 'pending');
+      if (typeof count === 'number') {
+        setPendingOrdersCount(count);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    supabase
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('payment_status', 'pending')
+      .then(({ count }) => {
+        if (active && typeof count === 'number') {
+          setPendingOrdersCount(count);
+        }
+      });
+
+    const handleRefresh = () => {
+      void refreshPendingCount();
+    };
+    window.addEventListener('admin:orders-updated', handleRefresh);
+    return () => {
+      active = false;
+      window.removeEventListener('admin:orders-updated', handleRefresh);
+    };
+  }, [session, pathname, refreshPendingCount]);
 
   useEffect(() => {
     if (!loading && !session && !isLoggingOut) {
@@ -40,24 +140,65 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   if (loading || isLoggingOut) {
-    return <FullScreenLoader text={isLoggingOut ? "Keluar dari sistem..." : "Mempersiapkan Akses Admin..."} />;
+    return (
+      <FullScreenLoader
+        text={
+          isLoggingOut
+            ? 'Keluar dari sistem...'
+            : 'Mempersiapkan Akses Admin...'
+        }
+      />
+    );
   }
 
   if (!session) {
     return <FullScreenLoader text="Mengarahkan ke halaman login..." />;
   }
 
-  return (
-    <div className="min-h-screen bg-neutral-950 text-white font-sans flex flex-col relative overflow-hidden">
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-purple-900/20 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[40%] h-[40%] rounded-full bg-blue-900/10 blur-[100px] pointer-events-none" />
-      <Navbar onLogout={handleLogout} />
+  const adminUser = formatAdminUser(session);
 
-      <main className="flex-1 flex flex-col pt-32 pb-16 relative">
-        <div className="w-full max-w-7xl mx-auto px-6 lg:px-12 flex-1">
-          {children}
-        </div>
-      </main>
-    </div>
+  return (
+    <TooltipProvider>
+      <SidebarProvider
+        style={
+          {
+            '--sidebar-width': 'calc(var(--spacing) * 72)',
+            '--header-height': 'calc(var(--spacing) * 12)',
+          } as React.CSSProperties
+        }
+      >
+        <AppSidebar
+          variant="inset"
+          user={adminUser}
+          pendingOrdersCount={pendingOrdersCount}
+          onLogout={handleLogout}
+          onOpenScanner={() => setIsScannerOpen(true)}
+        />
+        <SidebarInset className="md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border/70">
+          <SiteHeader
+            pendingOrdersCount={pendingOrdersCount}
+            onOpenScanner={() => setIsScannerOpen(true)}
+          />
+          <div className="flex flex-1 flex-col">
+            <div className="@container/main flex flex-1 flex-col gap-2 px-4 py-4 md:py-6 lg:px-6">
+              {children}
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+
+      <QRScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onCheckIn={async (scannedCode) => {
+          const result = await submitTicketCheckIn(scannedCode);
+          if (result.success) {
+            window.dispatchEvent(new Event('admin:refresh-overview'));
+          }
+          return result;
+        }}
+      />
+      <Toaster theme="dark" position="bottom-right" />
+    </TooltipProvider>
   );
 }

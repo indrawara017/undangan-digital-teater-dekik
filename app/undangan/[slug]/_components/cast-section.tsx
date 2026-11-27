@@ -21,9 +21,19 @@ const premiumFadeIn: Variants = {
   }
 };
 
+import type { StorageFileItem } from '@/lib/types';
+
+interface AssignedCastItem {
+  memberId?: string;
+  id?: string;
+  name: string;
+  role: string;
+  photoUrl: string;
+}
+
 interface CastSectionProps {
-  assignedCast: any[];
-  cast: any[];
+  assignedCast: AssignedCastItem[];
+  cast: StorageFileItem[];
   getAssetUrl: (path: string) => string;
   setZoomedImage: (url: string) => void;
 }
@@ -43,12 +53,9 @@ export function CastSection({ assignedCast, cast, getAssetUrl, setZoomedImage }:
         role: 'Pemeran / Tim',
         photoUrl: getAssetUrl(`cast/${item.name}`)
       }))
-    : [
-        { id: 'demo-1', name: 'Manik Sukadana', role: 'Sutradara Pementasan', photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop' },
-        { id: 'demo-2', name: 'Indra Wardana', role: 'Pemeran Utama', photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600&auto=format&fit=crop' },
-        { id: 'demo-3', name: 'Dewi Anjani', role: 'Pemeran Utama', photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=600&auto=format&fit=crop' },
-        { id: 'demo-4', name: 'Bagus Pratama', role: 'Penata Musik & Tim', photoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=600&auto=format&fit=crop' }
-      ];
+    : [];
+
+  if (castList.length === 0) return null;
 
   return (
     <motion.section 

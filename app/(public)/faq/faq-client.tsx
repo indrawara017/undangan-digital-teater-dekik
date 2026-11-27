@@ -1,51 +1,42 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, Mail, ChevronDown } from 'lucide-react';
 import { Instagram } from '@/app/components/icons/SocialIcons';
 import type { GlobalConfig } from '@/lib/config';
 
 const faqData = [
   {
-    category: 'Tiket & Pembelian',
+    category: 'Tiket & Pembayaran',
     items: [
       {
         q: 'Bagaimana cara membeli tiket?',
-        a: 'Kunjungi halaman Pementasan, pilih event, lalu klik "Pesan Tiket Sekarang". Isi data diri dan jumlah tiket yang diinginkan, lalu lakukan pembayaran via transfer bank.',
+        a: 'Pilih pertunjukan di halaman Pementasan, klik Pesan Tiket, lalu lengkapi data pemesan untuk mendapatkan instruksi transfer bank.',
       },
       {
-        q: 'Berapa lama batas waktu pembayaran?',
-        a: 'Anda memiliki waktu 24 jam setelah pemesanan untuk menyelesaikan pembayaran. Jika melewati batas waktu, pesanan akan otomatis kedaluwarsa dan kuota tiket dikembalikan.',
+        q: 'Berapa batas waktu pembayaran?',
+        a: 'Pesanan berlaku 24 jam. Jika melewati batas waktu, kuota tiket otomatis dikembalikan.',
       },
       {
-        q: 'Bagaimana cara mengunggah bukti pembayaran?',
-        a: 'Setelah transfer, buka halaman status pesanan Anda (tautan diberikan setelah checkout). Klik tombol "Unggah Bukti Pembayaran" dan pilih foto/screenshot bukti transfer.',
+        q: 'Bagaimana cara mengunggah bukti bayar dan mengambil E-Tiket?',
+        a: 'Buka menu Cek Tiket menggunakan nomor pesanan Anda untuk mengunggah bukti transfer. Setelah diverifikasi admin, kode QR E-Tiket langsung aktif di halaman yang sama.',
       },
       {
-        q: 'Kapan tiket saya dikirim?',
-        a: 'E-Tiket berupa QR code akan langsung tersedia di halaman status pesanan setelah admin memverifikasi pembayaran Anda (maksimal 1×24 jam kerja).',
-      },
-      {
-        q: 'Apakah tiket bisa direfund?',
-        a: 'Tiket yang sudah dibayar dan dikonfirmasi tidak dapat direfund. Namun, tiket dapat dialihkan ke orang lain dengan menghubungi admin terlebih dahulu.',
+        q: 'Apakah tiket bisa dialihkan atau direfund?',
+        a: 'Tiket terkonfirmasi tidak dapat direfund, namun dapat dialihkan ke orang lain dengan menghubungi panitia.',
       },
     ],
   },
   {
-    category: 'Pementasan',
+    category: 'Saat Pertunjukan',
     items: [
       {
-        q: 'Apa yang harus saya bawa saat datang?',
-        a: 'Cukup bawa smartphone dengan E-Tiket QR code yang bisa diakses dari halaman pesanan Anda. Tim kami akan melakukan scan QR saat Anda masuk venue.',
+        q: 'Apa yang perlu ditunjukkan saat masuk venue?',
+        a: 'Tunjukkan QR E-Tiket di ponsel Anda (baik pembeli tiket publik maupun tamu undangan VIP) kepada panitia di pintu masuk.',
       },
       {
-        q: 'Apakah boleh membawa kamera?',
-        a: 'Pengambilan foto dan video selama pementasan berlangsung TIDAK diperbolehkan untuk menjaga kenyamanan penonton dan penampil. Dokumentasi resmi akan diunggah di galeri kami.',
-      },
-      {
-        q: 'Apakah ada batasan usia penonton?',
-        a: 'Setiap pementasan mungkin memiliki batasan usia yang berbeda. Informasi ini akan dicantumkan di halaman detail event masing-masing.',
+        q: 'Apakah boleh memotret atau merekam selama lakon?',
+        a: 'Demi kekhusyukan pertunjukan, pengambilan foto dan video tidak diperbolehkan. Dokumentasi resmi akan dibagikan di halaman Galeri.',
       },
     ],
   },
@@ -54,12 +45,8 @@ const faqData = [
     category: 'Syarat & Ketentuan',
     items: [
       {
-        q: 'Apa saja syarat masuk venue?',
-        a: 'Penonton wajib menunjukkan E-Tiket QR code yang valid, datang tepat waktu (gerbang ditutup setelah pementasan dimulai), dan mematuhi aturan venue yang berlaku.',
-      },
-      {
-        q: 'Apakah tiket bisa digunakan lebih dari sekali?',
-        a: 'Tidak. Satu tiket hanya berlaku untuk satu kali masuk (single entry). Setelah QR di-scan, tiket tidak bisa digunakan kembali.',
+        q: 'Ketentuan masuk ruangan pertunjukan',
+        a: 'Satu kode QR hanya berlaku untuk satu kali pindai (single entry). Mohon hadir tepat waktu sebelum pintu teater ditutup.',
       },
     ],
   },
@@ -69,31 +56,25 @@ function AccordionItem({ question, answer }: { question: string; answer: string 
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="border-b border-white/[0.04] last:border-b-0">
+    <div className="border-b border-cobalt-line last:border-b-0">
       <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center justify-between gap-4 w-full py-4 text-left cursor-pointer"
+        className="flex items-center justify-between gap-4 w-full py-4 text-left cursor-pointer group"
       >
-        <span className="text-sm text-white font-medium">{question}</span>
+        <span className="text-sm sm:text-base font-semibold text-paper-ink group-hover:text-cobalt transition-colors">
+          {question}
+        </span>
         <ChevronDown
-          className={`w-4 h-4 text-neutral-500 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-cobalt shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
-          >
-            <p className="text-sm text-neutral-400 leading-relaxed pb-4">
-              {answer}
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {open && (
+        <p className="text-xs sm:text-sm text-paper-muted leading-relaxed pb-4 max-w-2xl">
+          {answer}
+        </p>
+      )}
     </div>
   );
 }
@@ -108,76 +89,80 @@ export function FAQClient({ config }: FAQClientProps) {
   const emailAddr = config?.email || 'teaterdekik@gmail.com';
 
   return (
-    <div className="min-h-screen py-8 sm:py-16">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6">
-        {/* Header */}
-        <div className="text-center mb-8 sm:mb-12">
-          <p className="text-xs font-mono tracking-[0.3em] text-neutral-500 uppercase mb-3">
-            Bantuan
+    <div className="min-h-screen">
+      <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-12 sm:pb-16 px-4 sm:px-8 border-b border-stage-noir-line">
+        <div className="max-w-4xl mx-auto">
+          <p className="text-micro font-mono tracking-[0.24em] text-primary uppercase mb-3">
+            Pusat Bantuan
           </p>
-          <h1 className="font-cinzel text-2xl sm:text-4xl font-bold text-white tracking-tight">
-            Pertanyaan Umum
+          <h1 className="text-[clamp(2rem,5vw,3.75rem)] font-extrabold uppercase tracking-tight leading-[0.95]">
+            Pertanyaan{' '}
+            <span className="font-serif-editorial italic font-normal lowercase">
+              umum
+            </span>
           </h1>
         </div>
+      </section>
 
-        {/* FAQ Sections */}
-        <div className="flex flex-col gap-8">
+      <section className="bg-paper text-paper-ink py-14 sm:py-20 px-4 sm:px-8">
+        <div className="max-w-4xl mx-auto space-y-12">
           {faqData.map((section, sIdx) => (
             <section key={sIdx} id={section.id || undefined}>
-              <h2 className="text-xs font-semibold text-neutral-300 uppercase tracking-widest mb-3">
+              <h2 className="text-micro font-mono font-semibold text-cobalt uppercase tracking-[0.22em] pb-2 border-b border-cobalt-line">
                 {section.category}
               </h2>
-              <div className="bg-neutral-950/60 border border-neutral-800/60 rounded-2xl px-5 sm:px-6">
+              <div>
                 {section.items.map((item, idx) => (
                   <AccordionItem key={idx} question={item.q} answer={item.a} />
                 ))}
               </div>
             </section>
           ))}
-        </div>
 
-        {/* Contact Section */}
-        <section id="kontak" className="mt-16">
-          <div className="text-center mb-8">
-            <h2 className="font-cinzel text-2xl font-bold text-white tracking-tight">
-              Hubungi Kami
-            </h2>
-            <p className="text-neutral-500 text-sm mt-2">
-              Punya pertanyaan lain? Jangan ragu untuk menghubungi kami.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <a
-              href={`https://wa.me/${waNum}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-col items-center gap-2 bg-neutral-950/60 border border-neutral-800/60 rounded-2xl p-5 hover:border-neutral-700/80 transition-all"
-            >
-              <MessageCircle className="w-5 h-5 text-emerald-400" />
-              <span className="text-sm text-white font-medium">WhatsApp</span>
-              <span className="text-xs text-neutral-500">+{waNum}</span>
-            </a>
-            <a
-              href={`https://instagram.com/${igHandle}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-col items-center gap-2 bg-neutral-950/60 border border-neutral-800/60 rounded-2xl p-5 hover:border-neutral-700/80 transition-all"
-            >
-              <Instagram className="w-5 h-5 text-primary" />
-              <span className="text-sm text-white font-medium">Instagram</span>
-              <span className="text-xs text-neutral-500">@{igHandle}</span>
-            </a>
-            <a
-              href={`mailto:${emailAddr}`}
-              className="flex flex-col items-center gap-2 bg-neutral-950/60 border border-neutral-800/60 rounded-2xl p-5 hover:border-neutral-700/80 transition-all"
-            >
-              <Mail className="w-5 h-5 text-blue-400" />
-              <span className="text-sm text-white font-medium">Email</span>
-              <span className="text-xs text-neutral-500">{emailAddr}</span>
-            </a>
-          </div>
-        </section>
-      </div>
+          {/* Contact Strip */}
+          <section
+            id="kontak"
+            className="bg-stage-canary text-stage-block-ink p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6"
+          >
+            <div>
+              <h2 className="font-serif-editorial text-2xl sm:text-3xl font-normal">
+                Butuh Bantuan Langsung?
+              </h2>
+              <p className="text-xs sm:text-sm mt-1 opacity-85">
+                Hubungi panitia Teater Dekik melalui kanal resmi.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href={`https://wa.me/${waNum}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-stage-noir text-stage-noir-ink text-xs font-mono uppercase tracking-[0.12em] hover:opacity-90 transition-opacity"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
+              <a
+                href={`https://instagram.com/${igHandle}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-stage-block-ink text-xs font-mono uppercase tracking-[0.12em] hover:bg-stage-noir hover:text-stage-noir-ink transition-colors"
+              >
+                <Instagram className="w-3.5 h-3.5" />
+                <span>@{igHandle}</span>
+              </a>
+              <a
+                href={`mailto:${emailAddr}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-stage-block-ink text-xs font-mono uppercase tracking-[0.12em] hover:bg-stage-noir hover:text-stage-noir-ink transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Email</span>
+              </a>
+            </div>
+          </section>
+        </div>
+      </section>
     </div>
   );
 }

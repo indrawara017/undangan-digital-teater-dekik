@@ -77,7 +77,7 @@ function ContinuousFilmRow({
                 className="group relative shrink-0 w-24 sm:w-28 md:w-32 bg-transparent cursor-zoom-in flex flex-col justify-between"
               >
                 {/* Clean Photo Card */}
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-900 rounded-xl border border-neutral-800/80 group-hover:border-amber-500/50 shadow-md transition-colors">
+                <div className="relative aspect-[3/4] w-full overflow-hidden bg-surface rounded-control border border-line group-hover:border-primary-border shadow-control transition-colors">
                   <motion.img
                     src={member.photoUrl}
                     alt={member.name}
@@ -85,18 +85,18 @@ function ContinuousFilmRow({
                     transition={{ duration: 0.4, ease: 'easeOut' }}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-60 group-hover:opacity-20 transition-opacity duration-300 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-page/60 via-transparent to-transparent opacity-60 group-hover:opacity-20 transition-opacity duration-300 pointer-events-none" />
                 </div>
 
                 {/* Text Info Below Photo */}
                 <div className="pt-1.5 text-center flex flex-col items-center gap-0.5 w-full min-w-0">
-                  <p className="text-[11px] font-semibold text-white truncate w-full group-hover:text-amber-200 transition-colors">
+                  <p className="text-micro font-semibold text-content truncate w-full group-hover:text-primary-content transition-colors">
                     {member.name}
                   </p>
 
                   <div className="w-full flex flex-col items-center justify-center min-h-[18px]">
                     {roles.slice(0, 2).map((r, rIdx) => (
-                      <p key={rIdx} className="text-[7.5px] uppercase tracking-wider text-amber-300/90 font-medium truncate w-full leading-tight">
+                      <p key={rIdx} className="text-nano uppercase tracking-wider text-primary-content/90 font-medium truncate w-full leading-tight">
                         {r}
                       </p>
                     ))}
@@ -122,8 +122,8 @@ export function AnimatedCastShowcase({ castList, onZoomImage }: AnimatedCastShow
   return (
     <div className="relative w-full overflow-hidden space-y-3 py-1">
       {/* Left and Right Edge Vignette Overlay */}
-      <div className="absolute top-0 bottom-0 left-0 w-12 md:w-24 bg-gradient-to-r from-black via-black/80 to-transparent z-30 pointer-events-none" />
-      <div className="absolute top-0 bottom-0 right-0 w-12 md:w-24 bg-gradient-to-l from-black via-black/80 to-transparent z-30 pointer-events-none" />
+      <div className="absolute top-0 bottom-0 left-0 w-12 md:w-24 bg-gradient-to-r from-page via-page/80 to-transparent z-30 pointer-events-none" />
+      <div className="absolute top-0 bottom-0 right-0 w-12 md:w-24 bg-gradient-to-l from-page via-page/80 to-transparent z-30 pointer-events-none" />
 
       {/* Row 1: Moving to RIGHT */}
       <ContinuousFilmRow members={row1List} direction="right" onZoomImage={onZoomImage} />

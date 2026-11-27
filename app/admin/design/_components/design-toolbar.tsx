@@ -1,48 +1,67 @@
 'use client';
 
-import { Eye, Calendar } from 'lucide-react';
-import { Button } from '@/app/components/ui/Button';
-import { CustomSelect } from '@/app/components/CustomSelect';
+import { Eye, Palette } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { AdminPageHeader } from '@/app/admin/_components';
+import type { EventItem } from '@/lib/types';
 
 interface DesignToolbarProps {
-  events: any[];
+  events: EventItem[];
   selectedEventId: string;
   setSelectedEventId: (id: string) => void;
 }
 
-export function DesignToolbar({ events, selectedEventId, setSelectedEventId }: DesignToolbarProps) {
+export function DesignToolbar({
+  events,
+  selectedEventId,
+  setSelectedEventId,
+}: DesignToolbarProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      {/* Left: Selector and Badge Counter */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full sm:w-auto flex-1 max-w-xl">
-        <div className="flex items-center gap-2 text-sm font-semibold text-white tracking-wide shrink-0">
-          <Calendar className="w-4 h-4 text-neutral-400" />
-          <span>Pilih Panggung:</span>
-        </div>
-        
-        <div className="relative w-full sm:w-72">
-          <CustomSelect 
-            value={selectedEventId} 
-            onChange={(val) => setSelectedEventId(val)} 
-            options={events.length === 0 
-              ? [{ value: "", label: "-- Belum ada panggung terdaftar --" }]
-              : events.map(ev => ({ value: ev.id, label: ev.title }))
-            }
-            placeholder="Pilih Panggung"
-          />
-        </div>
-      </div>
+    <AdminPageHeader
+      icon={Palette}
+      title="Studio Visual & Audio Pementasan"
+      description="Atur aset undangan digital, poster, soundtrack, pemeran, sponsor, dan dokumentasi galeri."
+      actions={
+        <>
+          <Select
+            value={selectedEventId || undefined}
+            onValueChange={setSelectedEventId}
+          >
+            <SelectTrigger className="w-full sm:w-64">
+              <SelectValue placeholder="Pilih Pementasan..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {events.map((ev) => (
+                  <SelectItem key={ev.id} value={ev.id}>
+                    {ev.title}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
 
-      {/* Right: Preview Button */}
-      {selectedEventId && (
-        <Button 
-          variant="outline"
-          className="h-10 shrink-0 px-4 bg-neutral-900/60 hover:bg-white text-white hover:text-black border border-neutral-800 hover:border-white transition-all shadow-lg rounded-lg text-sm self-start sm:self-auto"
-          onClick={() => window.open(`/preview?event=${selectedEventId}`, '_blank')}
-        >
-          <Eye className="w-4 h-4 mr-1.5" /> Preview Undangan
-        </Button>
-      )}
-    </div>
+          {selectedEventId && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.open(`/preview?event=${selectedEventId}`, '_blank')}
+              className="shrink-0 cursor-pointer"
+            >
+              <Eye />
+              <span>Preview Undangan</span>
+            </Button>
+          )}
+        </>
+      }
+    />
   );
 }

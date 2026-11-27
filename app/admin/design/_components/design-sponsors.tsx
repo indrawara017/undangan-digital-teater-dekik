@@ -1,44 +1,66 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Plus, Trash2, Edit2, X } from 'lucide-react';
-import { useToast } from '@/app/components/Toast';
+import { Plus, Trash2, Edit2, Handshake } from 'lucide-react';
+import { toast } from 'sonner';
+import { revalidatePublicContent } from '@/lib/revalidate-client';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { AdminEmptyState } from '@/app/admin/_components';
+import type { StorageFileItem } from '@/lib/types';
 
 export interface DesignSponsorsProps {
   eventId: string;
 }
 
 export function DesignSponsors({ eventId }: DesignSponsorsProps) {
-  const [items, setItems] = useState<any[]>([]);
-  const [loadingItems, setLoadingItems] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const { showToast } = useToast();
+  const [items, setItems] = useState<StorageFileItem[]>([]);
+  const [loadingItems, setLoadingItems] = useState(true);
+  const [cacheBust, setCacheBust] = useState(0);
 
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItemName, setEditingItemName] = useState<string | null>(null); // original file name if editing
+  const [editingItemName, setEditingItemName] = useState<string | null>(null);
   const [sponsorNameInput, setSponsorNameInput] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (eventId) fetchSponsors();
+  const loadSponsors = useCallback(async () => {
+    const { data } = await supabase.storage.from('assets').list(`${eventId}/sponsors`);
+    return (data || []).filter(
+      (f) => f.name !== '.emptyFolderPlaceholder' && f.name !== '.emptyFolder'
+    );
   }, [eventId]);
 
-  const fetchSponsors = async () => {
-    setLoadingItems(true);
-    const { data } = await supabase.storage.from('assets').list(`${eventId}/sponsors`);
-    if (data) {
-      setItems(data.filter(f => f.name !== '.emptyFolderPlaceholder' && f.name !== '.emptyFolder'));
-    }
+  const refreshSponsors = useCallback(async () => {
+    const filtered = await loadSponsors();
+    setItems(filtered);
     setLoadingItems(false);
-  };
+  }, [loadSponsors]);
+
+  useEffect(() => {
+    if (!eventId) return;
+    let active = true;
+    loadSponsors().then((filtered) => {
+      if (!active) return;
+      setItems(filtered);
+      setLoadingItems(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [eventId, loadSponsors]);
 
   const openAddModal = () => {
     setEditingItemName(null);
@@ -58,58 +80,58 @@ export function DesignSponsors({ eventId }: DesignSponsorsProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventId || !sponsorNameInput.trim()) {
-      showToast('Silakan masukkan nama sponsor.', 'error');
+      toast.error('Silakan masukkan nama sponsor.');
       return;
     }
 
     setSaving(true);
-    const safeName = sponsorNameInput.trim().replace(/[^a-zA-Z0-9 ]/g, '').substring(0, 30) || 'sponsor';
+    const safeName =
+      sponsorNameInput.trim().replace(/[^a-zA-Z0-9 ]/g, '').substring(0, 30) || 'sponsor';
 
     if (editingItemName) {
-      // Editing existing sponsor
       const currentDisplayName = editingItemName.split('---')[0];
       const ext = editingItemName.split('.').pop();
       const newFileName = `${safeName}---${Date.now()}.${ext}`;
 
       if (selectedFile) {
-        // Upload new file and remove old
         const newExt = selectedFile.name.split('.').pop();
         const fileWithNewExt = `${safeName}---${Date.now()}.${newExt}`;
-        const { error: uploadErr } = await supabase.storage.from('assets').upload(
-          `${eventId}/sponsors/${fileWithNewExt}`,
-          selectedFile,
-          { cacheControl: '3600' }
-        );
+        const { error: uploadErr } = await supabase.storage
+          .from('assets')
+          .upload(`${eventId}/sponsors/${fileWithNewExt}`, selectedFile, {
+            cacheControl: '3600',
+          });
 
         if (uploadErr) {
-          showToast('Gagal mengunggah logo baru: ' + uploadErr.message, 'error');
+          toast.error('Gagal mengunggah logo baru: ' + uploadErr.message);
           setSaving(false);
           return;
         }
 
-        await supabase.storage.from('assets').remove([`${eventId}/sponsors/${editingItemName}`]);
-        showToast('Sponsor dan logo berhasil diperbarui!', 'success');
+        await supabase.storage
+          .from('assets')
+          .remove([`${eventId}/sponsors/${editingItemName}`]);
+        toast.success('Sponsor dan logo berhasil diperbarui!');
       } else if (currentDisplayName !== safeName) {
-        // Rename file only
-        const { error: moveErr } = await supabase.storage.from('assets').move(
-          `${eventId}/sponsors/${editingItemName}`,
-          `${eventId}/sponsors/${newFileName}`
-        );
+        const { error: moveErr } = await supabase.storage
+          .from('assets')
+          .move(`${eventId}/sponsors/${editingItemName}`, `${eventId}/sponsors/${newFileName}`);
 
         if (moveErr) {
-          showToast('Gagal mengubah nama sponsor: ' + moveErr.message, 'error');
+          toast.error('Gagal mengubah nama sponsor: ' + moveErr.message);
           setSaving(false);
           return;
         }
-        showToast('Nama sponsor berhasil diperbarui!', 'success');
+        toast.success('Nama sponsor berhasil diperbarui!');
       }
 
-      fetchSponsors();
+      setCacheBust((c) => c + 1);
+      void revalidatePublicContent();
+      void refreshSponsors();
       setIsModalOpen(false);
     } else {
-      // Adding new sponsor
       if (!selectedFile) {
-        showToast('Silakan pilih file logo sponsor.', 'error');
+        toast.error('Silakan pilih file logo sponsor.');
         setSaving(false);
         return;
       }
@@ -117,12 +139,16 @@ export function DesignSponsors({ eventId }: DesignSponsorsProps) {
       const ext = selectedFile.name.split('.').pop();
       const filePath = `${eventId}/sponsors/${safeName}---${Date.now()}.${ext}`;
 
-      const { error } = await supabase.storage.from('assets').upload(filePath, selectedFile, { cacheControl: '3600' });
+      const { error } = await supabase.storage
+        .from('assets')
+        .upload(filePath, selectedFile, { cacheControl: '3600' });
       if (error) {
-        showToast('Gagal menambahkan sponsor: ' + error.message, 'error');
+        toast.error('Gagal menambahkan sponsor: ' + error.message);
       } else {
-        showToast(`Sponsor "${sponsorNameInput.trim()}" berhasil ditambahkan!`, 'success');
-        fetchSponsors();
+        toast.success(`Sponsor "${sponsorNameInput.trim()}" berhasil ditambahkan!`);
+        setCacheBust((c) => c + 1);
+        void revalidatePublicContent();
+        void refreshSponsors();
         setIsModalOpen(false);
       }
     }
@@ -134,175 +160,175 @@ export function DesignSponsors({ eventId }: DesignSponsorsProps) {
     const displayName = fileName.split('---')[0];
     if (!confirm(`Hapus sponsor "${displayName}"?`)) return;
 
-    const { error } = await supabase.storage.from('assets').remove([`${eventId}/sponsors/${fileName}`]);
+    const { error } = await supabase.storage
+      .from('assets')
+      .remove([`${eventId}/sponsors/${fileName}`]);
     if (error) {
-      showToast('Gagal menghapus sponsor: ' + error.message, 'error');
+      toast.error('Gagal menghapus sponsor: ' + error.message);
     } else {
-      showToast('Sponsor berhasil dihapus', 'success');
-      fetchSponsors();
+      toast.success('Sponsor berhasil dihapus');
+      setCacheBust((c) => c + 1);
+      void revalidatePublicContent();
+      void refreshSponsors();
     }
   };
 
   return (
-    <div className="border border-neutral-800 bg-neutral-900/40 rounded-2xl p-4 flex flex-col gap-4">
-      {/* Top Action Bar */}
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-xs font-medium text-neutral-400">
-          Daftar Sponsor ({items.length})
-        </span>
+    <Card>
+      <CardContent className="flex flex-col gap-4 pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Daftar Sponsor</span>
+            <Badge variant="secondary" className="tabular-nums">
+              {items.length}
+            </Badge>
+          </div>
 
-        <button
-          onClick={openAddModal}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-black hover:bg-neutral-200 rounded-xl text-xs font-semibold transition-colors shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Tambah Sponsor</span>
-        </button>
-      </div>
-
-      {/* Table Section */}
-      {loadingItems ? (
-        <div className="py-8 text-center text-xs text-neutral-500 animate-pulse">
-          Memuat daftar sponsor...
+          <Button type="button" size="sm" onClick={openAddModal} className="cursor-pointer">
+            <Plus />
+            <span>Tambah Sponsor</span>
+          </Button>
         </div>
-      ) : items.length === 0 ? (
-        <div className="py-8 text-center text-xs text-neutral-500">
-          Belum ada sponsor yang ditambahkan untuk panggung ini.
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs whitespace-nowrap">
-            <thead>
-              <tr className="border-b border-neutral-800 text-neutral-400 font-medium">
-                <th className="py-2.5 px-3 w-12 text-center">No</th>
-                <th className="py-2.5 px-3 w-16">Logo</th>
-                <th className="py-2.5 px-3">Nama Sponsor</th>
-                <th className="py-2.5 px-3 text-right w-20">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-800/40">
-              {items.map((item, idx) => {
-                const displayName = item.name.split('---')[0];
-                const publicUrl = `${supabase.storage.from('assets').getPublicUrl(`${eventId}/sponsors/${item.name}`).data.publicUrl}?t=${Date.now()}`;
 
-                return (
-                  <tr key={item.name} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-2.5 px-3 text-center text-neutral-500 font-mono">
+        {loadingItems ? (
+          <p className="py-6 text-xs text-muted-foreground text-center">
+            Memuat daftar sponsor...
+          </p>
+        ) : items.length === 0 ? (
+          <AdminEmptyState
+            icon={Handshake}
+            title="Belum Ada Sponsor"
+            description="Tambahkan logo sponsor atau mitra pendukung yang berpartisipasi."
+            actionLabel="Tambah Sponsor"
+            onAction={openAddModal}
+          />
+        ) : (
+          <div className="divide-y rounded-lg border bg-muted/20">
+            {items.map((item, idx) => {
+              const displayName = item.name.split('---')[0];
+              const basePublicUrl = supabase.storage
+                .from('assets')
+                .getPublicUrl(`${eventId}/sponsors/${item.name}`).data.publicUrl;
+              const publicUrl = cacheBust ? `${basePublicUrl}?t=${cacheBust}` : basePublicUrl;
+
+              return (
+                <div
+                  key={item.name}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-muted/30 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-micro font-mono text-muted-foreground w-5 text-center tabular-nums">
                       {idx + 1}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 p-1 flex items-center justify-center shrink-0">
-                        <img 
-                          src={publicUrl}
-                          alt={displayName}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                    </td>
-                    <td className="py-2.5 px-3 font-semibold text-white">
+                    </span>
+                    <div className="size-9 rounded-md bg-background border p-1 flex items-center justify-center shrink-0">
+                      <img
+                        src={publicUrl}
+                        alt={displayName}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-xs font-semibold text-foreground truncate">
                       {displayName}
-                    </td>
-                    <td className="py-2.5 px-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button 
-                          onClick={() => openEditModal(item.name)}
-                          className="p-1.5 text-neutral-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                          title="Ubah Sponsor"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button 
-                          onClick={() => handleDelete(item.name)}
-                          className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                          title="Hapus Sponsor"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                    </span>
+                  </div>
 
-      {/* Add / Edit Sponsor Modal */}
-      {isModalOpen && mounted && createPortal(
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150"
-          onClick={(e) => { if (e.target === e.currentTarget && !saving) setIsModalOpen(false); }}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => openEditModal(item.name)}
+                      aria-label={`Ubah sponsor ${displayName}`}
+                      title="Ubah Sponsor"
+                      className="cursor-pointer"
+                    >
+                      <Edit2 />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon-sm"
+                      onClick={() => handleDelete(item.name)}
+                      aria-label={`Hapus sponsor ${displayName}`}
+                      title="Hapus Sponsor"
+                      className="cursor-pointer"
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <Dialog
+          open={isModalOpen}
+          onOpenChange={(open) => !open && !saving && setIsModalOpen(false)}
         >
-          <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-neutral-800 shrink-0">
-              <h3 className="text-sm font-semibold text-white">
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>
                 {editingItemName ? 'Ubah Data Sponsor' : 'Tambah Sponsor Baru'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                disabled={saving}
-                className="text-neutral-400 hover:text-white p-1 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+              </DialogTitle>
+              <DialogDescription>
+                Masukkan nama mitra sponsor dan unggah file logo beresolusi baik.
+              </DialogDescription>
+            </DialogHeader>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSave} className="p-5 flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-neutral-300">
-                  Nama Instansi / Mitra Sponsor
-                </label>
-                <input
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="sponsor-name">Nama Instansi / Mitra Sponsor</Label>
+                <Input
+                  id="sponsor-name"
                   type="text"
                   placeholder="Contoh: Bank BCA, Telkom Indonesia..."
                   value={sponsorNameInput}
                   onChange={(e) => setSponsorNameInput(e.target.value)}
-                  className="w-full h-10 px-3.5 bg-black/40 border border-neutral-800 rounded-xl text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-white/30"
                   required
                   autoFocus
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-neutral-300">
+              <div className="space-y-1.5">
+                <Label htmlFor="sponsor-file">
                   {editingItemName ? 'Ganti File Logo (Opsional)' : 'File Logo Sponsor'}
-                </label>
-                <input
+                </Label>
+                <Input
+                  id="sponsor-file"
                   type="file"
                   accept="image/png, image/jpeg, image/svg+xml, image/webp"
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-neutral-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20 file:cursor-pointer cursor-pointer"
                   required={!editingItemName}
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
+              <DialogFooter className="gap-2 pt-2">
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setIsModalOpen(false)}
                   disabled={saving}
-                  className="px-3 py-2 text-xs text-neutral-400 hover:text-white"
+                  className="cursor-pointer"
                 >
                   Batal
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={saving || !sponsorNameInput.trim() || (!editingItemName && !selectedFile)}
-                  className="px-4 py-2 bg-white text-black hover:bg-neutral-200 rounded-xl text-xs font-semibold disabled:opacity-40 transition-colors flex items-center gap-1.5"
+                  disabled={
+                    saving ||
+                    !sponsorNameInput.trim() ||
+                    (!editingItemName && !selectedFile)
+                  }
+                  className="cursor-pointer"
                 >
-                  {saving && <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />}
-                  <span>{editingItemName ? 'Simpan Perubahan' : 'Simpan Sponsor'}</span>
-                </button>
-              </div>
+                  {saving ? 'Menyimpan...' : editingItemName ? 'Simpan Perubahan' : 'Simpan Sponsor'}
+                </Button>
+              </DialogFooter>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
-    </div>
+          </DialogContent>
+        </Dialog>
+      </CardContent>
+    </Card>
   );
 }

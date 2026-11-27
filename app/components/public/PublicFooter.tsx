@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { Mail, Phone } from 'lucide-react';
-import { Instagram, Youtube } from '@/app/components/icons/SocialIcons';
+import { ArrowRight, Mail, Phone } from 'lucide-react';
+import { Instagram, Tiktok, Youtube } from '@/app/components/icons/SocialIcons';
 import { getGlobalConfig, type GlobalConfig } from '@/lib/config';
 
 const footerLinks = [
@@ -10,13 +10,14 @@ const footerLinks = [
       { label: 'Beranda', href: '/' },
       { label: 'Pementasan', href: '/events' },
       { label: 'Merchandise', href: '/merchandise' },
-      { label: 'Tentang Kami', href: '/tentang' },
       { label: 'Galeri', href: '/galeri' },
+      { label: 'Tentang Kami', href: '/tentang' },
     ],
   },
   {
-    title: 'Bantuan',
+    title: 'Layanan',
     links: [
+      { label: 'Cek Pesanan', href: '/orders' },
       { label: 'FAQ', href: '/faq' },
       { label: 'Kontak', href: '/faq#kontak' },
       { label: 'Syarat & Ketentuan', href: '/faq#syarat' },
@@ -24,87 +25,131 @@ const footerLinks = [
   },
 ];
 
-export async function PublicFooter({ config: passedConfig }: { config?: GlobalConfig }) {
-  const config = passedConfig || (await getGlobalConfig());
-
+export function PublicFooterContent({ config }: { config: GlobalConfig }) {
   const igHandle = (config.instagram || 'teaterdekik').replace(/^@/, '');
   const ytUrl = config.youtube
     ? config.youtube.startsWith('http')
       ? config.youtube
       : `https://youtube.com/@${config.youtube}`
     : 'https://youtube.com/@teaterdekik';
+  const tiktokRaw = (config.tiktok || '').trim();
+  const tiktokUrl = tiktokRaw
+    ? tiktokRaw.startsWith('http')
+      ? tiktokRaw
+      : `https://tiktok.com/@${tiktokRaw.replace(/^@/, '')}`
+    : null;
   const emailAddr = config.email || 'teaterdekik@gmail.com';
   const waNum = config.whatsapp || '6281234567890';
 
   const socialLinks = [
     { label: 'Instagram', href: `https://instagram.com/${igHandle}`, icon: Instagram },
     { label: 'YouTube', href: ytUrl, icon: Youtube },
+    ...(tiktokUrl ? [{ label: 'TikTok', href: tiktokUrl, icon: Tiktok }] : []),
     { label: 'WhatsApp', href: `https://wa.me/${waNum}`, icon: Phone },
     { label: 'Email', href: `mailto:${emailAddr}`, icon: Mail },
   ];
 
   return (
-    <footer className="relative border-t border-line/70 bg-page">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-8">
-          {/* Brand */}
-          <div className="sm:col-span-2 lg:col-span-2">
-            <h3 className="font-cinzel text-xl font-bold text-white tracking-wide">
-              Teater Dekik
-            </h3>
-            <p className="text-sm text-neutral-400 mt-3 max-w-sm leading-relaxed">
-              Komunitas teater yang bergerak dalam seni pertunjukan, menjaga tradisi panggung, 
-              dan menumbuhkan generasi seniman muda yang berani berkarya.
-            </p>
-            {/* Social Links */}
-            <div className="flex items-center gap-3 mt-5">
+    <footer className="relative bg-stage-noir text-stage-noir-ink border-t border-stage-noir-line">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12">
+          {/* Editorial Manifesto & Direct Contact */}
+          <div className="md:col-span-2 lg:col-span-5 flex flex-col justify-between gap-8">
+            <div>
+              <Link
+                href="/tentang"
+                className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-stage-noir-ink hover:text-primary transition-colors"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+                <span>Tentang Teater Dekik</span>
+              </Link>
+              <p className="font-serif-editorial text-xl sm:text-2xl text-stage-noir-ink mt-4 max-w-md leading-snug">
+                Panggung independen tempat cerita bertumbuh — ruang temu bagi seniman dan penonton.
+              </p>
+            </div>
+
+            <div className="space-y-2 text-xs font-mono text-stage-noir-muted">
+              <p>
+                <a href={`mailto:${emailAddr}`} className="hover:text-stage-noir-ink transition-colors">
+                  {emailAddr}
+                </a>
+              </p>
+              <p>
+                <a
+                  href={`https://wa.me/${waNum}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-stage-noir-ink transition-colors"
+                >
+                  +{waNum}
+                </a>
+              </p>
+            </div>
+          </div>
+
+          {/* Navigation Directories */}
+          <div className="lg:col-span-4 grid grid-cols-2 gap-8">
+            {footerLinks.map((group) => (
+              <div key={group.title}>
+                <h4 className="text-micro font-mono text-stage-noir-muted uppercase tracking-[0.2em] mb-4">
+                  {group.title}
+                </h4>
+                <ul className="space-y-2.5">
+                  {group.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="text-sm text-stage-noir-ink/85 hover:text-primary transition-colors"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {/* Stacked Architectural Wordmark & Social */}
+          <div className="lg:col-span-3 flex flex-col md:items-end justify-between gap-8">
+            <div className="select-none md:text-right leading-[0.88] tracking-tighter">
+              <p className="text-3xl sm:text-4xl font-extrabold uppercase">Teater</p>
+              <p className="text-3xl sm:text-4xl font-extrabold uppercase italic font-serif-editorial text-primary">
+                Dekik
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
               {socialLinks.map((social) => (
                 <a
                   key={social.label}
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-neutral-400 hover:text-white hover:bg-white/[0.1] transition-all"
+                  className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-stage-noir-muted hover:text-stage-noir-ink transition-colors"
                   aria-label={social.label}
                 >
-                  <social.icon className="w-4 h-4" />
+                  <social.icon className="w-3.5 h-3.5" />
+                  <span>{social.label}</span>
                 </a>
               ))}
             </div>
           </div>
-
-          {/* Footer Link Columns */}
-          {footerLinks.map((group) => (
-            <div key={group.title}>
-              <h4 className="text-xs font-semibold text-neutral-300 uppercase tracking-widest mb-4">
-                {group.title}
-              </h4>
-              <ul className="space-y-2.5">
-                {group.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-neutral-500 hover:text-white transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
         </div>
+      </div>
 
-        {/* Bottom bar */}
-        <div className="border-t border-white/[0.06] mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-neutral-500">
-            &copy; {new Date().getFullYear()} Teater Dekik. Seluruh hak cipta dilindungi.
-          </p>
-          <p className="text-xs text-neutral-600">
-            Development by Indra Wardana
-          </p>
+      {/* Gorki Chromatic Orchid Legal Strip */}
+      <div className="bg-stage-orchid text-paper-ink px-4 sm:px-6 lg:px-8 pt-3.5 pb-20 lg:pb-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-medium">
+          <p>&copy; {new Date().getFullYear()} Teater Dekik — Bersatu · Bersama · Berkarya</p>
+          <p>Development by Indra Wardana</p>
         </div>
       </div>
     </footer>
   );
+}
+
+export async function PublicFooter({ config: passedConfig }: { config?: GlobalConfig }) {
+  const config = passedConfig || (await getGlobalConfig());
+  return <PublicFooterContent config={config} />;
 }

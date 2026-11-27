@@ -1,7 +1,20 @@
 'use client';
 
-import { ShoppingBag, Plus, Search, X, Tag } from 'lucide-react';
-import { CustomSelect } from '@/app/components/CustomSelect';
+import { ShoppingBag, Plus, Search, X, Package, Boxes } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AdminMetricCard, AdminPageHeader } from '@/app/admin/_components';
+import type { EventItem } from '@/lib/types';
 
 export const MERCH_CATEGORIES = [
   'Semua Kategori',
@@ -14,7 +27,7 @@ export const MERCH_CATEGORIES = [
 ];
 
 interface MerchandiseToolbarProps {
-  events: any[];
+  events: EventItem[];
   selectedEventId: string;
   setSelectedEventId: (id: string) => void;
   selectedCategory: string;
@@ -38,111 +51,79 @@ export function MerchandiseToolbar({
   totalProducts,
   totalStock,
 }: MerchandiseToolbarProps) {
-  const eventOptions = [
-    { value: 'all', label: '✦ Semua Pementasan & Umum' },
-    { value: 'general', label: '★ Merchandise Umum Dekik' },
-    ...events.map(ev => ({
-      value: ev.id,
-      label: `🎭 ${ev.title}`,
-    })),
-  ];
-
   return (
     <div className="flex flex-col gap-4">
-      {/* Top Header Card */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl border border-neutral-800 bg-neutral-900/40 shadow-xl backdrop-blur-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 shrink-0">
-            <ShoppingBag className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-white tracking-wide">Merchandise Resmi Teater</h2>
-            <p className="text-[11px] text-neutral-400">
-              Kelola katalog produk, kaos pementasan, buku naskah, dan suvenir teater.
-            </p>
-          </div>
-        </div>
-
-        {/* Quick Stats & Add Button */}
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex items-center gap-2">
-            <div className="px-3 py-1.5 rounded-xl border border-neutral-800 bg-black/40 text-left">
-              <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Produk</div>
-              <div className="text-xs font-bold text-white font-mono">{totalProducts}</div>
-            </div>
-            <div className="px-3 py-1.5 rounded-xl border border-neutral-800 bg-black/40 text-left">
-              <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Total Stok</div>
-              <div className="text-xs font-bold text-emerald-400 font-mono">{totalStock} pcs</div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onAddProduct}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-white text-black hover:bg-neutral-200 rounded-xl text-xs font-semibold tracking-wide transition-all shadow-lg active:scale-95 shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
+      <AdminPageHeader
+        icon={ShoppingBag}
+        title="Merchandise Resmi Teater"
+        description="Kelola katalog produk, kaos pementasan, buku naskah, dan suvenir teater."
+        actions={
+          <Button type="button" onClick={onAddProduct} className="cursor-pointer">
+            <Plus />
             <span>Tambah Produk</span>
-          </button>
-        </div>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-4">
+        <AdminMetricCard label="Total Produk" value={totalProducts} icon={Package} tone="primary" />
+        <AdminMetricCard label="Total Stok" value={`${totalStock} pcs`} icon={Boxes} tone="success" />
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-3 rounded-xl border border-neutral-800/80 bg-neutral-900/30">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
-          {/* Event Filter */}
-          <div className="w-full sm:w-60">
-            <CustomSelect
-              value={selectedEventId}
-              onChange={setSelectedEventId}
-              options={eventOptions}
-              placeholder="Pilih Pementasan..."
-            />
+      <Card>
+        <CardContent className="flex flex-col gap-3 pt-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <Select value={selectedEventId} onValueChange={setSelectedEventId}>
+              <SelectTrigger className="w-full sm:w-64">
+                <SelectValue placeholder="Pilih Pementasan..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">Semua Pementasan &amp; Umum</SelectItem>
+                  <SelectItem value="general">Merchandise Umum Dekik</SelectItem>
+                  {events.map((ev) => (
+                    <SelectItem key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Cari nama merchandise, kategori..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Cari merchandise"
+                className="pl-9 pr-9"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Hapus pencarian merchandise"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Search Input */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Cari nama merchandise, kategori..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-8 pr-8 bg-black/40 border border-neutral-800 rounded-xl text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-white/30"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white p-0.5"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Category Pills */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
-          {MERCH_CATEGORIES.map((cat) => {
-            const isActive = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'bg-white text-black font-semibold shadow-sm'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+          <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
+            <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
+              {MERCH_CATEGORIES.map((cat) => (
+                <TabsTrigger key={cat} value={cat} className="text-xs cursor-pointer shrink-0">
+                  {cat}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </CardContent>
+      </Card>
     </div>
   );
 }
