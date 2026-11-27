@@ -6,9 +6,10 @@ import { MerchandiseClient } from '@/app/(public)/merchandise/merchandise-client
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Teater Dekik Merchandise',
+  title: 'Merchandise Resmi — Teater Dekik',
   description:
     'Katalog merchandise, kaos pementasan, buku naskah drama, dan cinderamata resmi Teater Dekik.',
+  alternates: { canonical: '/merchandise' },
 };
 
 export default async function MerchandisePage() {

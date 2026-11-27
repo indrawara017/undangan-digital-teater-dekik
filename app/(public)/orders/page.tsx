@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: 'Cek Pesanan & E-Tiket — Teater Dekik',
   description:
     'Cari status pembayaran, unggah bukti transfer, atau tampilkan kode QR E-Tiket Teater Dekik menggunakan nomor pesanan.',
+  alternates: { canonical: '/orders' },
 };
 
 const SAFE_ORDER_NUMBER_REGEX = /^[A-Z0-9-]{4,40}$/;

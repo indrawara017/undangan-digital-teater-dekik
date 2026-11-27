@@ -8,6 +8,7 @@ export const metadata = {
   title: 'Jadwal Pementasan — Teater Dekik',
   description:
     'Lihat seluruh pementasan Teater Dekik, dengan jadwal yang tiketnya tersedia ditampilkan paling awal.',
+  alternates: { canonical: '/events' },
 };
 
 export default async function EventsPage() {

@@ -9,6 +9,7 @@ export const metadata = {
   title: 'Tentang Kami — Teater Dekik',
   description:
     'Kenali lebih dekat Teater Dekik — sejarah, visi misi, dan anggota-anggota yang menjaga semangat panggung tetap hidup.',
+  alternates: { canonical: '/tentang' },
 };
 
 export default async function TentangPage() {

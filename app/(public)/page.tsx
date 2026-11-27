@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { HomeClient } from '@/app/(public)/_components/home-client';
 import { getGlobalConfig, getGlobalHistory } from '@/lib/config';
 import {
@@ -7,14 +8,20 @@ import {
   getCachedPublicEvents,
 } from '@/lib/public-data';
 import { getReferenceTimestamp } from '@/lib/public-events';
+import { getSiteUrl, normalizeSameAsUrls, serializeJsonLd } from '@/lib/site';
 import type { MerchandiseItem } from '@/lib/types';
 
 export const revalidate = 60;
 
-export const metadata = {
-  title: 'Teater Dekik',
+export const metadata: Metadata = {
+  title: {
+    absolute: 'Teater Dekik — SMA Negeri 1 Kraksaan | Bersatu · Bersama · Berkarya',
+  },
   description:
-    'Teater Dekik. Lihat jadwal pementasan, beli tiket online, dan kenali lebih dekat komunitas teater kami.',
+    'Portal resmi Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): lihat jadwal pementasan, beli tiket online, jelajahi galeri, dan kenali komunitas teater kami.',
+  alternates: {
+    canonical: '/',
+  },
 };
 
 export default async function HomePage() {
@@ -46,16 +53,59 @@ export default async function HomePage() {
     foundingEntry?.year ||
     (earliestYear < 2010 ? earliestYear.toString() : '18 Juli 2010');
 
+  const siteUrl = getSiteUrl();
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        url: siteUrl,
+        name: 'Teater Dekik',
+        alternateName: ['Teater Dekik Studio', 'Teater Dekik SMA Negeri 1 Kraksaan'],
+        inLanguage: 'id-ID',
+      },
+      {
+        '@type': 'PerformingGroup',
+        '@id': `${siteUrl}/#organization`,
+        name: 'Teater Dekik',
+        alternateName: 'Teater Dekik SMA Negeri 1 Kraksaan',
+        url: siteUrl,
+        logo: `${siteUrl}/logo.png`,
+        foundingDate: '2010-07-18',
+        description:
+          'Komunitas seni pertunjukan dan teater pelajar independen SMA Negeri 1 Kraksaan, Probolinggo, Jawa Timur.',
+        location: {
+          '@type': 'Place',
+          name: 'SMA Negeri 1 Kraksaan',
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: 'Kraksaan',
+            addressRegion: 'Jawa Timur',
+            addressCountry: 'ID',
+          },
+        },
+        sameAs: normalizeSameAsUrls(config),
+      },
+    ],
+  };
+
   return (
-    <HomeClient
-      events={events}
-      config={config}
-      sponsors={sponsors}
-      sponsorLogos={sponsors.map((s) => s.url)}
-      merchandise={allMerchandise.slice(0, 4) as unknown as MerchandiseItem[]}
-      memberCount={members.length}
-      foundingYear={foundingYear}
-      referenceTime={getReferenceTimestamp()}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
+      />
+      <HomeClient
+        events={events}
+        config={config}
+        sponsors={sponsors}
+        sponsorLogos={sponsors.map((s) => s.url)}
+        merchandise={allMerchandise.slice(0, 4) as unknown as MerchandiseItem[]}
+        memberCount={members.length}
+        foundingYear={foundingYear}
+        referenceTime={getReferenceTimestamp()}
+      />
+    </>
   );
 }

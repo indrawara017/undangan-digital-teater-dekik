@@ -62,14 +62,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
 
   if (resolvedParams.slug === 'preview') {
-    return { title: 'Pratinjau Undangan | Teater Dekik' };
+    return {
+      title: 'Pratinjau Undangan | Teater Dekik',
+      robots: { index: false, follow: false },
+    };
   }
 
   const guest = await findGuestBySlug(resolvedParams.slug);
-  if (!guest) return { title: 'Undangan Tidak Ditemukan' };
+  if (!guest) {
+    return {
+      title: 'Undangan Tidak Ditemukan',
+      robots: { index: false, follow: false },
+    };
+  }
 
   return {
     title: `Undangan Spesial untuk ${guest.name} | Teater Dekik`,
+    robots: { index: false, follow: false },
   };
 }
 

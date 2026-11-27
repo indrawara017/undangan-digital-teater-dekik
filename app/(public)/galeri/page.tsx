@@ -6,6 +6,7 @@ export const revalidate = 60;
 export const metadata = {
   title: 'Galeri Dokumentasi — Teater Dekik',
   description: 'Galeri dokumentasi pementasan dan kegiatan panggung Teater Dekik.',
+  alternates: { canonical: '/galeri' },
 };
 
 export default async function GaleriPage() {

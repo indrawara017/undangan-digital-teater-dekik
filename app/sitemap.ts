@@ -1,14 +1,13 @@
 import type { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabase';
 import { getEventSlug } from '@/lib/assets';
+import { getSiteUrl } from '@/lib/site';
 
 export const revalidate = 3600;
 
-const siteUrl = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://teaterdekik.vercel.app'
-).replace(/\/$/, '');
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const siteUrl = getSiteUrl();
+
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${siteUrl}/`,

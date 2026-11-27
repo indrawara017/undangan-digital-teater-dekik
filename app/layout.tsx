@@ -8,6 +8,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { ToastProvider } from "./components/Toast";
+import { getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -52,50 +53,74 @@ const notoJavanese = Noto_Sans_Javanese({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://teaterdekik.vercel.app";
+const siteUrl = getSiteUrl();
 const assetsBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/global`;
-const logoUrl = `${assetsBase}/app-logo.png`;
 const faviconUrl = `${assetsBase}/favicon.png?v=update`;
 
 const author = "Indra Wardana";
 const tagline = "Di mana cerita menemukan panggungnya.";
 const description =
-  "Teater Dekik: jadwal pementasan, tiket, galeri, dan kisah di balik tirai panggung kami.";
+  "Portal resmi Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): jadwal pementasan, pemesanan tiket online, galeri dokumentasi, dan merchandise di teaterdekik.studio.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default: `Teater Dekik — ${tagline}`,
-    template: "%s | Teater Dekik",
+    template: "%s",
   },
   description,
   applicationName: "Teater Dekik",
-  keywords: ["Teater Dekik", "teater", "pementasan", "tiket teater", "jadwal pentas", "komunitas teater"],
+  keywords: [
+    "Teater Dekik",
+    "teaterdekik.studio",
+    "Teater Dekik SMA Negeri 1 Kraksaan",
+    "Teater SMAN 1 Kraksaan",
+    "teater pelajar Probolinggo",
+    "seni pertunjukan Jawa Timur",
+    "jadwal pementasan teater",
+    "tiket pementasan Teater Dekik",
+  ],
   authors: [{ name: author }],
   creator: author,
   publisher: "Teater Dekik",
   alternates: { canonical: "/" },
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
   icons: {
-    icon: faviconUrl,
-    shortcut: faviconUrl,
-    apple: logoUrl,
+    icon: [
+      { url: "/logo.png", type: "image/png" },
+      { url: faviconUrl, type: "image/png" },
+    ],
+    shortcut: "/logo.png",
+    apple: "/logo.png",
   },
   openGraph: {
-    title: "Teater Dekik",
-    description: tagline,
-    url: "/",
+    title: "Teater Dekik — SMA Negeri 1 Kraksaan",
+    description,
+    url: siteUrl,
     siteName: "Teater Dekik",
-    images: [{ url: logoUrl, width: 800, height: 600, alt: "Logo Teater Dekik" }],
+    images: [{ url: "/logo.png", width: 512, height: 512, alt: "Logo Teater Dekik" }],
     locale: "id_ID",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Teater Dekik",
-    description: tagline,
-    images: [logoUrl],
+    title: "Teater Dekik — SMA Negeri 1 Kraksaan",
+    description,
+    images: ["/logo.png"],
   },
-  robots: { index: true, follow: true },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
 };
 
 export const viewport: Viewport = {
