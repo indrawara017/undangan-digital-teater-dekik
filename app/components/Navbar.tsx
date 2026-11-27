@@ -103,13 +103,18 @@ const MENU_GROUPS: AdminMenuGroup[] = [
     items: [
       {
         href: '/admin/anggota',
-        label: 'Anggota',
-        desc: 'Direktori pengurus & aktor',
+        label: 'Keturunan Dekik',
+        desc: 'Direktori anggota & kru teater',
+      },
+      {
+        href: '/admin/linimasa',
+        label: 'Linimasa Sejarah',
+        desc: 'Tonggak sejarah & histori pementasan',
       },
       {
         href: '/admin/system',
         label: 'Sistem',
-        desc: 'Kontak, rekening bank & linimasa',
+        desc: 'Kontak, rekening bank & gate',
       },
     ],
   },

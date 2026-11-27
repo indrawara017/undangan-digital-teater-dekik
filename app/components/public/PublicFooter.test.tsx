@@ -28,4 +28,16 @@ describe('PublicFooterContent', () => {
       'https://tiktok.com/@teaterdekik'
     );
   });
+
+  it('merender logo tanpa border di sebelah kiri wordmark pada mobile dan di kanan pada desktop', () => {
+    render(<PublicFooterContent config={DEFAULT_CONFIG} />);
+
+    const logo = screen.getByRole('img', { name: /logo teater dekik/i });
+    expect(logo).toBeInTheDocument();
+    expect(logo).toHaveClass('border-0', 'ring-0');
+    expect(logo).not.toHaveClass('border', 'ring-1', 'ring-stage-noir-line');
+
+    const brandWrapper = logo.parentElement;
+    expect(brandWrapper).toHaveClass('flex', 'flex-row', 'md:flex-row-reverse');
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import {
@@ -80,6 +80,158 @@ function formatPrice(price: number) {
   }).format(price);
 }
 
+const HERO_VIDEO_WEBM_SRC = "/videos/hero-stage.webm?v=2";
+const HERO_VIDEO_MP4_SRC = "/videos/hero-stage.mp4?v=2";
+const HERO_BRAND_LATIN = "Teater Dekik";
+
+type ScriptKind = "latin" | "javanese";
+
+interface HeroWordDisplay {
+  script: ScriptKind;
+  count: number;
+}
+
+interface HeroTypingState {
+  stepIndex: number;
+  phase: "hold" | "erasing" | "typing";
+  words: [HeroWordDisplay, HeroWordDisplay];
+}
+
+function splitGraphemes(text: string): string[] {
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    const segmenter = new Intl.Segmenter("jv", { granularity: "grapheme" });
+    return Array.from(segmenter.segment(text), (s) => s.segment);
+  }
+  return text.match(/\P{M}\p{M}*/gu) ?? Array.from(text);
+}
+
+const HERO_BRAND_WORDS = [
+  {
+    id: "teater",
+    latin: splitGraphemes("Teater"),
+    javanese: splitGraphemes("꧋ꦠꦼꦲꦠꦼꦂ"),
+  },
+  {
+    id: "dekik",
+    latin: splitGraphemes("Dekik"),
+    javanese: splitGraphemes("ꦢꦼꦏꦶꦏ꧀"),
+  },
+] as const;
+
+const HERO_TYPE_CYCLE = [
+  { wordIndex: 0 as const, targetScript: "javanese" as const, holdBeforeMs: 2200 },
+  { wordIndex: 1 as const, targetScript: "javanese" as const, holdBeforeMs: 260 },
+  { wordIndex: 0 as const, targetScript: "latin" as const, holdBeforeMs: 2400 },
+  { wordIndex: 1 as const, targetScript: "latin" as const, holdBeforeMs: 260 },
+] as const;
+
+const HERO_ERASE_CHAR_MS = 65;
+const HERO_TYPE_CHAR_MS = 95;
+const HERO_PAUSE_AFTER_ERASE_MS = 140;
+
+const INITIAL_HERO_TYPING_STATE: HeroTypingState = {
+  stepIndex: 0,
+  phase: "hold",
+  words: [
+    { script: "latin", count: HERO_BRAND_WORDS[0].latin.length },
+    { script: "latin", count: HERO_BRAND_WORDS[1].latin.length },
+  ],
+};
+
+function getHeroTypingDelayMs(state: HeroTypingState): number {
+  const step = HERO_TYPE_CYCLE[state.stepIndex];
+  if (state.phase === "hold") return step.holdBeforeMs;
+  if (state.phase === "erasing") return HERO_ERASE_CHAR_MS;
+  return state.words[step.wordIndex].count === 0
+    ? HERO_PAUSE_AFTER_ERASE_MS
+    : HERO_TYPE_CHAR_MS;
+}
+
+function advanceHeroTypingState(prev: HeroTypingState): HeroTypingState {
+  const step = HERO_TYPE_CYCLE[prev.stepIndex];
+  const currentWord = prev.words[step.wordIndex];
+  const nextWords: [HeroWordDisplay, HeroWordDisplay] = [
+    { ...prev.words[0] },
+    { ...prev.words[1] },
+  ];
+
+  if (prev.phase === "hold") {
+    const nextCount = Math.max(0, currentWord.count - 1);
+    nextWords[step.wordIndex] = {
+      script: nextCount === 0 ? step.targetScript : currentWord.script,
+      count: nextCount,
+    };
+    return {
+      stepIndex: prev.stepIndex,
+      phase: nextCount === 0 ? "typing" : "erasing",
+      words: nextWords,
+    };
+  }
+
+  if (prev.phase === "erasing") {
+    const nextCount = Math.max(0, currentWord.count - 1);
+    nextWords[step.wordIndex] = {
+      script: nextCount === 0 ? step.targetScript : currentWord.script,
+      count: nextCount,
+    };
+    return {
+      stepIndex: prev.stepIndex,
+      phase: nextCount === 0 ? "typing" : "erasing",
+      words: nextWords,
+    };
+  }
+
+  const targetLength = HERO_BRAND_WORDS[step.wordIndex][step.targetScript].length;
+  const nextCount = Math.min(targetLength, currentWord.count + 1);
+  nextWords[step.wordIndex] = {
+    script: step.targetScript,
+    count: nextCount,
+  };
+
+  if (nextCount >= targetLength) {
+    return {
+      stepIndex: (prev.stepIndex + 1) % HERO_TYPE_CYCLE.length,
+      phase: "hold",
+      words: nextWords,
+    };
+  }
+
+  return {
+    stepIndex: prev.stepIndex,
+    phase: "typing",
+    words: nextWords,
+  };
+}
+
+function subscribeHeroMotionPreference(callback: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getHeroVideoDisabledSnapshot() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getHeroVideoDisabledServerSnapshot() {
+  return false;
+}
+
+function ensureHeroVideoAutoplay(el: HTMLVideoElement | null) {
+  if (!el) return;
+  el.defaultMuted = true;
+  el.muted = true;
+  if (el.paused && typeof el.play === "function") {
+    void el.play()?.catch?.(() => {});
+  }
+}
+
 export function HomeClient({
   events,
   config,
@@ -99,6 +251,40 @@ export function HomeClient({
   const [heroImgStage, setHeroImgStage] = useState<"background" | "poster" | "none">(() =>
     featuredEvent ? "background" : "none"
   );
+  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
+  const [heroTypingState, setHeroTypingState] = useState<HeroTypingState>(
+    INITIAL_HERO_TYPING_STATE
+  );
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeHeroMotionPreference,
+    getHeroVideoDisabledSnapshot,
+    getHeroVideoDisabledServerSnapshot
+  );
+  const isHeroVideoDisabled = prefersReducedMotion;
+  const activeTypingState =
+    !featuredEvent && !prefersReducedMotion
+      ? heroTypingState
+      : INITIAL_HERO_TYPING_STATE;
+
+  const handleHeroVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    heroVideoRef.current = el;
+    ensureHeroVideoAutoplay(el);
+  }, []);
+
+  useEffect(() => {
+    if (isHeroVideoDisabled || heroVideoFailed) return;
+    ensureHeroVideoAutoplay(heroVideoRef.current);
+  }, [isHeroVideoDisabled, heroVideoFailed]);
+
+  useEffect(() => {
+    if (featuredEvent || prefersReducedMotion) return;
+    const delay = getHeroTypingDelayMs(heroTypingState);
+    const timer = window.setTimeout(() => {
+      setHeroTypingState((prev) => advanceHeroTypingState(prev));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [featuredEvent, prefersReducedMotion, heroTypingState]);
 
   const heroImageUrl =
     featuredEvent && heroImgStage === "background"
@@ -131,24 +317,57 @@ export function HomeClient({
 
   return (
     <div className="flex flex-col w-full">
-      {/* ===== 1. ABOVE-THE-FOLD: HERO + MARQUEE COMBINED IN FIRST VIEWPORT ===== */}
-      <div className="min-h-[100svh] flex flex-col w-full">
-        <section className="relative flex-1 w-full flex flex-col justify-between bg-stage-noir text-stage-noir-ink overflow-hidden pt-20 pb-6 sm:pb-8 px-4 sm:px-6 lg:px-8">
-          {heroImageUrl && (
-            <img
-              src={heroImageUrl}
-              alt={featuredEvent?.title || "Teater Dekik"}
-              fetchPriority="high"
-              decoding="async"
-              className="absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none"
-              onError={() => {
-                setHeroImgStage((prev) => (prev === "background" ? "poster" : "none"));
-              }}
-            />
-          )}
+      {/* ===== 1. ABOVE-THE-FOLD: FULL-SCREEN HERO + MARQUEE COMBINED IN 100DVH ===== */}
+      <div className="min-h-[100dvh] w-full flex flex-col bg-stage-noir pb-14 lg:pb-0">
+        <section className="relative flex-1 min-h-0 w-full flex flex-col justify-between bg-stage-noir text-stage-noir-ink overflow-hidden pt-20 pb-5 sm:pb-6 px-4 sm:px-6 lg:px-8">
+          <div
+            className="absolute inset-0 overflow-hidden pointer-events-none"
+            aria-hidden="true"
+          >
+            {heroImageUrl && (
+              <img
+                src={heroImageUrl}
+                alt={featuredEvent?.title || "Teater Dekik"}
+                fetchPriority="high"
+                decoding="async"
+                className="h-full w-full object-cover object-center opacity-50"
+                onError={() => {
+                  setHeroImgStage((prev) => (prev === "background" ? "poster" : "none"));
+                }}
+              />
+            )}
+
+            {!isHeroVideoDisabled && !heroVideoFailed && (
+              <video
+                ref={handleHeroVideoRef}
+                poster={heroImageUrl || undefined}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                controls={false}
+                disablePictureInPicture
+                disableRemotePlayback
+                aria-hidden="true"
+                tabIndex={-1}
+                onLoadedMetadata={(e) => ensureHeroVideoAutoplay(e.currentTarget)}
+                onLoadedData={(e) => ensureHeroVideoAutoplay(e.currentTarget)}
+                onCanPlay={(e) => ensureHeroVideoAutoplay(e.currentTarget)}
+                className="h-full w-full object-cover object-center transform-gpu motion-reduce:hidden"
+              >
+                <source src={HERO_VIDEO_WEBM_SRC} type="video/webm" />
+                <source
+                  src={HERO_VIDEO_MP4_SRC}
+                  type="video/mp4"
+                  onError={() => setHeroVideoFailed(true)}
+                />
+              </video>
+            )}
+          </div>
 
           <div
-            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-stage-noir/80 via-stage-noir/35 to-stage-noir"
+            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-stage-noir/65 via-stage-noir/25 to-stage-noir/85"
             aria-hidden="true"
           />
 
@@ -159,7 +378,7 @@ export function HomeClient({
           </div>
 
           {/* Center Interactive Typographic Lockup (Fluid Responsive Scale) */}
-          <div className="relative z-10 max-w-5xl mx-auto w-full text-center my-auto py-8 sm:py-12 px-2">
+          <div className="relative z-10 max-w-5xl mx-auto w-full text-center my-auto py-4 sm:py-8 px-2">
             <Link
               href={
                 featuredEvent
@@ -186,8 +405,41 @@ export function HomeClient({
                   <p className="font-serif-editorial text-[clamp(1rem,2.3vw,1.85rem)] font-normal text-stage-noir-ink/85 tracking-wide leading-[1.15] group-hover:text-primary transition-colors">
                     SMA Negeri 1 Kraksaan
                   </p>
-                  <h1 className="font-sans italic text-[clamp(2.25rem,7.2vw,5.25rem)] font-normal text-stage-noir-ink tracking-tight leading-[0.98] mt-1.5 group-hover:text-primary transition-colors">
-                    Teater Dekik
+                  <h1 className="relative mt-1.5 min-h-[clamp(4rem,10.8vw,7.75rem)] flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-5 font-sans tracking-tight">
+                    <span className="sr-only">{HERO_BRAND_LATIN}</span>
+                    {HERO_BRAND_WORDS.map((word, idx) => {
+                      const wordState = activeTypingState.words[idx];
+                      const isJavanese = wordState.script === "javanese";
+                      const visibleText = word[wordState.script]
+                        .slice(0, wordState.count)
+                        .join("");
+                      const isWordTyping =
+                        activeTypingState.phase !== "hold" &&
+                        HERO_TYPE_CYCLE[activeTypingState.stepIndex].wordIndex === idx;
+
+                      return (
+                        <span
+                          key={word.id}
+                          aria-hidden="true"
+                          lang={isJavanese ? "jv" : undefined}
+                          className={`inline-flex items-center justify-center whitespace-nowrap transition-colors duration-200 ${
+                            isJavanese
+                              ? "font-javanese font-normal not-italic tracking-normal leading-[1.5] py-1 text-[clamp(1.6rem,5.8vw,4.35rem)] text-stage-noir-ink"
+                              : "font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.2vw,5.25rem)] text-primary group-hover:opacity-90"
+                          }`}
+                        >
+                          <span>{visibleText}</span>
+                          {isWordTyping && (
+                            <span
+                              aria-hidden="true"
+                              className={`inline-block w-[2px] h-[0.82em] ml-1 animate-pulse ${
+                                isJavanese ? "bg-stage-noir-ink" : "bg-primary"
+                              }`}
+                            />
+                          )}
+                        </span>
+                      );
+                    })}
                   </h1>
                   <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
                     Bersatu · Bersama · Berkarya
@@ -229,7 +481,7 @@ export function HomeClient({
           </div>
         </section>
 
-        {/* Kinetic Uppercase Marquee Strip Seated Cleanly at Fold Bottom */}
+        {/* Kinetic Uppercase Marquee Strip Attached to Hero Fold */}
         <section
           aria-label="Sorotan Musim"
           className="shrink-0 bg-paper text-paper-ink border-y border-paper-line py-2.5 sm:py-3.5 overflow-hidden select-none"

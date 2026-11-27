@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Mail, Phone } from 'lucide-react';
 import { Instagram, Tiktok, Youtube } from '@/app/components/icons/SocialIcons';
@@ -112,11 +113,20 @@ export function PublicFooterContent({ config }: { config: GlobalConfig }) {
 
           {/* Stacked Architectural Wordmark & Social */}
           <div className="lg:col-span-3 flex flex-col md:items-end justify-between gap-8">
-            <div className="select-none md:text-right leading-[0.88] tracking-tighter">
-              <p className="text-3xl sm:text-4xl font-extrabold uppercase">Teater</p>
-              <p className="text-3xl sm:text-4xl font-extrabold uppercase italic font-serif-editorial text-primary">
-                Dekik
-              </p>
+            <div className="flex flex-row md:flex-row-reverse items-center gap-3.5 sm:gap-4 select-none">
+              <Image
+                src="/logo.png"
+                alt="Logo Teater Dekik"
+                width={64}
+                height={64}
+                className="size-12 sm:size-16 rounded-pill object-cover shrink-0 border-0 ring-0"
+              />
+              <div className="md:text-right leading-[0.88] tracking-tighter">
+                <p className="text-3xl sm:text-4xl font-extrabold uppercase">Teater</p>
+                <p className="text-3xl sm:text-4xl font-extrabold uppercase italic font-serif-editorial text-primary">
+                  Dekik
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-4">

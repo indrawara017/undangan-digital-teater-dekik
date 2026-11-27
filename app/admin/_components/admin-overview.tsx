@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  History,
   Palette,
   Send,
   Settings,
@@ -11,6 +12,7 @@ import {
   Theater,
   Ticket,
   UserCheck,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -53,7 +55,9 @@ const WORKFLOW_MODULES = [
   { href: '/admin/guests', label: 'Daftar Tamu VIP', desc: 'Database undangan khusus', icon: Users },
   { href: '/admin/distribution', label: 'Kirim Undangan', desc: 'Tautan personal & WhatsApp', icon: Send },
   { href: '/admin/rsvp', label: 'RSVP & Check-In', desc: 'Kehadiran & pemindai QR', icon: UserCheck },
-  { href: '/admin/system', label: 'Pengaturan Sistem', desc: 'Kontak, rekening & linimasa', icon: Settings },
+  { href: '/admin/anggota', label: 'Keturunan Dekik', desc: 'Direktori anggota & kru', icon: UserCog },
+  { href: '/admin/linimasa', label: 'Linimasa Sejarah', desc: 'Tonggak & histori komunitas', icon: History },
+  { href: '/admin/system', label: 'Pengaturan Sistem', desc: 'Kontak, rekening & gate', icon: Settings },
 ];
 
 async function fetchOverviewSnapshot(): Promise<OverviewSnapshot> {
@@ -164,7 +168,7 @@ export function AdminOverview() {
               Navigasi cepat ke seluruh alur persiapan pementasan, penjualan, dan undangan VIP.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {WORKFLOW_MODULES.map((item) => (
               <Link
                 key={item.href}

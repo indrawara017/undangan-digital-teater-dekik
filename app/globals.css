@@ -325,6 +325,7 @@
   --font-mono: var(--font-geist-mono);
   --font-cormorant: var(--font-cinzel);
   --font-serif-editorial: var(--font-editorial-serif);
+  --font-javanese: var(--font-javanese);
   --font-inter: var(--font-jakarta);
 
   --text-micro: 0.6875rem;
@@ -544,6 +545,7 @@ body {
 .editorial-marquee-track {
   display: flex;
   width: max-content;
+  will-change: transform;
   animation: editorial-marquee 26s linear infinite;
 }
 

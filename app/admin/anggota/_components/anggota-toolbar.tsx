@@ -23,7 +23,7 @@ export function AnggotaToolbar({
     <div className="flex flex-col gap-4">
       <AdminPageHeader
         icon={Users}
-        title="Master Database Anggota"
+        title="Keturunan Dekik"
         badgeText={`${totalMembers} Anggota`}
         description="Kelola profil seniman, pemeran, dan kru teater untuk ditugaskan di setiap pementasan."
         actions={

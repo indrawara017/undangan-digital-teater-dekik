@@ -117,7 +117,7 @@ export default function DesignPage() {
                   Pemeran &amp; Tim untuk Pementasan
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Pilih seniman dari database anggota dan tetapkan perannya pada pementasan.
+                  Pilih seniman dari Keturunan Dekik dan tetapkan perannya pada pementasan.
                 </p>
               </div>
             </div>

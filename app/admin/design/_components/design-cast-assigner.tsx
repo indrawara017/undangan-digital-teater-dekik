@@ -317,7 +317,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
           <AdminEmptyState
             icon={Users}
             title="Belum Ada Pemeran Ditugaskan"
-            description="Pilih seniman atau tim produksi dari daftar anggota master dan tetapkan peran mereka untuk pementasan ini."
+            description="Pilih seniman atau tim produksi dari daftar Keturunan Dekik dan tetapkan peran mereka untuk pementasan ini."
             actionLabel="Tambah Pemeran"
             onAction={openPicker}
           />
@@ -464,7 +464,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
               <DialogDescription>
                 {selectedMember
                   ? 'Ketik atau pilih peran yang dijalankan dalam pementasan ini.'
-                  : 'Pilih anggota dari database master untuk ditambahkan ke susunan tim.'}
+                  : 'Pilih anggota dari daftar Keturunan Dekik untuk ditambahkan ke susunan tim.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -555,7 +555,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                 {filteredAvailable.length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-8">
                     {masterCast.length === 0
-                      ? 'Belum ada data anggota di Master Anggota.'
+                      ? 'Belum ada data anggota di Keturunan Dekik.'
                       : 'Seniman tidak ditemukan.'}
                   </p>
                 ) : (

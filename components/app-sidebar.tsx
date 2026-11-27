@@ -6,6 +6,7 @@ import Image from "next/image"
 import {
   ClipboardCheckIcon,
   ExternalLinkIcon,
+  HistoryIcon,
   LayoutDashboardIcon,
   MailIcon,
   PaletteIcon,
@@ -15,7 +16,6 @@ import {
   ShoppingCartIcon,
   TheaterIcon,
   TicketIcon,
-  UserCheckIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -136,16 +136,16 @@ export function AppSidebar({
         label: "Komunitas",
         items: [
           {
-            title: "Master Anggota",
+            title: "Keturunan Dekik",
             url: "/admin/anggota",
             icon: <UsersIcon />,
           },
           {
-            title: "Pintu Check-In",
-            url: "/admin/rsvp",
-            icon: <UserCheckIcon />,
+            title: "Linimasa Sejarah",
+            url: "/admin/linimasa",
+            icon: <HistoryIcon />,
           },
-        ].slice(0, 1),
+        ],
       },
     ],
     [pendingOrdersCount]

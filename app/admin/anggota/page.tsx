@@ -216,7 +216,7 @@ export default function AnggotaPage() {
   const handleDeleteMember = async (id: string) => {
     if (
       !confirm(
-        'Hapus anggota ini dari Database Master? Penugasan pada pementasan juga akan terhapus.'
+        'Hapus anggota ini dari Keturunan Dekik? Penugasan pada pementasan juga akan terhapus.'
       )
     ) {
       return;

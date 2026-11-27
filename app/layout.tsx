@@ -4,6 +4,7 @@ import {
   Cormorant_Garamond,
   Geist,
   Geist_Mono,
+  Noto_Sans_Javanese,
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { ToastProvider } from "./components/Toast";
@@ -41,6 +42,13 @@ const geist = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const notoJavanese = Noto_Sans_Javanese({
+  variable: "--font-javanese",
+  subsets: ["javanese"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -105,7 +113,7 @@ export default function RootLayout({
       lang="id"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${cinzel.variable} ${cormorantGaramond.variable} ${jakarta.variable} ${geist.variable} ${geistMono.variable} dark scroll-smooth`}
+      className={`${cinzel.variable} ${cormorantGaramond.variable} ${jakarta.variable} ${geist.variable} ${geistMono.variable} ${notoJavanese.variable} dark scroll-smooth`}
     >
       <body className="min-h-screen w-full bg-page font-sans text-content antialiased selection:bg-primary-soft">
         <ToastProvider>{children}</ToastProvider>

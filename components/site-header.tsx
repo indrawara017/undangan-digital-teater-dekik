@@ -26,7 +26,8 @@ const ROUTE_META: Array<{ prefix: string; title: string; group?: string }> = [
   { prefix: "/admin/guests", title: "Daftar Tamu VIP", group: "Undangan VIP" },
   { prefix: "/admin/distribution", title: "Kirim Undangan", group: "Undangan VIP" },
   { prefix: "/admin/rsvp", title: "RSVP & Check-In", group: "Undangan VIP" },
-  { prefix: "/admin/anggota", title: "Master Anggota", group: "Komunitas" },
+  { prefix: "/admin/anggota", title: "Keturunan Dekik", group: "Komunitas" },
+  { prefix: "/admin/linimasa", title: "Linimasa Sejarah", group: "Komunitas" },
   { prefix: "/admin/system", title: "Pengaturan Sistem", group: "Sistem" },
 ]
 

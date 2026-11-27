@@ -59,7 +59,7 @@ export function AnggotaList({
   if (loading) {
     return (
       <p className="p-8 text-xs text-muted-foreground text-center">
-        Memuat database anggota...
+        Memuat daftar Keturunan Dekik...
       </p>
     );
   }
@@ -70,7 +70,7 @@ export function AnggotaList({
         <AdminEmptyState
           icon={Users}
           title="Belum Ada Anggota Terdaftar"
-          description="Tambahkan profil anggota, aktor, atau kru produksi ke dalam database master Teater Dekik."
+          description="Tambahkan profil anggota, pemeran, atau kru produksi ke dalam daftar Keturunan Dekik."
           actionLabel="Tambah Anggota Pertama"
           onAction={onAddMember}
         />
