@@ -8,7 +8,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { ToastProvider } from "./components/Toast";
-import { getSiteUrl } from "@/lib/site";
+import { getGoogleSiteVerification, getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -54,6 +54,7 @@ const notoJavanese = Noto_Sans_Javanese({
 });
 
 const siteUrl = getSiteUrl();
+const googleSiteVerification = getGoogleSiteVerification();
 const assetsBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/global`;
 const faviconUrl = `${assetsBase}/favicon.png?v=update`;
 
@@ -84,8 +85,8 @@ export const metadata: Metadata = {
   creator: author,
   publisher: "Teater Dekik",
   alternates: { canonical: "/" },
-  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
-    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+  verification: googleSiteVerification
+    ? { google: googleSiteVerification }
     : undefined,
   icons: {
     icon: [

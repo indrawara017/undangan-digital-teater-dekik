@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getSiteUrl, normalizeSameAsUrls, serializeJsonLd } from './site';
+import {
+  getGoogleSiteVerification,
+  getSiteUrl,
+  normalizeSameAsUrls,
+  serializeJsonLd,
+} from './site';
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
 
@@ -35,23 +40,60 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
-const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+const originalSiteUrl = process.env.SITE_URL;
+const originalPublicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+const originalGoogleVerification = process.env.GOOGLE_SITE_VERIFICATION;
+const originalPublicGoogleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
 afterEach(() => {
   if (originalSiteUrl === undefined) {
+    delete process.env.SITE_URL;
+  } else {
+    process.env.SITE_URL = originalSiteUrl;
+  }
+
+  if (originalPublicSiteUrl === undefined) {
     delete process.env.NEXT_PUBLIC_SITE_URL;
   } else {
-    process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+    process.env.NEXT_PUBLIC_SITE_URL = originalPublicSiteUrl;
+  }
+
+  if (originalGoogleVerification === undefined) {
+    delete process.env.GOOGLE_SITE_VERIFICATION;
+  } else {
+    process.env.GOOGLE_SITE_VERIFICATION = originalGoogleVerification;
+  }
+
+  if (originalPublicGoogleVerification === undefined) {
+    delete process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+  } else {
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION = originalPublicGoogleVerification;
   }
 });
 
 describe('SEO & domain helpers (teaterdekik.studio)', () => {
-  it('defaults site URL to https://teaterdekik.studio and strips trailing slashes', () => {
+  it('defaults site URL to https://teaterdekik.studio and supports SITE_URL or NEXT_PUBLIC_SITE_URL', () => {
+    delete process.env.SITE_URL;
     delete process.env.NEXT_PUBLIC_SITE_URL;
     expect(getSiteUrl()).toBe('https://teaterdekik.studio');
 
     process.env.NEXT_PUBLIC_SITE_URL = 'https://teaterdekik.studio/';
     expect(getSiteUrl()).toBe('https://teaterdekik.studio');
+
+    process.env.SITE_URL = 'https://staging.teaterdekik.studio/';
+    expect(getSiteUrl()).toBe('https://staging.teaterdekik.studio');
+  });
+
+  it('reads Google verification token from server env first and falls back cleanly', () => {
+    delete process.env.GOOGLE_SITE_VERIFICATION;
+    delete process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+    expect(getGoogleSiteVerification()).toBeUndefined();
+
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION = 'public-token';
+    expect(getGoogleSiteVerification()).toBe('public-token');
+
+    process.env.GOOGLE_SITE_VERIFICATION = 'server-token';
+    expect(getGoogleSiteVerification()).toBe('server-token');
   });
 
   it('normalizes social URLs and escapes JSON-LD safely', () => {
@@ -73,6 +115,7 @@ describe('SEO & domain helpers (teaterdekik.studio)', () => {
   });
 
   it('generates robots.txt pointing to teaterdekik.studio and protecting private routes', () => {
+    delete process.env.SITE_URL;
     delete process.env.NEXT_PUBLIC_SITE_URL;
     const result = robots();
     expect(result.host).toBe('https://teaterdekik.studio');
@@ -87,6 +130,7 @@ describe('SEO & domain helpers (teaterdekik.studio)', () => {
   });
 
   it('generates sitemap.xml entries under https://teaterdekik.studio', async () => {
+    delete process.env.SITE_URL;
     delete process.env.NEXT_PUBLIC_SITE_URL;
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);

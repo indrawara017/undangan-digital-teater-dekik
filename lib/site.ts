@@ -4,12 +4,23 @@ export const DEFAULT_SITE_URL = 'https://teaterdekik.studio';
 
 /**
  * Mengembalikan URL kanonis situs (tanpa garis miring di akhir).
- * Prioritas: NEXT_PUBLIC_SITE_URL jika diset non-kosong, fallback ke https://teaterdekik.studio.
+ * Prioritas: SITE_URL (server-only) -> NEXT_PUBLIC_SITE_URL -> https://teaterdekik.studio.
  */
 export function getSiteUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const configured = process.env.SITE_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (!configured) return DEFAULT_SITE_URL;
   return configured.replace(/\/+$/, '');
+}
+
+/**
+ * Mengembalikan token verifikasi Google Search Console (hanya dibaca di server metadata).
+ * Prioritas: GOOGLE_SITE_VERIFICATION -> NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION.
+ */
+export function getGoogleSiteVerification(): string | undefined {
+  const token =
+    process.env.GOOGLE_SITE_VERIFICATION?.trim() ||
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+  return token || undefined;
 }
 
 /**
