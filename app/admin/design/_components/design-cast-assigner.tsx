@@ -10,14 +10,21 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -26,14 +33,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { AdminEmptyState } from '@/app/admin/_components';
+import { AdminEmptyState, ConfirmAlertDialog } from '@/app/admin/_components';
 import type { CastMember } from '@/app/admin/anggota/_components';
+import {
+  filterMembersByGeneration,
+  formatGenerationBadge,
+  formatGenerationLabel,
+  getAvailableGenerations,
+  parseGenerationInput,
+  sortMembersByGenerationAndName,
+} from '@/lib/members';
 
 export interface EventCastEntry {
   memberId: string;
   name: string;
   photoUrl: string;
   role: string;
+  generation?: number | null;
+  formalPosition?: string;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +75,9 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
   const [selectedMember, setSelectedMember] = useState<CastMember | null>(null);
   const [roleInput, setRoleInput] = useState('Sutradara');
   const [searchQuery, setSearchQuery] = useState('');
+  const [pickerGeneration, setPickerGeneration] = useState<number | 'all'>('all');
   const [isEditingExisting, setIsEditingExisting] = useState(false);
+  const [pendingRemoveEntry, setPendingRemoveEntry] = useState<EventCastEntry | null>(null);
 
   const loadCastData = useCallback(async (): Promise<{
     master: CastMember[];
@@ -69,13 +88,21 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
     try {
       const { data: dbMembers } = await supabase
         .from('members')
-        .select('id, name, position, photo_url')
+        .select('id, name, generation, position, photo_url')
+        .order('generation', { ascending: false, nullsFirst: false })
         .order('name', { ascending: true });
       if (dbMembers && dbMembers.length > 0) {
         loadedMaster = dbMembers.map(
-          (m: { id: string; name: string; position?: string | null; photo_url?: string | null }) => ({
+          (m: {
+            id: string;
+            name: string;
+            generation?: number | string | null;
+            position?: string | null;
+            photo_url?: string | null;
+          }) => ({
             id: m.id,
             name: m.name,
+            generation: parseGenerationInput(m.generation),
             position: m.position || '',
             photoUrl: m.photo_url || '',
           })
@@ -89,12 +116,14 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
             const parsed = JSON.parse(await masterData.text()) as Array<{
               id: string;
               name: string;
+              generation?: number | string | null;
               position?: string;
               photoUrl?: string;
             }>;
             loadedMaster = parsed.map((m) => ({
               id: m.id,
               name: m.name,
+              generation: parseGenerationInput(m.generation),
               position: m.position || '',
               photoUrl: m.photoUrl || '',
             }));
@@ -102,9 +131,11 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
         }
       }
 
+      loadedMaster = sortMembersByGenerationAndName(loadedMaster, 'desc');
+
       const { data: dbEventCast } = await supabase
         .from('event_cast')
-        .select('role, sort_order, members(id, name, position, photo_url)')
+        .select('role, sort_order, members(id, name, generation, position, photo_url)')
         .eq('event_id', eventId)
         .order('sort_order', { ascending: true });
 
@@ -114,6 +145,8 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
             const m = (Array.isArray(row.members) ? row.members[0] : row.members) as {
               id: string;
               name: string;
+              generation?: number | string | null;
+              position?: string | null;
               photo_url?: string | null;
             } | null;
             if (!m) return null;
@@ -122,6 +155,8 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
               name: m.name,
               photoUrl: m.photo_url || '',
               role: row.role,
+              generation: parseGenerationInput(m.generation),
+              formalPosition: m.position || '',
             };
           })
           .filter((item): item is EventCastEntry => item !== null);
@@ -131,7 +166,16 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
           .download(`${eventId}/event_cast.json`);
         if (eventData) {
           try {
-            loadedEventCast = JSON.parse(await eventData.text()) as EventCastEntry[];
+            const masterMap = new Map(loadedMaster.map((m) => [m.id, m]));
+            const parsedCast = JSON.parse(await eventData.text()) as EventCastEntry[];
+            loadedEventCast = parsedCast.map((entry) => {
+              const master = masterMap.get(entry.memberId);
+              return {
+                ...entry,
+                generation: entry.generation ?? master?.generation ?? null,
+                formalPosition: entry.formalPosition ?? master?.position ?? '',
+              };
+            });
           } catch {}
         }
       }
@@ -174,6 +218,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
     setRoleInput('Sutradara');
     setIsEditingExisting(false);
     setSearchQuery('');
+    setPickerGeneration('all');
     setIsPickerOpen(true);
   };
 
@@ -188,6 +233,8 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
       id: entry.memberId,
       name: entry.name,
       photoUrl: entry.photoUrl,
+      generation: entry.generation ?? null,
+      position: entry.formalPosition || '',
     });
     setRoleInput(entry.role);
     setIsEditingExisting(true);
@@ -224,6 +271,8 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
         name: selectedMember.name,
         photoUrl: selectedMember.photoUrl,
         role: nextRole,
+        generation: selectedMember.generation ?? null,
+        formalPosition: selectedMember.position || '',
       };
       newList = [...eventCast, entry];
     }
@@ -265,8 +314,9 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
     setIsEditingExisting(false);
   };
 
-  const handleRemove = async (memberId: string) => {
-    if (!confirm('Hapus pemeran ini dari pementasan?')) return;
+  const executeRemoveMember = async () => {
+    if (!pendingRemoveEntry) return;
+    const memberId = pendingRemoveEntry.memberId;
 
     if (UUID_REGEX.test(memberId)) {
       const { error: dbError } = await supabase
@@ -286,11 +336,27 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
     toast.success('Pemeran berhasil dihapus dari pementasan.');
   };
 
+  const availableGenerations = useMemo(
+    () => getAvailableGenerations(masterCast),
+    [masterCast]
+  );
+
+  const assignedMemberIds = useMemo(
+    () => new Set(eventCast.map((entry) => entry.memberId)),
+    [eventCast]
+  );
+
   const filteredAvailable = useMemo(() => {
-    if (!searchQuery.trim()) return masterCast;
+    const byGen = filterMembersByGeneration(masterCast, pickerGeneration);
+    if (!searchQuery.trim()) return byGen;
     const q = searchQuery.toLowerCase();
-    return masterCast.filter((m) => m.name.toLowerCase().includes(q));
-  }, [masterCast, searchQuery]);
+    return byGen.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        (m.position || '').toLowerCase().includes(q) ||
+        formatGenerationLabel(m.generation).toLowerCase().includes(q)
+    );
+  }, [masterCast, pickerGeneration, searchQuery]);
 
   return (
     <Card>
@@ -330,11 +396,11 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                     <TableHead className="w-12 text-center text-micro uppercase tracking-wider">
                       No
                     </TableHead>
-                    <TableHead className="w-16 text-micro uppercase tracking-wider">Foto</TableHead>
+                    <TableHead className="w-16 text-micro uppercase tracking-wider">Foto 1:1</TableHead>
                     <TableHead className="text-micro uppercase tracking-wider">
-                      Nama Seniman
+                      Nama &amp; Keturunan
                     </TableHead>
-                    <TableHead className="text-micro uppercase tracking-wider">Peran</TableHead>
+                    <TableHead className="text-micro uppercase tracking-wider">Job Pementasan</TableHead>
                     <TableHead className="text-right w-24 text-micro uppercase tracking-wider">
                       Aksi
                     </TableHead>
@@ -351,16 +417,24 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                           <img
                             src={entry.photoUrl}
                             alt={entry.name}
-                            className="w-9 h-11 object-cover rounded-md bg-muted border shrink-0"
+                            className="size-10 aspect-square object-cover rounded-md bg-muted border shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-11 rounded-md bg-muted border shrink-0 flex items-center justify-center">
+                          <div className="size-10 aspect-square rounded-md bg-muted border shrink-0 flex items-center justify-center">
                             <User className="size-4 text-muted-foreground" />
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="font-semibold text-foreground">
-                        {entry.name}
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-foreground">{entry.name}</span>
+                          {(entry.generation || entry.formalPosition) && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {entry.generation ? `${formatGenerationBadge(entry.generation)} · ` : ''}
+                              {entry.formalPosition || 'Anggota'}
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="border-primary-border bg-primary-soft text-primary-content">
@@ -374,8 +448,8 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                             variant="outline"
                             size="icon-sm"
                             onClick={() => handleEditRole(entry)}
-                            aria-label={`Ubah peran ${entry.name}`}
-                            title="Ubah Peran"
+                            aria-label={`Ubah job ${entry.name}`}
+                            title="Ubah Job Pementasan"
                             className="cursor-pointer"
                           >
                             <Edit2 />
@@ -384,7 +458,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                             type="button"
                             variant="destructive"
                             size="icon-sm"
-                            onClick={() => handleRemove(entry.memberId)}
+                            onClick={() => setPendingRemoveEntry(entry)}
                             aria-label={`Hapus pemeran ${entry.name}`}
                             title="Hapus Pemeran"
                             className="cursor-pointer"
@@ -407,10 +481,10 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                       <img
                         src={entry.photoUrl}
                         alt={entry.name}
-                        className="w-10 h-12 object-cover rounded-md bg-muted border shrink-0"
+                        className="size-11 aspect-square object-cover rounded-md bg-muted border shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-12 rounded-md bg-muted border shrink-0 flex items-center justify-center">
+                      <div className="size-11 aspect-square rounded-md bg-muted border shrink-0 flex items-center justify-center">
                         <User className="size-4 text-muted-foreground" />
                       </div>
                     )}
@@ -418,6 +492,12 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                       <p className="text-sm font-semibold text-foreground truncate">
                         {entry.name}
                       </p>
+                      {(entry.generation || entry.formalPosition) && (
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {entry.generation ? `${formatGenerationBadge(entry.generation)} · ` : ''}
+                          {entry.formalPosition || 'Anggota'}
+                        </p>
+                      )}
                       <Badge variant="outline" className="border-primary-border bg-primary-soft text-primary-content">
                         {entry.role}
                       </Badge>
@@ -429,7 +509,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                       variant="outline"
                       size="icon-sm"
                       onClick={() => handleEditRole(entry)}
-                      aria-label={`Ubah peran ${entry.name}`}
+                      aria-label={`Ubah job ${entry.name}`}
                       className="cursor-pointer"
                     >
                       <Edit2 />
@@ -438,7 +518,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
                       type="button"
                       variant="destructive"
                       size="icon-sm"
-                      onClick={() => handleRemove(entry.memberId)}
+                      onClick={() => setPendingRemoveEntry(entry)}
                       aria-label={`Hapus pemeran ${entry.name}`}
                       className="cursor-pointer"
                     >
@@ -452,143 +532,214 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
         )}
 
         <Dialog open={isPickerOpen} onOpenChange={(open) => !open && setIsPickerOpen(false)}>
-          <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
+          <DialogContent showCloseButton={false} className="sm:max-w-sm">
+            <DialogHeader centered>
               <DialogTitle>
                 {selectedMember
                   ? isEditingExisting
-                    ? 'Ubah Peran Seniman'
-                    : 'Tentukan Peran'
-                  : 'Pilih Seniman'}
+                    ? 'Edit Job Pementasan'
+                    : 'Tetapkan Job Pementasan'
+                  : 'Pilih Anggota Keturunan'}
               </DialogTitle>
-              <DialogDescription>
-                {selectedMember
-                  ? 'Ketik atau pilih peran yang dijalankan dalam pementasan ini.'
-                  : 'Pilih anggota dari daftar Keturunan Dekik untuk ditambahkan ke susunan tim.'}
-              </DialogDescription>
             </DialogHeader>
 
             {selectedMember ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 p-3 rounded-lg border bg-muted/30">
-                  {selectedMember.photoUrl ? (
-                    <img
-                      src={selectedMember.photoUrl}
-                      alt={selectedMember.name}
-                      className="w-10 h-12 object-cover rounded-md bg-muted shrink-0"
-                    />
-                  ) : (
-                    <div className="w-10 h-12 rounded-md bg-muted border shrink-0 flex items-center justify-center">
-                      <User className="size-4 text-muted-foreground" />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleAssign();
+                }}
+                className="flex min-h-0 flex-1 flex-col overflow-hidden"
+              >
+                <DialogBody className="space-y-4">
+                  <div className="flex items-center gap-3 p-3 rounded-lg border bg-muted/30">
+                    {selectedMember.photoUrl ? (
+                      <img
+                        src={selectedMember.photoUrl}
+                        alt={selectedMember.name}
+                        className="size-11 aspect-square object-cover rounded-md bg-muted shrink-0"
+                      />
+                    ) : (
+                      <div className="size-11 aspect-square rounded-md bg-muted border shrink-0 flex items-center justify-center">
+                        <User className="size-4 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-semibold text-foreground truncate">
+                          {selectedMember.name}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0 tabular-nums">
+                          {formatGenerationBadge(selectedMember.generation)}
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-muted-foreground block truncate">
+                        Struktur Keturunan: {selectedMember.position || 'Anggota'}
+                      </span>
                     </div>
-                  )}
-                  <div className="min-w-0">
-                    <span className="text-sm font-semibold text-foreground block truncate">
-                      {selectedMember.name}
-                    </span>
-                    <span className="text-micro text-muted-foreground">Seniman Terpilih</span>
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="cast-role-input">Peran di Pementasan</Label>
-                  <Input
-                    id="cast-role-input"
-                    list="cast-roles-list"
-                    type="text"
-                    placeholder="Pilih atau ketik peran (contoh: Pemeran Utama)"
-                    value={roleInput}
-                    onChange={(e) => setRoleInput(e.target.value)}
-                    autoFocus
-                  />
-                  <datalist id="cast-roles-list">
-                    {DEFAULT_ROLES.map((r) => (
-                      <option key={r} value={r} />
-                    ))}
-                  </datalist>
-                </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cast-role-input">Job di Pementasan Ini (Sebagai Apa)</Label>
+                    <Input
+                      id="cast-role-input"
+                      list="cast-roles-list"
+                      type="text"
+                      placeholder="Pilih atau ketik job (contoh: Pemeran Utama)"
+                      value={roleInput}
+                      onChange={(e) => setRoleInput(e.target.value)}
+                      autoFocus
+                    />
+                    <datalist id="cast-roles-list">
+                      {DEFAULT_ROLES.map((r) => (
+                        <option key={r} value={r} />
+                      ))}
+                    </datalist>
+                  </div>
+                </DialogBody>
 
-                <DialogFooter className="gap-2 pt-2">
-                  {!isEditingExisting && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setSelectedMember(null)}
-                      className="cursor-pointer"
-                    >
-                      Kembali
-                    </Button>
-                  )}
+                <DialogFooter>
                   <Button
                     type="button"
-                    onClick={handleAssign}
+                    variant="outline"
+                    onClick={() =>
+                      isEditingExisting ? setIsPickerOpen(false) : setSelectedMember(null)
+                    }
+                    className="cursor-pointer"
+                  >
+                    {isEditingExisting ? 'Batal' : 'Kembali'}
+                  </Button>
+                  <Button
+                    type="submit"
                     disabled={!roleInput.trim()}
                     className="cursor-pointer"
                   >
-                    {isEditingExisting ? 'Simpan Peran' : 'Tetapkan ke Pementasan'}
+                    Simpan
                   </Button>
                 </DialogFooter>
-              </div>
+              </form>
             ) : (
-              <div className="space-y-3">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    type="text"
-                    placeholder="Cari nama seniman..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 pr-9"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label="Hapus pencarian seniman"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {filteredAvailable.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-8">
-                    {masterCast.length === 0
-                      ? 'Belum ada data anggota di Keturunan Dekik.'
-                      : 'Seniman tidak ditemukan.'}
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-1 max-h-64 overflow-y-auto pr-1">
-                    {filteredAvailable.map((m) => (
-                      <button
-                        key={m.id}
+              <>
+                <DialogBody className="space-y-3">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+                    <Input
+                      type="text"
+                      placeholder="Cari nama, jabatan keturunan, atau angkatan..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-9 pr-9"
+                    />
+                    {searchQuery && (
+                      <Button
                         type="button"
-                        onClick={() => handleSelectMember(m)}
-                        className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-muted/50 border border-transparent hover:border-border transition-colors text-left cursor-pointer"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="Hapus pencarian seniman"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground cursor-pointer"
                       >
-                        {m.photoUrl ? (
-                          <img
-                            src={m.photoUrl}
-                            alt={m.name}
-                            className="w-8 h-10 object-cover rounded-md bg-muted shrink-0"
-                          />
-                        ) : (
-                          <div className="w-8 h-10 rounded-md bg-muted border shrink-0 flex items-center justify-center">
-                            <User className="size-3.5 text-muted-foreground" />
-                          </div>
-                        )}
-                        <span className="text-xs font-semibold text-foreground truncate">
-                          {m.name}
-                        </span>
-                      </button>
-                    ))}
+                        <X />
+                      </Button>
+                    )}
                   </div>
-                )}
-              </div>
+
+                  {availableGenerations.length > 0 && (
+                    <Select
+                      value={pickerGeneration === 'all' ? 'all' : String(pickerGeneration)}
+                      onValueChange={(val) =>
+                        setPickerGeneration(val === 'all' ? 'all' : Number.parseInt(val, 10))
+                      }
+                    >
+                      <SelectTrigger className="w-full" aria-label="Filter keturunan picker">
+                        <SelectValue placeholder="Semua Keturunan" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Semua Keturunan</SelectItem>
+                        {availableGenerations.map((gen) => (
+                          <SelectItem key={gen} value={String(gen)}>
+                            {formatGenerationLabel(gen)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+
+                  {filteredAvailable.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-8">
+                      {masterCast.length === 0
+                        ? 'Belum ada data anggota di Keturunan Dekik.'
+                        : 'Seniman tidak ditemukan.'}
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {filteredAvailable.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleSelectMember(m)}
+                          className="flex items-center justify-between gap-3 p-2.5 rounded-lg hover:bg-muted/50 border border-transparent hover:border-border transition-colors text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {m.photoUrl ? (
+                              <img
+                                src={m.photoUrl}
+                                alt={m.name}
+                                className="size-10 aspect-square object-cover rounded-md bg-muted shrink-0"
+                              />
+                            ) : (
+                              <div className="size-10 aspect-square rounded-md bg-muted border shrink-0 flex items-center justify-center">
+                                <User className="size-4 text-muted-foreground" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-xs font-semibold text-foreground truncate">
+                                  {m.name}
+                                </span>
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0 tabular-nums">
+                                  {formatGenerationBadge(m.generation)}
+                                </Badge>
+                              </div>
+                              <span className="text-[11px] text-muted-foreground block truncate">
+                                {m.position || 'Anggota'}
+                              </span>
+                            </div>
+                          </div>
+                          {assignedMemberIds.has(m.id) && (
+                            <Badge variant="secondary" className="text-[10px] shrink-0">
+                              Ditugaskan
+                            </Badge>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </DialogBody>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsPickerOpen(false)}
+                    className="cursor-pointer"
+                  >
+                    Batal
+                  </Button>
+                </DialogFooter>
+              </>
             )}
           </DialogContent>
         </Dialog>
+
+        <ConfirmAlertDialog
+          open={Boolean(pendingRemoveEntry)}
+          onOpenChange={(open) => !open && setPendingRemoveEntry(null)}
+          title={`Hapus ${pendingRemoveEntry?.name || 'pemeran'}?`}
+          description="Pemeran ini akan dikeluarkan dari susunan tim pementasan aktif."
+          confirmLabel="Hapus Pemeran"
+          onConfirm={executeRemoveMember}
+        />
       </CardContent>
     </Card>
   );

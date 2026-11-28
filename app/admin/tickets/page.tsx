@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import { Ticket, CheckCircle2, Layers, Users } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { AdminMetricCard } from '@/app/admin/_components';
+import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
 import type { EventItem } from '@/lib/types';
 import {
   TicketsToolbar,
@@ -32,10 +32,12 @@ export default function TicketsPage() {
   const [tiers, setTiers] = useState<TicketTierForm[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTier, setEditingTier] = useState<TicketTierForm | null>(null);
   const [form, setForm] = useState<TicketTierForm>(EMPTY_TIER_FORM);
+  const [pendingDeleteTierId, setPendingDeleteTierId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -172,17 +174,18 @@ export default function TicketsPage() {
     }
   };
 
-  const handleDeleteTier = async (id: string) => {
-    if (
-      !confirm(
-        'Hapus kategori tiket ini? Tiket yang telah dibeli mungkin terpengaruh.'
-      )
-    ) {
-      return;
-    }
+  const handleDeleteTier = (id: string) => {
+    setPendingDeleteTierId(id);
+  };
+
+  const executeDeleteTier = async () => {
+    if (!pendingDeleteTierId) return;
 
     try {
-      const { error } = await supabase.from('ticket_tiers').delete().eq('id', id);
+      const { error } = await supabase
+        .from('ticket_tiers')
+        .delete()
+        .eq('id', pendingDeleteTierId);
 
       if (error) throw error;
       toast.success('Kategori tiket berhasil dihapus');
@@ -204,27 +207,39 @@ export default function TicketsPage() {
   const totalAvailable = tiers.reduce((sum, t) => sum + (t.available_quota || 0), 0);
   const totalSold = Math.max(0, totalQuota - totalAvailable);
   const activeCount = tiers.filter((t) => t.is_active).length;
+  const normalizedQuery = searchQuery.toLowerCase().trim();
+  const filteredTiers = tiers.filter((t) => {
+    if (!normalizedQuery) return true;
+    return (
+      t.name.toLowerCase().includes(normalizedQuery) ||
+      (t.description || '').toLowerCase().includes(normalizedQuery)
+    );
+  });
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
+    <div className="flex flex-col gap-4 pb-10">
+      <AdminStatStrip
+        ariaLabel="Statistik Tiket"
+        items={[
+          { label: 'Kategori', value: tiers.length, icon: Layers },
+          { label: 'Aktif Dijual', value: activeCount, icon: CheckCircle2 },
+          { label: 'Terjual', value: totalSold, icon: Users },
+          { label: 'Sisa Kuota', value: totalAvailable, icon: Ticket },
+        ]}
+      />
+
       <TicketsToolbar
         events={events}
         selectedEventId={selectedEventId}
         setSelectedEventId={setSelectedEventId}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
         onAddTier={handleOpenAdd}
-        totalTiers={tiers.length}
       />
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <AdminMetricCard label="Kategori" value={tiers.length} icon={Layers} tone="primary" />
-        <AdminMetricCard label="Aktif Dijual" value={activeCount} icon={CheckCircle2} tone="success" />
-        <AdminMetricCard label="Tiket Terjual" value={totalSold} icon={Users} tone="info" />
-        <AdminMetricCard label="Sisa Kuota" value={totalAvailable} icon={Ticket} tone="default" />
-      </div>
 
       <Card className="overflow-hidden py-0">
         <TicketsList
-          tiers={tiers}
+          tiers={filteredTiers}
           loading={loading}
           onEdit={handleOpenEdit}
           onDelete={handleDeleteTier}
@@ -240,6 +255,17 @@ export default function TicketsPage() {
         isEditing={!!editingTier}
         onSave={handleSaveTier}
         saving={saving}
+      />
+
+      <ConfirmAlertDialog
+        open={Boolean(pendingDeleteTierId)}
+        onOpenChange={(open) => !open && setPendingDeleteTierId(null)}
+        title={`Hapus kategori tiket "${
+          tiers.find((t) => t.id === pendingDeleteTierId)?.name || 'ini'
+        }"?`}
+        description="Kategori tiket ini akan dihapus. Tiket yang sudah diterbitkan tetap aman jika masih terkait pesanan."
+        confirmLabel="Hapus Kategori"
+        onConfirm={executeDeleteTier}
       />
     </div>
   );

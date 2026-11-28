@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { Users, GraduationCap, Theater } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { AdminMetricCard } from '@/app/admin/_components';
+import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
 import { GuestToolbar, GuestList, GuestAdd, type GuestFormState } from './_components';
 import type { GuestItem } from '@/lib/types';
 
@@ -65,6 +65,7 @@ export default function GuestsPage() {
     gender: 'Laki-laki',
   });
   const [formErrors, setFormErrors] = useState<ValidationErrors>({});
+  const [pendingDeleteGuest, setPendingDeleteGuest] = useState<GuestItem | null>(null);
 
   const queryGuests = useCallback(async () => {
     const { data } = await supabase
@@ -162,9 +163,16 @@ export default function GuestsPage() {
     }
   };
 
-  const handleDeleteGuest = async (guest: GuestItem) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus ${guest.name}?`)) return;
-    const { error } = await supabase.from('guests').delete().eq('id', guest.id);
+  const handleDeleteGuest = (guest: GuestItem) => {
+    setPendingDeleteGuest(guest);
+  };
+
+  const executeDeleteGuest = async () => {
+    if (!pendingDeleteGuest) return;
+    const { error } = await supabase
+      .from('guests')
+      .delete()
+      .eq('id', pendingDeleteGuest.id);
     if (error) toast.error(error.message);
     else {
       toast.success('Tamu undangan berhasil dihapus');
@@ -200,22 +208,23 @@ export default function GuestsPage() {
   const alumniCount = guests.filter((g) => g.category === 'Alumni').length;
   const teaterCount = guests.filter((g) => g.category === 'Teater').length;
 
+  const guestStats = [
+    { label: 'Total Tamu', value: guests.length, icon: Users },
+    { label: 'Alumni', value: alumniCount, icon: GraduationCap },
+    { label: 'Teater', value: teaterCount, icon: Theater },
+  ];
+
   return (
-    <div className="flex flex-col gap-5 pb-10">
+    <div className="flex flex-col gap-4 pb-10">
+      <AdminStatStrip items={guestStats} ariaLabel="Statistik Tamu" />
+
       <GuestToolbar
-        guests={guests}
         filterCategory={filterCategory}
         setFilterCategory={setFilterCategory}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         onAddGuest={openAddModal}
       />
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <AdminMetricCard label="Total Tamu VIP" value={guests.length} icon={Users} tone="primary" />
-        <AdminMetricCard label="Alumni" value={alumniCount} icon={GraduationCap} tone="info" />
-        <AdminMetricCard label="Komunitas Teater" value={teaterCount} icon={Theater} tone="success" />
-      </div>
 
       <Card className="overflow-hidden py-0">
         <GuestList
@@ -235,6 +244,15 @@ export default function GuestsPage() {
         formErrors={formErrors}
         handleSaveGuest={handleSaveGuest}
         editingGuest={editingGuest}
+      />
+
+      <ConfirmAlertDialog
+        open={Boolean(pendingDeleteGuest)}
+        onOpenChange={(open) => !open && setPendingDeleteGuest(null)}
+        title={`Hapus tamu "${pendingDeleteGuest?.name || ''}"?`}
+        description="Data tamu beserta tautan undangan digitalnya akan dihapus permanen."
+        confirmLabel="Hapus Tamu"
+        onConfirm={executeDeleteGuest}
       />
     </div>
   );

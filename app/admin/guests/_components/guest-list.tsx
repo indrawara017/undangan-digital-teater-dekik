@@ -110,7 +110,7 @@ export function GuestList({
         <AdminEmptyState
           icon={Users}
           title="Belum Ada Data Tamu"
-          description="Belum ada tamu undangan yang cocok atau terdaftar. Tambahkan tamu VIP untuk mulai mendistribusikan undangan."
+          description="Belum ada tamu undangan yang cocok atau terdaftar. Tambahkan tamu untuk mulai mendistribusikan undangan digital."
           actionLabel={onAddGuest ? 'Tambah Tamu Pertama' : undefined}
           onAction={onAddGuest}
         />

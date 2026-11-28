@@ -10,6 +10,7 @@ export interface EventItem {
   title: string;
   slug?: string | null;
   creator?: string | null;
+  director?: string | null;
   date?: string | null;
   location?: string | null;
   gmaps_url?: string | null;
@@ -52,6 +53,7 @@ export interface InvitationItem {
 export interface MemberItem {
   id: string;
   name: string;
+  generation?: number | null;
   position?: string | null;
   photo_url?: string | null;
   bio?: string | null;
@@ -61,6 +63,7 @@ export interface MemberItem {
 export interface CastMember {
   id: string;
   name: string;
+  generation?: number | null;
   position?: string | null;
   photoUrl: string;
 }
@@ -68,6 +71,7 @@ export interface CastMember {
 export interface CastDisplayItem {
   id: string;
   name: string;
+  generation?: number | null;
   role: string;
   photoUrl: string;
 }

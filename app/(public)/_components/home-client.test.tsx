@@ -20,6 +20,7 @@ const originalMatchMedia = window.matchMedia;
 
 afterEach(() => {
   vi.useRealTimers();
+  window.localStorage?.clear?.();
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     configurable: true,
@@ -95,7 +96,7 @@ describe('HomeClient hero ambient video', () => {
     expect(container.querySelector('video')).not.toBeInTheDocument();
   });
 
-  it('menganimasikan judul hero Teater Dekik dengan efek typing perkata ke Aksara Jawa (putih) dan Latin (biru)', () => {
+  it('menganimasikan judul hero Teater Dekik dengan efek typing langsung mengganti seluruh teks ke Aksara Jawa (putih) dan kembali ke Latin (biru)', () => {
     vi.useFakeTimers();
 
     const stepTicks = (count: number) => {
@@ -117,44 +118,253 @@ describe('HomeClient hero ambient video', () => {
 
     const heading = screen.getByRole('heading', { level: 1, name: /teater dekik/i });
     expect(heading).toHaveTextContent(/Teater\s*Dekik/);
-    expect(heading.querySelectorAll('.text-primary')).toHaveLength(2);
-
-    // Tick 1: Hold 2200ms selesai -> menghapus huruf pertama ("Teater" -> "Teate")
-    stepTicks(1);
-    expect(heading).toHaveTextContent(/Teate\s*Dekik/);
-
-    // Tick 2..6 (5 ticks): hapus sampai kosong, Tick 7: ketik glif pertama "꧋"
-    stepTicks(6);
-    const firstJavaneseTyping = heading.querySelectorAll('[lang="jv"]');
-    expect(firstJavaneseTyping).toHaveLength(1);
-    expect(firstJavaneseTyping[0]).toHaveTextContent('꧋');
-    expect(firstJavaneseTyping[0]).toHaveClass('font-javanese', 'text-stage-noir-ink');
-    expect(heading).toHaveTextContent('Dekik');
     expect(heading.querySelectorAll('.text-primary')).toHaveLength(1);
+    expect(heading.querySelectorAll('[lang="jv"]')).toHaveLength(0);
 
-    // 3 suku kata berikutnya -> penuh "꧋ꦠꦼꦲꦠꦼꦂ" + masih "Dekik" (biru)
-    stepTicks(3);
-    expect(heading).toHaveTextContent('꧋ꦠꦼꦲꦠꦼꦂ');
-    expect(heading).toHaveTextContent('Dekik');
+    // Tick 1: Hold 6000ms selesai -> menghapus huruf dari akhir ("Teater Dekik" -> "Teater Deki")
+    stepTicks(1);
+    expect(heading.querySelector('.text-primary')).toHaveTextContent('Teater Deki');
+    expect(heading.querySelector('.bg-primary')).toBeInTheDocument();
 
-    // Kata kedua ("Dekik" -> "ꦢꦼꦏꦶꦏ꧀"): jeda(1) + hapus 4 huruf(4) + ketik 3 suku kata(3) = 8 ticks
-    stepTicks(8);
-    expect(heading).toHaveTextContent('꧋ꦠꦼꦲꦠꦼꦂ');
-    expect(heading).toHaveTextContent('ꦢꦼꦏꦶꦏ꧀');
-    expect(heading.querySelectorAll('[lang="jv"]')).toHaveLength(2);
-    expect(heading.querySelectorAll('.text-stage-noir-ink')).toHaveLength(2);
+    // Tick 2..12 (11 ticks): hapus habis seluruh teks menjadi "" (Aksara Jawa siap diketik)
+    stepTicks(11);
+    expect(heading.querySelectorAll('.text-primary')).toHaveLength(0);
+    expect(heading.querySelectorAll('[lang="jv"]')).toHaveLength(1);
+    expect(heading.querySelector('[lang="jv"]')).toHaveTextContent('');
+    expect(heading.querySelector('.bg-stage-noir-ink')).toBeInTheDocument();
+
+    // Tick 13: ketik glif Aksara Jawa pertama "꧋" tanpa menyisakan kata Latin
+    stepTicks(1);
+    const javaneseTyping = heading.querySelectorAll('[lang="jv"]');
+    expect(javaneseTyping).toHaveLength(1);
+    expect(javaneseTyping[0]).toHaveTextContent('꧋');
+    expect(javaneseTyping[0]).toHaveClass('font-javanese', 'text-stage-noir-ink');
     expect(heading.querySelectorAll('.text-primary')).toHaveLength(0);
 
-    // Hold 2400ms lalu kata pertama kembali menjadi "Teater" (biru): hapus 4 suku kata(4) + ketik 6 huruf(6) = 10 ticks
-    stepTicks(10);
-    expect(heading).toHaveTextContent('Teater');
-    expect(heading).toHaveTextContent('ꦢꦼꦏꦶꦏ꧀');
-    expect(heading.querySelectorAll('.text-primary')).toHaveLength(1);
-    expect(heading.querySelectorAll('[lang="jv"]')).toHaveLength(1);
+    // Tick 14..20 (7 ticks): ketik penuh seluruh Aksara Jawa "꧋ꦠꦼꦲꦠꦼꦂ ꦢꦼꦏꦶꦏ꧀"
+    stepTicks(7);
+    expect(heading.querySelector('[lang="jv"]')).toHaveTextContent('꧋ꦠꦼꦲꦠꦼꦂ ꦢꦼꦏꦶꦏ꧀');
+    expect(heading.querySelector('.bg-stage-noir-ink')).not.toBeInTheDocument();
 
-    // Kata kedua kembali menjadi "Dekik" (biru): jeda(1) + hapus 2 suku kata(2) + ketik 5 huruf(5) -> wait exact: 3->2(1), 2->1(1), 1->0(1), type 5(5) = 8 ticks
+    // Hold 6000ms -> hapus seluruh 8 glif Aksara Jawa (8 ticks) kembali kosong dalam mode Latin
     stepTicks(8);
+    expect(heading.querySelectorAll('[lang="jv"]')).toHaveLength(0);
+    expect(heading.querySelectorAll('.text-primary')).toHaveLength(1);
+    expect(heading.querySelector('.text-primary')).toHaveTextContent('');
+
+    // Ketik penuh 12 huruf kembali ke "Teater Dekik" (biru)
+    stepTicks(12);
+    expect(heading.querySelector('.text-primary')).toHaveTextContent('Teater Dekik');
+    expect(heading.querySelector('.bg-primary')).not.toBeInTheDocument();
+  });
+
+  it('mengizinkan pengguna menghentikan atau mengurangi gerak hero lewat tombol Mode Tenang', () => {
+    vi.useFakeTimers();
+
+    const { container } = render(
+      <HomeClient
+        events={[]}
+        merchandise={[]}
+        sponsors={[]}
+        referenceTime={Date.UTC(2026, 10, 28)}
+      />
+    );
+
+    const fold = container.querySelector('[data-hero-motion]');
+    expect(fold).toHaveAttribute('data-hero-motion', 'calm');
+
+    const video = container.querySelector('video') as HTMLVideoElement;
+    const pauseSpy = vi.spyOn(video, 'pause').mockImplementation(() => {});
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => false });
+
+    const toggleButton = screen.getByRole('button', { name: /kurangi gerak/i });
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(toggleButton);
+
+    expect(fold).toHaveAttribute('data-hero-motion', 'reduced');
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /putar gerak/i })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Timer typing harus terkunci di Latin ("Teater Dekik") saat Mode Tenang aktif
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    const heading = screen.getByRole('heading', { level: 1, name: /teater dekik/i });
     expect(heading).toHaveTextContent(/Teater\s*Dekik/);
-    expect(heading.querySelectorAll('.text-primary')).toHaveLength(2);
+    expect(heading.querySelectorAll('[lang="jv"]')).toHaveLength(0);
+  });
+});
+
+describe('HomeClient Jejak Karya Pementasan (Linimasa Sejarah)', () => {
+  const referenceTime = new Date('2026-11-28T12:00:00.000Z').getTime();
+
+  const mockEvents = [
+    {
+      id: 'ev-done',
+      title: 'Sandyakala',
+      slug: 'sandyakala',
+      creator: 'Teater Dekik',
+      date: '2026-04-12T19:00:00.000Z',
+      location: 'Gedung Kesenian',
+      description: 'Lakon purna pentas.',
+    },
+    {
+      id: 'ev-upcoming',
+      title: 'Lakon Masa Depan',
+      slug: 'lakon-masa-depan',
+      creator: 'Teater Dekik',
+      date: '2027-03-10T19:00:00.000Z',
+      location: 'Auditorium',
+      description: 'Belum berlangsung.',
+    },
+  ];
+
+  const mockTimeline7Items = [
+    { id: 't1', year: '18 Juli 2010', title: 'Awal Mula', desc: 'Berdirinya komunitas.', tag: 'Kelahiran' },
+    { id: 't2', year: '2021', title: 'Pentas Pertama', desc: 'Lakon debut panggung.', tag: 'Pementasan' },
+    { id: 't3', year: '2023', title: 'Kolaborasi Kota', desc: 'Lintas disiplin seni.', tag: 'Kolaborasi' },
+    { id: 't4', year: '2025', title: 'Panggung Terbuka', desc: 'Pentas ruang publik.', tag: 'Eksplorasi' },
+    { id: 't5', year: '2026', title: 'Sandyakala', desc: 'Pentas selesai.', tag: 'Karya: Teater Dekik', eventId: 'ev-done' },
+    { id: 't6', year: '2026', title: 'Momen Keenam', desc: 'Tidak muncul di beranda.', tag: 'Arsip' },
+    { id: 't7', year: '2026', title: 'Momen Ketujuh', desc: 'Juga di halaman tentang.', tag: 'Arsip' },
+  ];
+
+  it('menampilkan maksimal 5 item dari Linimasa Sejarah saat merchandise kosong dengan tautan ke /tentang#linimasa dan detail event', () => {
+    render(
+      <HomeClient
+        events={mockEvents}
+        merchandise={[]}
+        timelineEvents={mockTimeline7Items}
+        sponsors={[]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: /jejak karya pementasan/i })).toBeInTheDocument();
+
+    const list = screen.getByLabelText('Daftar Jejak Karya Pementasan');
+    const links = list.querySelectorAll('a');
+    expect(links).toHaveLength(5);
+
+    expect(list).toHaveTextContent('Awal Mula');
+    expect(list).toHaveTextContent('Berdirinya komunitas.');
+    expect(list).toHaveTextContent('18 Juli 2010 · Kelahiran');
+    expect(list).toHaveTextContent('Sandyakala');
+    expect(list).not.toHaveTextContent('Momen Keenam');
+    expect(list).not.toHaveTextContent('Momen Ketujuh');
+    expect(list).not.toHaveTextContent('Lakon Masa Depan');
+
+    expect(links[0]).toHaveAttribute('href', '/tentang#linimasa');
+    expect(links[4]).toHaveAttribute('href', '/events/sandyakala');
+
+    const viewAllLink = screen.getByRole('link', { name: /lihat seluruh linimasa/i });
+    expect(viewAllLink).toHaveAttribute('href', '/tentang#linimasa');
+  });
+
+  it('tetap menampilkan katalog Merchandise ketika merchandise aktif tersedia', () => {
+    render(
+      <HomeClient
+        events={mockEvents}
+        merchandise={[
+          {
+            id: 'm-1',
+            name: 'Kaos Teater Dekik',
+            slug: 'kaos-teater-dekik',
+            price: 95000,
+            stock: 10,
+            category: 'Busana',
+          },
+        ]}
+        timelineEvents={mockTimeline7Items}
+        sponsors={[]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: /merchandise teater dekik/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /jejak karya pementasan/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('HomeClient Sponsor Berjalan (Sponsor & Mitra)', () => {
+  const referenceTime = new Date('2026-11-28T12:00:00.000Z').getTime();
+
+  it('menampilkan marquee sponsor berjalan tepat di bawah Kalender Pementasan dan di atas Manifesto & Linimasa tanpa duplikasi di bawah', () => {
+    const { container } = render(
+      <HomeClient
+        events={[]}
+        merchandise={[]}
+        sponsors={[
+          {
+            name: 'Mitra Nusantara---1700.png',
+            displayName: 'Mitra Nusantara',
+            url: 'https://example.supabase.co/storage/v1/object/public/assets/global/sponsors/Mitra%20Nusantara---1700.png',
+          },
+          {
+            name: 'Kopi Senja---1701.png',
+            displayName: 'Kopi Senja',
+            url: 'https://example.supabase.co/storage/v1/object/public/assets/global/sponsors/Kopi%20Senja---1701.png',
+          },
+        ]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    const sponsorSections = screen.getAllByRole('region', { name: /sponsor dan mitra/i });
+    expect(sponsorSections).toHaveLength(1);
+
+    const calendarSection = screen.getByRole('region', { name: /jadwal pementasan/i });
+    const manifestoSection = screen.getByRole('region', { name: /manifesto dan koleksi/i });
+    const sponsorSection = sponsorSections[0];
+
+    expect(
+      calendarSection.compareDocumentPosition(sponsorSection) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      sponsorSection.compareDocumentPosition(manifestoSection) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    expect(sponsorSection).toHaveClass('bg-paper', 'text-paper-ink');
+    const track = container.querySelector('.sponsor-marquee-track') as HTMLElement | null;
+    expect(track).toBeInTheDocument();
+    expect(track?.style.getPropertyValue('--sponsor-marquee-duration')).toBe('11s');
+    expect(sponsorSection.querySelectorAll('.lg\\:w-\\[calc\\(100cqi\\/7\\)\\]').length).toBeGreaterThanOrEqual(16);
+    expect(screen.getByRole('heading', { name: /didukung oleh/i })).toBeInTheDocument();
+    expect(screen.getByAltText('Sponsor Mitra Nusantara')).toHaveClass('lg:h-20');
+    expect(screen.getByAltText('Sponsor Kopi Senja')).toHaveClass('lg:h-20');
+  });
+
+  it('menyembunyikan strip sponsor berjalan ketika showSponsors dimatikan di pengaturan', () => {
+    render(
+      <HomeClient
+        events={[]}
+        merchandise={[]}
+        config={{
+          instagram: '',
+          youtube: '',
+          tiktok: '',
+          whatsapp: '',
+          email: '',
+          bankName: '',
+          bankAccountNumber: '',
+          bankAccountHolder: '',
+          showSponsors: false,
+        }}
+        sponsors={[
+          {
+            name: 'Mitra Nusantara---1700.png',
+            displayName: 'Mitra Nusantara',
+            url: 'https://example.com/mitra.png',
+          },
+        ]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    expect(screen.queryByRole('region', { name: /sponsor dan mitra/i })).not.toBeInTheDocument();
   });
 });

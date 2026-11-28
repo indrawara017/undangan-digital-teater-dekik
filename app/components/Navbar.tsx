@@ -78,7 +78,7 @@ const MENU_GROUPS: AdminMenuGroup[] = [
   },
   {
     id: 'undangan',
-    label: 'Undangan VIP',
+    label: 'Undangan Digital',
     items: [
       {
         href: '/admin/guests',
@@ -110,6 +110,11 @@ const MENU_GROUPS: AdminMenuGroup[] = [
         href: '/admin/linimasa',
         label: 'Linimasa Sejarah',
         desc: 'Tonggak sejarah & histori pementasan',
+      },
+      {
+        href: '/admin/sponsors',
+        label: 'Sponsor & Mitra',
+        desc: 'Kelola logo sponsor beranda & pementasan',
       },
       {
         href: '/admin/system',
@@ -205,13 +210,13 @@ export function Navbar({ onLogout }: NavbarProps) {
             onClick={() => setOpenGroupId(null)}
             className="flex shrink-0 items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-control pr-1 lg:justify-self-start"
           >
-            <div className="relative flex items-center justify-center overflow-hidden rounded-control ring-1 ring-line bg-control shrink-0">
+            <div className="relative flex items-center justify-center overflow-hidden rounded-control border-0 ring-0 shrink-0">
               <Image
                 src="/logo.png"
                 alt="Teater Dekik Logo"
                 width={36}
                 height={36}
-                className="w-8 h-8 object-cover transition-transform duration-300 group-hover:scale-105"
+                className="w-8 h-8 object-cover border-0 ring-0 transition-transform duration-300 group-hover:scale-105"
                 priority
               />
             </div>

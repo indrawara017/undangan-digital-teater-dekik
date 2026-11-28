@@ -50,7 +50,7 @@ const chartConfig = {
     color: "var(--chart-1)",
   },
   rsvp: {
-    label: "Tamu VIP",
+    label: "Tamu Undangan",
     color: "var(--chart-2)",
   },
 } satisfies ChartConfig
@@ -112,12 +112,12 @@ export function ChartAreaInteractive({
   return (
     <Card className="@container/card">
       <CardHeader>
-        <CardTitle>Tren Pesanan &amp; Undangan VIP</CardTitle>
+        <CardTitle>Tren Pesanan &amp; Undangan Digital</CardTitle>
         <CardDescription>
           <span className="hidden @[540px]/card:block">
             Aktivitas transaksi tiket dan distribusi undangan dalam periode pilihan
           </span>
-          <span className="@[540px]/card:hidden">Aktivitas transaksi &amp; VIP</span>
+          <span className="@[540px]/card:hidden">Aktivitas transaksi &amp; undangan</span>
         </CardDescription>
         <CardAction>
           <ToggleGroup
@@ -162,7 +162,7 @@ export function ChartAreaInteractive({
               Belum ada aktivitas pada rentang waktu ini
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Pesanan tiket baru dan distribusi undangan VIP akan otomatis tampil di grafik ini.
+              Pesanan tiket baru dan distribusi undangan digital akan otomatis tampil di grafik ini.
             </p>
           </div>
         ) : (

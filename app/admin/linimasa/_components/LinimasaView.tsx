@@ -1,63 +1,116 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Calendar,
+  Edit2,
   History,
+  Loader2,
   Plus,
   RefreshCw,
-  Save,
   Sparkles,
   Theater,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_TIMELINE, type TimelineEventItem } from '@/lib/config';
+import {
+  DEFAULT_TIMELINE,
+  mergeTimelineWithCompletedEvents,
+  type TimelineEventItem,
+  type TimelineSourceEvent,
+} from '@/lib/config';
+import { getReferenceTimestamp, isPublicEventCompleted } from '@/lib/public-events';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import {
   AdminEmptyState,
-  AdminMetricCard,
-  AdminPageHeader,
+  AdminSearchInput,
+  AdminStatStrip,
+  ConfirmAlertDialog,
 } from '@/app/admin/_components';
+
+const EMPTY_FORM: TimelineEventItem = {
+  year: '',
+  title: '',
+  desc: '',
+  tag: '',
+};
 
 export function LinimasaView() {
   const [loading, setLoading] = useState(true);
-  const [savingHistory, setSavingHistory] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [syncingEvents, setSyncingEvents] = useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [timeline, setTimeline] = useState<TimelineEventItem[]>(DEFAULT_TIMELINE);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'event' | 'community'>('all');
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [formState, setFormState] = useState<TimelineEventItem>(EMPTY_FORM);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
 
     const loadHistory = async () => {
       try {
-        const { data } = await supabase.storage
-          .from('assets')
-          .download('global/history.json');
+        const [historyRes, eventsRes] = await Promise.all([
+          supabase.storage.from('assets').download('global/history.json'),
+          supabase
+            .from('events')
+            .select('id, title, creator, date, description')
+            .order('date', { ascending: true }),
+        ]);
+
         if (!active) return;
-        if (data) {
-          const text = await data.text();
+
+        let baseTimeline: TimelineEventItem[] = DEFAULT_TIMELINE;
+        if (historyRes.data) {
+          const text = await historyRes.data.text();
           const parsed = JSON.parse(text) as TimelineEventItem[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setTimeline(parsed);
+            baseTimeline = parsed;
           }
         }
+
+        const dbEvents = (eventsRes.data as TimelineSourceEvent[] | null) ?? [];
+        const merged = mergeTimelineWithCompletedEvents(
+          baseTimeline,
+          dbEvents,
+          getReferenceTimestamp(),
+        );
+        setTimeline(merged);
       } catch (e) {
         console.error('Failed to parse history:', e);
       } finally {
@@ -71,10 +124,13 @@ export function LinimasaView() {
     };
   }, []);
 
-  const saveHistory = async () => {
-    setSavingHistory(true);
+  const persistTimeline = async (
+    nextList: TimelineEventItem[],
+    successMessage: string,
+  ): Promise<boolean> => {
+    setSaving(true);
     try {
-      const file = new Blob([JSON.stringify(timeline, null, 2)], {
+      const file = new Blob([JSON.stringify(nextList, null, 2)], {
         type: 'application/json',
       });
       const { error } = await supabase.storage
@@ -85,16 +141,18 @@ export function LinimasaView() {
         });
 
       if (error) throw error;
-      setHasUnsavedChanges(false);
+      setTimeline(nextList);
       void revalidatePublicContent();
-      toast.success('Linimasa sejarah berhasil disimpan!');
+      toast.success(successMessage);
+      return true;
     } catch (err: unknown) {
       toast.error(
         'Gagal menyimpan linimasa: ' +
           (err instanceof Error ? err.message : 'Coba lagi')
       );
+      return false;
     } finally {
-      setSavingHistory(false);
+      setSaving(false);
     }
   };
 
@@ -113,31 +171,23 @@ export function LinimasaView() {
         return;
       }
 
-      const generated: TimelineEventItem[] = events.map((ev) => {
-        let year = new Date().getFullYear().toString();
-        if (ev.date) {
-          const d = new Date(ev.date);
-          if (!isNaN(d.getFullYear())) year = d.getFullYear().toString();
-        }
-        return {
-          id: ev.id,
-          year,
-          title: ev.title,
-          desc: ev.description || `Pementasan karya ${ev.creator || 'Teater Dekik'}.`,
-          tag: ev.creator ? `Karya: ${ev.creator}` : 'Pementasan Teater',
-          eventId: ev.id,
-        };
-      });
+      const now = getReferenceTimestamp();
+      const sourceEvents = events as TimelineSourceEvent[];
+      const completedCount = sourceEvents.filter((ev) =>
+        isPublicEventCompleted(ev, now)
+      ).length;
 
-      const awalMula = timeline.find(
-        (t) => t.tag?.toLowerCase().includes('kelahiran') || t.year === '18 Juli 2010'
+      const finalList = mergeTimelineWithCompletedEvents(
+        timeline,
+        sourceEvents,
+        now,
       );
-      const finalList = awalMula ? [awalMula, ...generated] : generated;
 
-      setTimeline(finalList);
-      setHasUnsavedChanges(true);
-      toast.success(
-        `Berhasil menarik ${generated.length} pementasan menjadi linimasa! Jangan lupa klik 'Simpan Linimasa'.`
+      await persistTimeline(
+        finalList,
+        completedCount > 0
+          ? `Linimasa disinkronkan dengan ${completedCount} pementasan yang sudah selesai.`
+          : 'Belum ada pementasan selesai; jadwal mendatang tetap dikecualikan.',
       );
     } catch (err: unknown) {
       toast.error(
@@ -149,289 +199,464 @@ export function LinimasaView() {
     }
   };
 
-  const handleAddTimelineItem = () => {
-    const newItem: TimelineEventItem = {
+  const openAddModal = () => {
+    setEditingIndex(null);
+    setFormState({
       id: `history-${Date.now()}`,
       year: new Date().getFullYear().toString(),
-      title: 'Momen / Pementasan Baru',
-      desc: 'Deskripsi perjalanan artistik atau capaian pementasan...',
+      title: '',
       tag: 'Karya Teater',
+      desc: '',
+    });
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (index: number) => {
+    const target = timeline[index];
+    if (!target) return;
+    setEditingIndex(index);
+    setFormState({ ...target });
+    setIsModalOpen(true);
+  };
+
+  const handleSaveModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formState.title.trim() || !formState.year.trim()) return;
+
+    const cleanedItem: TimelineEventItem = {
+      ...formState,
+      id: formState.id || `history-${Date.now()}`,
+      year: formState.year.trim(),
+      title: formState.title.trim(),
+      tag: formState.tag.trim() || 'Karya Teater',
+      desc: formState.desc.trim(),
     };
-    setTimeline((prev) => [newItem, ...prev]);
-    setHasUnsavedChanges(true);
-  };
 
-  const handleUpdateTimelineItem = (
-    index: number,
-    field: keyof TimelineEventItem,
-    value: string
-  ) => {
-    setTimeline((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
+    const nextList =
+      editingIndex !== null
+        ? timeline.map((item, idx) => (idx === editingIndex ? cleanedItem : item))
+        : [cleanedItem, ...timeline];
+
+    const ok = await persistTimeline(
+      nextList,
+      editingIndex !== null
+        ? 'Momen linimasa berhasil diperbarui!'
+        : 'Momen linimasa berhasil ditambahkan!',
     );
-    setHasUnsavedChanges(true);
+
+    if (ok) {
+      setIsModalOpen(false);
+    }
   };
 
-  const handleMoveTimelineItem = (index: number, direction: -1 | 1) => {
+  const handleMoveTimelineItem = async (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= timeline.length) return;
-    setTimeline((prev) => {
-      const next = [...prev];
-      const [moved] = next.splice(index, 1);
-      next.splice(targetIndex, 0, moved);
-      return next;
-    });
-    setHasUnsavedChanges(true);
+    const nextList = [...timeline];
+    const [moved] = nextList.splice(index, 1);
+    nextList.splice(targetIndex, 0, moved);
+    await persistTimeline(nextList, 'Urutan linimasa diperbarui.');
   };
 
-  const handleDeleteTimelineItem = (index: number) => {
-    setTimeline((prev) => prev.filter((_, i) => i !== index));
-    setHasUnsavedChanges(true);
+  const executeDeleteTimelineItem = async () => {
+    if (pendingDeleteIndex === null) return;
+    const nextList = timeline.filter((_, i) => i !== pendingDeleteIndex);
+    await persistTimeline(nextList, 'Momen linimasa berhasil dihapus.');
   };
 
   const linkedEventCount = timeline.filter((item) => Boolean(item.eventId)).length;
   const communityMilestoneCount = Math.max(0, timeline.length - linkedEventCount);
 
+  const visibleItems = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return timeline
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => {
+        if (sourceFilter === 'event' && !item.eventId) return false;
+        if (sourceFilter === 'community' && item.eventId) return false;
+        if (!q) return true;
+        return (
+          item.title.toLowerCase().includes(q) ||
+          item.year.toLowerCase().includes(q) ||
+          (item.tag || '').toLowerCase().includes(q) ||
+          (item.desc || '').toLowerCase().includes(q)
+        );
+      });
+  }, [timeline, searchQuery, sourceFilter]);
+
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      <AdminPageHeader
-        icon={History}
-        title="Linimasa Sejarah"
-        badgeText={`${timeline.length} Momen`}
-        description="Kelola tonggak sejarah komunitas dan histori pementasan yang tampil di halaman publik Tentang Kami."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSyncFromEvents}
-              disabled={syncingEvents}
-              title="Tarik pementasan dari tabel database otomatis"
-              className="cursor-pointer"
-            >
-              <RefreshCw className={syncingEvents ? 'animate-spin' : ''} />
-              <span>{syncingEvents ? 'Menarik...' : 'Tarik dari Pementasan'}</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleAddTimelineItem}
-              className="cursor-pointer"
-            >
-              <Plus />
-              <span>Tambah Momen</span>
-            </Button>
-
-            <Button
-              type="button"
-              onClick={saveHistory}
-              disabled={savingHistory}
-              className="cursor-pointer"
-            >
-              <Save />
-              <span>{savingHistory ? 'Menyimpan...' : 'Simpan Linimasa'}</span>
-            </Button>
-          </div>
-        }
+    <div className="flex flex-col gap-4 pb-10">
+      <AdminStatStrip
+        ariaLabel="Statistik Linimasa"
+        items={[
+          { label: 'Total Momen', value: timeline.length, icon: Calendar },
+          { label: 'Dari Pementasan', value: linkedEventCount, icon: Theater },
+          { label: 'Tonggak Komunitas', value: communityMilestoneCount, icon: Sparkles },
+        ]}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <AdminMetricCard
-          label="Total Momen"
-          value={timeline.length}
-          icon={Calendar}
-          tone="primary"
-          hint="Seluruh catatan sejarah aktif"
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <AdminSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Cari tahun, judul momen, atau tag..."
+          ariaLabel="Cari momen linimasa"
+          clearLabel="Hapus pencarian linimasa"
         />
-        <AdminMetricCard
-          label="Dari Data Pementasan"
-          value={linkedEventCount}
-          icon={Theater}
-          tone="info"
-          hint="Tersinkron dari jadwal pementasan"
-        />
-        <AdminMetricCard
-          label="Tonggak Komunitas"
-          value={communityMilestoneCount}
-          icon={Sparkles}
-          tone="success"
-          hint="Catatan lahir, regenerasi & arsip khusus"
-        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={sourceFilter}
+            onValueChange={(val) =>
+              setSourceFilter(val as 'all' | 'event' | 'community')
+            }
+          >
+            <SelectTrigger
+              className="flex-1 sm:w-44"
+              aria-label="Filter sumber linimasa"
+            >
+              <SelectValue placeholder="Semua Sumber" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Sumber</SelectItem>
+              <SelectItem value="event">Dari Pementasan</SelectItem>
+              <SelectItem value="community">Tonggak Komunitas</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSyncFromEvents}
+            disabled={syncingEvents || saving}
+            title="Tarik dan sinkronkan pementasan yang sudah selesai ke linimasa"
+            className="shrink-0 cursor-pointer"
+          >
+            <RefreshCw className={syncingEvents ? 'animate-spin' : ''} />
+            <span>{syncingEvents ? 'Menyinkronkan...' : 'Sinkron Pentas Selesai'}</span>
+          </Button>
+
+          <Button
+            type="button"
+            onClick={openAddModal}
+            className="shrink-0 cursor-pointer"
+          >
+            <Plus />
+            <span>Tambah Momen</span>
+          </Button>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-          <div>
-            <CardTitle className="text-sm font-semibold">
-              Daftar Momen &amp; Jejak Langkah
-            </CardTitle>
-            <CardDescription className="text-xs mt-0.5">
-              Urutan dari atas ke bawah menentukan urutan tampilan di halaman Tentang Kami.
-            </CardDescription>
-          </div>
-
-          {hasUnsavedChanges && (
-            <Badge
-              variant="outline"
-              className="border-warning-border bg-warning-soft text-warning shrink-0"
-            >
-              Perubahan belum disimpan
-            </Badge>
-          )}
-        </CardHeader>
-
-        <CardContent className="flex flex-col gap-4 pt-4">
-          {loading ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">
-              Memuat linimasa sejarah...
-            </p>
-          ) : timeline.length === 0 ? (
+      <Card className="overflow-hidden py-0">
+        {loading ? (
+          <p className="p-8 text-xs text-muted-foreground text-center">
+            Memuat linimasa sejarah...
+          </p>
+        ) : timeline.length === 0 ? (
+          <div className="p-4 sm:p-6">
             <AdminEmptyState
               icon={History}
               title="Belum Ada Momen Linimasa"
-              description="Tambahkan momen penting secara manual atau tarik data otomatis dari daftar pementasan yang ada."
+              description="Tambahkan momen penting secara manual atau sinkronkan pementasan yang sudah selesai."
               actionLabel="Tambah Momen"
-              onAction={handleAddTimelineItem}
+              onAction={openAddModal}
             />
-          ) : (
-            <div className="flex flex-col gap-3">
-              {timeline.map((item, idx) => (
+          </div>
+        ) : visibleItems.length === 0 ? (
+          <div className="p-4 sm:p-6">
+            <AdminEmptyState
+              icon={History}
+              title="Tidak Ditemukan"
+              description={
+                searchQuery
+                  ? `Tidak ada momen yang cocok dengan "${searchQuery}".`
+                  : 'Tidak ada momen pada filter sumber yang dipilih.'
+              }
+              actionLabel="Reset Filter"
+              onAction={() => {
+                setSearchQuery('');
+                setSourceFilter('all');
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow>
+                    <TableHead className="px-5 w-36 text-micro uppercase tracking-wider">
+                      Tahun
+                    </TableHead>
+                    <TableHead className="px-5 text-micro uppercase tracking-wider">
+                      Momen &amp; Deskripsi
+                    </TableHead>
+                    <TableHead className="px-5 w-48 text-micro uppercase tracking-wider">
+                      Kategori
+                    </TableHead>
+                    <TableHead className="px-5 w-44 text-right text-micro uppercase tracking-wider">
+                      Aksi
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visibleItems.map(({ item, idx }) => (
+                    <TableRow key={item.id || idx}>
+                      <TableCell className="px-5 py-3.5">
+                        <Badge variant="outline" className="font-mono tabular-nums">
+                          {item.year}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-5 py-3.5 max-w-md whitespace-normal">
+                        <p className="font-medium text-foreground">{item.title}</p>
+                        {item.desc && (
+                          <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                            {item.desc}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-5 py-3.5">
+                        <Badge variant={item.eventId ? 'secondary' : 'outline'}>
+                          {item.tag || (item.eventId ? 'Pementasan Selesai' : 'Komunitas')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-5 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            disabled={idx === 0 || saving}
+                            onClick={() => void handleMoveTimelineItem(idx, -1)}
+                            aria-label={`Pindahkan ${item.title} ke atas`}
+                            title="Pindah ke atas"
+                            className="cursor-pointer"
+                          >
+                            <ArrowUp />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            disabled={idx === timeline.length - 1 || saving}
+                            onClick={() => void handleMoveTimelineItem(idx, 1)}
+                            aria-label={`Pindahkan ${item.title} ke bawah`}
+                            title="Pindah ke bawah"
+                            className="cursor-pointer"
+                          >
+                            <ArrowDown />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            onClick={() => openEditModal(idx)}
+                            aria-label={`Edit ${item.title}`}
+                            title="Edit Momen"
+                            className="cursor-pointer"
+                          >
+                            <Edit2 />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="icon-sm"
+                            onClick={() => setPendingDeleteIndex(idx)}
+                            aria-label={`Hapus momen ${item.title}`}
+                            title="Hapus Momen"
+                            className="cursor-pointer"
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="md:hidden divide-y">
+              {visibleItems.map(({ item, idx }) => (
                 <div
                   key={item.id || idx}
-                  className="rounded-lg border bg-muted/20 p-4 flex flex-col gap-3"
+                  className="p-4 flex flex-col gap-3"
                 >
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
-                    <div className="w-full sm:w-32 shrink-0 space-y-1">
-                      <Label
-                        htmlFor={`timeline-year-${idx}`}
-                        className="text-micro font-mono text-muted-foreground"
-                      >
-                        Tahun / Tanggal
-                      </Label>
-                      <Input
-                        id={`timeline-year-${idx}`}
-                        type="text"
-                        value={item.year}
-                        onChange={(e) =>
-                          handleUpdateTimelineItem(idx, 'year', e.target.value)
-                        }
-                        className="font-bold text-primary-content"
-                      />
-                    </div>
-
-                    <div className="flex-1 space-y-1">
-                      <Label
-                        htmlFor={`timeline-title-${idx}`}
-                        className="text-micro font-mono text-muted-foreground"
-                      >
-                        Judul Momen / Pementasan
-                      </Label>
-                      <Input
-                        id={`timeline-title-${idx}`}
-                        type="text"
-                        value={item.title}
-                        onChange={(e) =>
-                          handleUpdateTimelineItem(idx, 'title', e.target.value)
-                        }
-                        className="font-semibold"
-                      />
-                    </div>
-
-                    <div className="w-full sm:w-48 shrink-0 space-y-1">
-                      <Label
-                        htmlFor={`timeline-tag-${idx}`}
-                        className="text-micro font-mono text-muted-foreground"
-                      >
-                        Kategori / Tag
-                      </Label>
-                      <Input
-                        id={`timeline-tag-${idx}`}
-                        type="text"
-                        value={item.tag}
-                        onChange={(e) =>
-                          handleUpdateTimelineItem(idx, 'tag', e.target.value)
-                        }
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-1.5 self-end shrink-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        disabled={idx === 0}
-                        onClick={() => handleMoveTimelineItem(idx, -1)}
-                        aria-label={`Pindahkan ${item.title} ke atas`}
-                        title="Pindah ke atas"
-                        className="cursor-pointer"
-                      >
-                        <ArrowUp />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        disabled={idx === timeline.length - 1}
-                        onClick={() => handleMoveTimelineItem(idx, 1)}
-                        aria-label={`Pindahkan ${item.title} ke bawah`}
-                        title="Pindah ke bawah"
-                        className="cursor-pointer"
-                      >
-                        <ArrowDown />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="icon"
-                        onClick={() => handleDeleteTimelineItem(idx)}
-                        aria-label={`Hapus momen ${item.title}`}
-                        title="Hapus Momen"
-                        className="cursor-pointer"
-                      >
-                        <Trash2 />
-                      </Button>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className="font-mono tabular-nums">
+                          {item.year}
+                        </Badge>
+                        {item.tag && (
+                          <Badge variant="secondary" className="text-[11px]">
+                            {item.tag}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {item.title}
+                      </p>
+                      {item.desc && (
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {item.desc}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <Label
-                      htmlFor={`timeline-desc-${idx}`}
-                      className="text-micro font-mono text-muted-foreground"
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      disabled={idx === 0 || saving}
+                      onClick={() => void handleMoveTimelineItem(idx, -1)}
+                      aria-label={`Pindahkan ${item.title} ke atas`}
+                      className="cursor-pointer"
                     >
-                      Deskripsi Singkat / Cerita
-                    </Label>
-                    <Textarea
-                      id={`timeline-desc-${idx}`}
-                      rows={2}
-                      value={item.desc}
-                      onChange={(e) =>
-                        handleUpdateTimelineItem(idx, 'desc', e.target.value)
-                      }
-                      className="min-h-[68px] text-xs resize-none"
-                    />
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      disabled={idx === timeline.length - 1 || saving}
+                      onClick={() => void handleMoveTimelineItem(idx, 1)}
+                      aria-label={`Pindahkan ${item.title} ke bawah`}
+                      className="cursor-pointer"
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => openEditModal(idx)}
+                      aria-label={`Edit ${item.title}`}
+                      className="cursor-pointer"
+                    >
+                      <Edit2 />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon-sm"
+                      onClick={() => setPendingDeleteIndex(idx)}
+                      aria-label={`Hapus momen ${item.title}`}
+                      className="cursor-pointer"
+                    >
+                      <Trash2 />
+                    </Button>
                   </div>
                 </div>
               ))}
             </div>
-          )}
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t">
-            <p className="text-xs text-muted-foreground">
-              Data tersimpan ke arsip publik dan otomatis memperbarui halaman Tentang Kami.
-            </p>
-            <Button
-              type="button"
-              onClick={saveHistory}
-              disabled={savingHistory}
-              className="w-full sm:w-auto cursor-pointer"
-            >
-              <Save />
-              <span>{savingHistory ? 'Menyimpan Linimasa...' : 'Simpan Linimasa'}</span>
-            </Button>
-          </div>
-        </CardContent>
+          </>
+        )}
       </Card>
+
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => !open && !saving && setIsModalOpen(false)}
+      >
+        <DialogContent showCloseButton={false} className="sm:max-w-sm">
+          <DialogHeader centered>
+            <DialogTitle>
+              {editingIndex !== null ? 'Edit Momen' : 'Tambah Momen'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form
+            onSubmit={handleSaveModal}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            <DialogBody className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="timeline-year">Tahun / Tanggal</Label>
+                <Input
+                  id="timeline-year"
+                  type="text"
+                  placeholder="Contoh: 2026 atau 18 Juli 2010"
+                  value={formState.year}
+                  onChange={(e) =>
+                    setFormState({ ...formState, year: e.target.value })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="timeline-title">Judul Momen / Pementasan</Label>
+                <Input
+                  id="timeline-title"
+                  type="text"
+                  placeholder="Masukkan judul momen"
+                  value={formState.title}
+                  onChange={(e) =>
+                    setFormState({ ...formState, title: e.target.value })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="timeline-tag">Kategori / Tag</Label>
+                <Input
+                  id="timeline-tag"
+                  type="text"
+                  placeholder="Contoh: Kelahiran, Pentas Pertama"
+                  value={formState.tag}
+                  onChange={(e) =>
+                    setFormState({ ...formState, tag: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="timeline-desc">Deskripsi Singkat</Label>
+                <Textarea
+                  id="timeline-desc"
+                  rows={3}
+                  placeholder="Tuliskan cerita singkat momen ini..."
+                  value={formState.desc}
+                  onChange={(e) =>
+                    setFormState({ ...formState, desc: e.target.value })
+                  }
+                  className="min-h-[80px] resize-none"
+                />
+              </div>
+            </DialogBody>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={saving}
+                className="cursor-pointer"
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving} className="cursor-pointer">
+                {saving && <Loader2 className="animate-spin" />}
+                <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmAlertDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => !open && setPendingDeleteIndex(null)}
+        title={`Hapus momen "${
+          pendingDeleteIndex !== null ? timeline[pendingDeleteIndex]?.title || 'ini' : 'ini'
+        }"?`}
+        description="Momen ini akan dihapus dari daftar linimasa sejarah Teater Dekik."
+        confirmLabel="Hapus Momen"
+        onConfirm={executeDeleteTimelineItem}
+      />
     </div>
   );
 }

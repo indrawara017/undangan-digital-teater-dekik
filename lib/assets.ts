@@ -65,6 +65,25 @@ export function getEventSponsorUrl(eventId: string, fileName: string, cacheBust?
 }
 
 /**
+ * Mengambil URL publik untuk sponsor global beranda.
+ */
+export function getGlobalSponsorUrl(fileName: string, cacheBust?: number | string): string {
+  if (!fileName) return '';
+  return getGlobalAssetUrl(`global/sponsors/${fileName}`, cacheBust);
+}
+
+/**
+ * Mengekstrak nama sponsor yang bersih dari nama file Storage.
+ */
+export function parseSponsorDisplayName(fileName: string): string {
+  if (!fileName) return '';
+  const beforeSeparator = fileName.includes('---')
+    ? fileName.split('---')[0]
+    : fileName.replace(/\.[^.]+$/, '');
+  return beforeSeparator.replace(/[-_]+/g, ' ').trim();
+}
+
+/**
  * Mengambil URL publik soundtrack musik pementasan.
  */
 export function getEventMusicUrl(eventId: string, cacheBust?: number | string): string {

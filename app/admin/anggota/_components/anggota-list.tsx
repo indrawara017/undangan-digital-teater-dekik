@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { Users, User, Trash2, Edit2, Search, ArrowUpDown } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -12,12 +13,19 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminEmptyState } from '@/app/admin/_components';
+import {
+  filterMembersByGeneration,
+  formatGenerationBadge,
+  formatGenerationLabel,
+  sortMembersByGenerationAndName,
+} from '@/lib/members';
 import type { CastMember } from './types';
 
 interface AnggotaListProps {
   members: CastMember[];
   loading: boolean;
   searchQuery: string;
+  selectedGeneration: string;
   onResetSearch: () => void;
   onEditMember: (member: CastMember) => void;
   onDeleteMember: (id: string) => void;
@@ -28,32 +36,41 @@ export function AnggotaList({
   members,
   loading,
   searchQuery,
+  selectedGeneration,
   onResetSearch,
   onEditMember,
   onDeleteMember,
   onAddMember,
 }: AnggotaListProps) {
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortDirection, setSortDirection] = useState<'desc' | 'asc'>('desc');
 
   const filteredAndSortedMembers = useMemo(() => {
+    const generationTarget: number | 'all' | 'unassigned' =
+      selectedGeneration === 'all'
+        ? 'all'
+        : selectedGeneration === 'unassigned'
+        ? 'unassigned'
+        : Number.parseInt(selectedGeneration, 10) || 'all';
+
+    const byGeneration = filterMembersByGeneration(members, generationTarget);
     const q = searchQuery.toLowerCase().trim();
-    const result = members.filter(
-      (member) =>
-        member.name.toLowerCase().includes(q) ||
-        (member.position || '').toLowerCase().includes(q) ||
-        member.id.toLowerCase().includes(q)
-    );
+    const searched = q
+      ? byGeneration.filter((member) => {
+          const genLabel = formatGenerationLabel(member.generation).toLowerCase();
+          return (
+            member.name.toLowerCase().includes(q) ||
+            (member.position || '').toLowerCase().includes(q) ||
+            genLabel.includes(q) ||
+            member.id.toLowerCase().includes(q)
+          );
+        })
+      : byGeneration;
 
-    result.sort((a, b) => {
-      const comparison = a.name.localeCompare(b.name, 'id', { sensitivity: 'base' });
-      return sortDirection === 'asc' ? comparison : -comparison;
-    });
-
-    return result;
-  }, [members, searchQuery, sortDirection]);
+    return sortMembersByGenerationAndName(searched, sortDirection);
+  }, [members, selectedGeneration, searchQuery, sortDirection]);
 
   const toggleSort = () => {
-    setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    setSortDirection((prev) => (prev === 'desc' ? 'asc' : 'desc'));
   };
 
   if (loading) {
@@ -69,8 +86,8 @@ export function AnggotaList({
       <div className="p-4 sm:p-6">
         <AdminEmptyState
           icon={Users}
-          title="Belum Ada Anggota Terdaftar"
-          description="Tambahkan profil anggota, pemeran, atau kru produksi ke dalam daftar Keturunan Dekik."
+          title="Belum Ada Anggota Keturunan"
+          description="Tambahkan foto 1:1, keturunan angkatan, dan struktur formal anggota ke dalam Keturunan Dekik."
           actionLabel="Tambah Anggota Pertama"
           onAction={onAddMember}
         />
@@ -84,8 +101,12 @@ export function AnggotaList({
         <AdminEmptyState
           icon={Search}
           title="Tidak Ditemukan"
-          description={`Tidak ada anggota yang cocok dengan pencarian "${searchQuery}".`}
-          actionLabel="Reset Pencarian"
+          description={
+            searchQuery
+              ? `Tidak ada anggota yang cocok dengan pencarian "${searchQuery}".`
+              : 'Belum ada anggota pada keturunan yang dipilih.'
+          }
+          actionLabel="Reset Filter"
           onAction={onResetSearch}
         />
       </div>
@@ -99,7 +120,7 @@ export function AnggotaList({
           <TableHeader className="bg-muted/50">
             <TableRow>
               <TableHead className="px-5 w-24 text-center text-micro uppercase tracking-wider">
-                Foto
+                Foto 1:1
               </TableHead>
               <TableHead className="px-5">
                 <Button
@@ -109,12 +130,15 @@ export function AnggotaList({
                   onClick={toggleSort}
                   className="-ml-2 h-8 px-2 text-micro uppercase tracking-wider cursor-pointer"
                 >
-                  <span>Nama Anggota</span>
+                  <span>Anggota &amp; Struktur Formal</span>
                   <ArrowUpDown />
                   <span className="text-nano text-muted-foreground lowercase">
-                    ({sortDirection === 'asc' ? 'A-Z' : 'Z-A'})
+                    ({sortDirection === 'desc' ? 'terbaru' : 'terlama'})
                   </span>
                 </Button>
+              </TableHead>
+              <TableHead className="px-5 w-40 text-micro uppercase tracking-wider">
+                Keturunan
               </TableHead>
               <TableHead className="px-5 text-right w-32 text-micro uppercase tracking-wider">
                 Aksi
@@ -125,7 +149,7 @@ export function AnggotaList({
             {filteredAndSortedMembers.map((member) => (
               <TableRow key={member.id}>
                 <TableCell className="px-5 py-3.5 text-center">
-                  <div className="w-10 h-12 mx-auto rounded-md overflow-hidden bg-muted border shrink-0 flex items-center justify-center">
+                  <div className="size-11 aspect-square mx-auto rounded-lg overflow-hidden bg-muted border shrink-0 flex items-center justify-center">
                     {member.photoUrl ? (
                       <img
                         src={member.photoUrl}
@@ -142,9 +166,15 @@ export function AnggotaList({
                   <div className="flex flex-col">
                     <span className="font-medium text-foreground">{member.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {member.position || 'Anggota Teater Dekik'}
+                      {member.position || 'Anggota'}
                     </span>
                   </div>
+                </TableCell>
+
+                <TableCell className="px-5 py-3.5">
+                  <Badge variant="outline" className="tabular-nums">
+                    {formatGenerationLabel(member.generation)}
+                  </Badge>
                 </TableCell>
 
                 <TableCell className="px-5 py-3.5 text-right">
@@ -183,7 +213,7 @@ export function AnggotaList({
         {filteredAndSortedMembers.map((member) => (
           <div key={member.id} className="p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-14 rounded-md overflow-hidden bg-muted border shrink-0 flex items-center justify-center">
+              <div className="size-11 aspect-square rounded-lg overflow-hidden bg-muted border shrink-0 flex items-center justify-center">
                 {member.photoUrl ? (
                   <img
                     src={member.photoUrl}
@@ -194,12 +224,17 @@ export function AnggotaList({
                   <User className="size-4 text-muted-foreground" />
                 )}
               </div>
-              <div className="min-w-0">
-                <p className="font-semibold text-sm text-foreground truncate">
-                  {member.name}
-                </p>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="font-semibold text-sm text-foreground truncate">
+                    {member.name}
+                  </p>
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0 tabular-nums">
+                    {formatGenerationBadge(member.generation)}
+                  </Badge>
+                </div>
                 <p className="text-xs text-muted-foreground truncate">
-                  {member.position || 'Anggota Teater Dekik'}
+                  {member.position || 'Anggota'}
                 </p>
               </div>
             </div>

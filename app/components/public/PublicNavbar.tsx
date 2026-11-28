@@ -11,6 +11,7 @@ const navLinks = [
   { href: '/events', label: 'Pementasan' },
   { href: '/merchandise', label: 'Merchandise' },
   { href: '/galeri', label: 'Galeri' },
+  { href: '/keturunan', label: 'Keturunan' },
   { href: '/tentang', label: 'Tentang' },
 ];
 

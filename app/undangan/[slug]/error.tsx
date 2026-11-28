@@ -22,7 +22,7 @@ export default function InvitationError({
           <AlertTriangle className="w-6 h-6 text-danger" />
         </div>
         <p className="text-nano uppercase tracking-[0.25em] text-content-subtle mb-2">
-          Undangan Digital VIP
+          Undangan Digital
         </p>
         <h1 className="font-cormorant text-2xl sm:text-3xl font-semibold text-content">
           Undangan gagal dimuat

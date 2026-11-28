@@ -5,8 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { CalendarDays, MapPin, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
-import { AdminMetricCard } from '@/app/admin/_components';
-import { slugifyText, getEventSlug } from '@/lib/assets';
+import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
+import { slugifyText } from '@/lib/assets';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import type { EventItem } from '@/lib/types';
 import {
@@ -18,23 +18,24 @@ import {
 
 const EMPTY_EVENT_FORM: EventFormState = {
   title: '',
-  slug: '',
   creator: '',
+  director: '',
   date: '',
-  location: '',
   description: '',
+  location: '',
   gmaps_url: '',
   youtube_url: '',
-  spotify_url: '',
 };
 
 export default function EventsPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_EVENT_FORM);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [pendingDeleteEventId, setPendingDeleteEventId] = useState<string | null>(null);
 
   const queryEvents = useCallback(async () => {
     const { data } = await supabase
@@ -121,24 +122,20 @@ export default function EventsPage() {
     e.preventDefault();
     if (!eventForm.title.trim()) return;
 
-    const rawSlugInput = eventForm.slug?.trim();
-    const resolvedSlug = await resolveUniqueEventSlug(
-      editingEvent
-        ? rawSlugInput || editingEvent.slug || eventForm.title
-        : rawSlugInput || eventForm.title,
-      editingEvent?.id
-    );
+    const resolvedSlug =
+      editingEvent?.slug?.trim() ||
+      (await resolveUniqueEventSlug(eventForm.title, editingEvent?.id));
 
     const payload = {
       title: eventForm.title.trim(),
       slug: resolvedSlug,
       creator: eventForm.creator?.trim() || '',
+      director: eventForm.director?.trim() || null,
       date: eventForm.date || null,
       location: eventForm.location?.trim() || '',
       description: eventForm.description?.trim() || '',
       gmaps_url: eventForm.gmaps_url?.trim() || '',
       youtube_url: eventForm.youtube_url?.trim() || null,
-      spotify_url: eventForm.spotify_url?.trim() || null,
     };
 
     if (editingEvent) {
@@ -178,16 +175,17 @@ export default function EventsPage() {
     }
   };
 
-  const handleDeleteEvent = async (id: string) => {
-    if (
-      !confirm(
-        'Hapus pementasan ini? Aset visual yang terkait di storage juga akan dibersihkan.'
-      )
-    ) {
-      return;
-    }
+  const handleDeleteEvent = (id: string) => {
+    setPendingDeleteEventId(id);
+  };
 
-    const { error } = await supabase.from('events').delete().eq('id', id);
+  const executeDeleteEvent = async () => {
+    if (!pendingDeleteEventId) return;
+
+    const { error } = await supabase
+      .from('events')
+      .delete()
+      .eq('id', pendingDeleteEventId);
     if (error) {
       const message =
         error.code === '23503'
@@ -197,7 +195,7 @@ export default function EventsPage() {
       return;
     }
 
-    await removeEventStorageFolder(id);
+    await removeEventStorageFolder(pendingDeleteEventId);
     toast.success('Pementasan berhasil dihapus.');
     void revalidatePublicContent();
     void fetchData();
@@ -213,14 +211,13 @@ export default function EventsPage() {
     setEditingEvent(ev);
     setEventForm({
       title: ev.title,
-      slug: ev.slug || getEventSlug(ev),
       creator: ev.creator || '',
+      director: ev.director || '',
       date: ev.date || '',
-      location: ev.location || '',
       description: ev.description || '',
+      location: ev.location || '',
       gmaps_url: ev.gmaps_url || '',
       youtube_url: ev.youtube_url || '',
-      spotify_url: ev.spotify_url || '',
     });
     setIsModalOpen(true);
   };
@@ -232,38 +229,37 @@ export default function EventsPage() {
 
   const withLocationCount = events.filter((ev) => Boolean(ev.location)).length;
   const withRecordingCount = events.filter((ev) => Boolean(ev.youtube_url)).length;
+  const normalizedQuery = searchQuery.toLowerCase().trim();
+  const filteredEvents = events.filter((ev) => {
+    if (!normalizedQuery) return true;
+    return (
+      ev.title.toLowerCase().includes(normalizedQuery) ||
+      (ev.creator || '').toLowerCase().includes(normalizedQuery) ||
+      (ev.director || '').toLowerCase().includes(normalizedQuery) ||
+      (ev.location || '').toLowerCase().includes(normalizedQuery)
+    );
+  });
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      <EventsToolbar events={events} onAddEvent={openAddModal} />
+    <div className="flex flex-col gap-4 pb-10">
+      <AdminStatStrip
+        ariaLabel="Statistik Pementasan"
+        items={[
+          { label: 'Total Pementasan', value: events.length, icon: CalendarDays },
+          { label: 'Lokasi Terisi', value: withLocationCount, icon: MapPin },
+          { label: 'Arsip Video', value: withRecordingCount, icon: Video },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <AdminMetricCard
-          label="Total Pementasan"
-          value={events.length}
-          icon={CalendarDays}
-          tone="primary"
-          hint="Seluruh jadwal pertunjukan terdaftar"
-        />
-        <AdminMetricCard
-          label="Lokasi Terisi"
-          value={withLocationCount}
-          icon={MapPin}
-          tone="info"
-          hint="Memiliki alamat venue pementasan"
-        />
-        <AdminMetricCard
-          label="Arsip Video"
-          value={withRecordingCount}
-          icon={Video}
-          tone="success"
-          hint="Terkait dengan tautan YouTube resmi"
-        />
-      </div>
+      <EventsToolbar
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        onAddEvent={openAddModal}
+      />
 
       <Card className="overflow-hidden py-0">
         <EventsList
-          events={events}
+          events={filteredEvents}
           loading={loading}
           onEditEvent={openEditModal}
           onDeleteEvent={handleDeleteEvent}
@@ -278,6 +274,17 @@ export default function EventsPage() {
         setEventForm={setEventForm}
         isEditing={!!editingEvent}
         onSave={handleSaveEvent}
+      />
+
+      <ConfirmAlertDialog
+        open={Boolean(pendingDeleteEventId)}
+        onOpenChange={(open) => !open && setPendingDeleteEventId(null)}
+        title={`Hapus pementasan "${
+          events.find((ev) => ev.id === pendingDeleteEventId)?.title || 'ini'
+        }"?`}
+        description="Aset visual yang terkait di storage juga akan dibersihkan secara permanen."
+        confirmLabel="Hapus Pementasan"
+        onConfirm={executeDeleteEvent}
       />
     </div>
   );

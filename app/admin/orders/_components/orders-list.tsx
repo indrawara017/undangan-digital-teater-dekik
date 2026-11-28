@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Eye,
   CheckCircle2,
@@ -21,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { AdminEmptyState } from '@/app/admin/_components';
+import { AdminEmptyState, ConfirmAlertDialog } from '@/app/admin/_components';
 import type { OrderDetail } from './orders-modal';
 
 interface OrdersListProps {
@@ -39,6 +40,7 @@ export function OrdersList({
   loading,
   showEventColumn = false,
 }: OrdersListProps) {
+  const [pendingConfirmOrder, setPendingConfirmOrder] = useState<OrderDetail | null>(null);
   if (loading) {
     return (
       <Card className="p-8 text-xs text-muted-foreground text-center">
@@ -215,11 +217,7 @@ export function OrdersList({
                       <Button
                         type="button"
                         size="sm"
-                        onClick={async () => {
-                          if (confirm(`Konfirmasi lunas pesanan ${order.order_number}?`)) {
-                            await onConfirmPaid(order.id);
-                          }
-                        }}
+                        onClick={() => setPendingConfirmOrder(order)}
                         title="Langsung Konfirmasi Lunas"
                         className="cursor-pointer"
                       >
@@ -283,11 +281,7 @@ export function OrdersList({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={async () => {
-                    if (confirm(`Konfirmasi lunas pesanan ${order.order_number}?`)) {
-                      await onConfirmPaid(order.id);
-                    }
-                  }}
+                  onClick={() => setPendingConfirmOrder(order)}
                   className="flex-1 cursor-pointer"
                 >
                   Konfirmasi Lunas
@@ -297,6 +291,19 @@ export function OrdersList({
           </div>
         ))}
       </div>
+
+      <ConfirmAlertDialog
+        open={Boolean(pendingConfirmOrder)}
+        onOpenChange={(open) => !open && setPendingConfirmOrder(null)}
+        variant="default"
+        title={`Konfirmasi lunas pesanan ${pendingConfirmOrder?.order_number || ''}?`}
+        description="Pesanan akan ditandai lunas dan e-tiket pembeli segera diaktifkan."
+        confirmLabel="Konfirmasi Lunas"
+        onConfirm={async () => {
+          if (!pendingConfirmOrder) return;
+          await onConfirmPaid(pendingConfirmOrder.id);
+        }}
+      />
     </Card>
   );
 }

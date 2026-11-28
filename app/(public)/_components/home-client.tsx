@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import {
   getEventBackgroundUrl,
   getEventPosterUrl,
@@ -15,7 +15,13 @@ import {
   orderPublicEvents,
 } from "@/lib/public-events";
 
-import type { GlobalConfig } from "@/lib/config";
+import {
+  buildTimelineEventMap,
+  getTimelineEventHref,
+  resolvePublicTimeline,
+  type GlobalConfig,
+  type TimelineEventItem,
+} from "@/lib/config";
 import type { EventItem, MerchandiseItem, SponsorItem } from "@/lib/types";
 
 export type { SponsorItem };
@@ -26,6 +32,7 @@ interface HomeClientProps {
   sponsorLogos?: string[];
   sponsors?: SponsorItem[];
   merchandise?: MerchandiseItem[];
+  timelineEvents?: TimelineEventItem[];
   memberCount?: number;
   foundingYear?: string;
   referenceTime: number;
@@ -80,21 +87,51 @@ function formatPrice(price: number) {
   }).format(price);
 }
 
+function SponsorMarqueeTile({
+  sponsor,
+  isClone = false,
+  className = "",
+}: {
+  sponsor: SponsorItem;
+  isClone?: boolean;
+  className?: string;
+}) {
+  const displayName = sponsor.displayName || sponsor.name.split("---")[0];
+  return (
+    <div
+      aria-hidden={isClone ? "true" : undefined}
+      className={`flex flex-col items-center gap-2.5 lg:gap-3 shrink-0 group ${className}`}
+    >
+      <div className="h-14 sm:h-16 lg:h-24 w-full flex items-center justify-center">
+        <img
+          src={sponsor.url}
+          alt={isClone ? "" : `Sponsor ${displayName}`}
+          loading="lazy"
+          decoding="async"
+          className="h-12 sm:h-14 lg:h-20 w-auto max-w-[130px] sm:max-w-[150px] lg:max-w-[180px] object-contain opacity-90 group-hover:opacity-100 transition-opacity"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      </div>
+      <span className="text-nano lg:text-xs font-mono uppercase tracking-[0.16em] text-paper-muted text-center truncate w-full">
+        {displayName}
+      </span>
+    </div>
+  );
+}
+
 const HERO_VIDEO_WEBM_SRC = "/videos/hero-stage.webm?v=2";
 const HERO_VIDEO_MP4_SRC = "/videos/hero-stage.mp4?v=2";
 const HERO_BRAND_LATIN = "Teater Dekik";
+const HERO_BRAND_JAVANESE = "꧋ꦠꦼꦲꦠꦼꦂ ꦢꦼꦏꦶꦏ꧀";
 
 type ScriptKind = "latin" | "javanese";
 
-interface HeroWordDisplay {
-  script: ScriptKind;
-  count: number;
-}
-
 interface HeroTypingState {
-  stepIndex: number;
+  script: ScriptKind;
   phase: "hold" | "erasing" | "typing";
-  words: [HeroWordDisplay, HeroWordDisplay];
+  count: number;
 }
 
 function splitGraphemes(text: string): string[] {
@@ -105,103 +142,52 @@ function splitGraphemes(text: string): string[] {
   return text.match(/\P{M}\p{M}*/gu) ?? Array.from(text);
 }
 
-const HERO_BRAND_WORDS = [
-  {
-    id: "teater",
-    latin: splitGraphemes("Teater"),
-    javanese: splitGraphemes("꧋ꦠꦼꦲꦠꦼꦂ"),
-  },
-  {
-    id: "dekik",
-    latin: splitGraphemes("Dekik"),
-    javanese: splitGraphemes("ꦢꦼꦏꦶꦏ꧀"),
-  },
-] as const;
+const HERO_BRAND_SCRIPTS: Record<ScriptKind, string[]> = {
+  latin: splitGraphemes(HERO_BRAND_LATIN),
+  javanese: splitGraphemes(HERO_BRAND_JAVANESE),
+};
 
-const HERO_TYPE_CYCLE = [
-  { wordIndex: 0 as const, targetScript: "javanese" as const, holdBeforeMs: 2200 },
-  { wordIndex: 1 as const, targetScript: "javanese" as const, holdBeforeMs: 260 },
-  { wordIndex: 0 as const, targetScript: "latin" as const, holdBeforeMs: 2400 },
-  { wordIndex: 1 as const, targetScript: "latin" as const, holdBeforeMs: 260 },
-] as const;
-
-const HERO_ERASE_CHAR_MS = 65;
-const HERO_TYPE_CHAR_MS = 95;
-const HERO_PAUSE_AFTER_ERASE_MS = 140;
+const HERO_HOLD_MS = 2400;
+const HERO_ERASE_CHAR_MS = 55;
+const HERO_TYPE_CHAR_MS = 85;
+const HERO_PAUSE_AFTER_ERASE_MS = 160;
 
 const INITIAL_HERO_TYPING_STATE: HeroTypingState = {
-  stepIndex: 0,
+  script: "latin",
   phase: "hold",
-  words: [
-    { script: "latin", count: HERO_BRAND_WORDS[0].latin.length },
-    { script: "latin", count: HERO_BRAND_WORDS[1].latin.length },
-  ],
+  count: HERO_BRAND_SCRIPTS.latin.length,
 };
 
 function getHeroTypingDelayMs(state: HeroTypingState): number {
-  const step = HERO_TYPE_CYCLE[state.stepIndex];
-  if (state.phase === "hold") return step.holdBeforeMs;
+  if (state.phase === "hold") return HERO_HOLD_MS;
   if (state.phase === "erasing") return HERO_ERASE_CHAR_MS;
-  return state.words[step.wordIndex].count === 0
-    ? HERO_PAUSE_AFTER_ERASE_MS
-    : HERO_TYPE_CHAR_MS;
+  return state.count === 0 ? HERO_PAUSE_AFTER_ERASE_MS : HERO_TYPE_CHAR_MS;
 }
 
 function advanceHeroTypingState(prev: HeroTypingState): HeroTypingState {
-  const step = HERO_TYPE_CYCLE[prev.stepIndex];
-  const currentWord = prev.words[step.wordIndex];
-  const nextWords: [HeroWordDisplay, HeroWordDisplay] = [
-    { ...prev.words[0] },
-    { ...prev.words[1] },
-  ];
+  const nextScript: ScriptKind = prev.script === "latin" ? "javanese" : "latin";
 
-  if (prev.phase === "hold") {
-    const nextCount = Math.max(0, currentWord.count - 1);
-    nextWords[step.wordIndex] = {
-      script: nextCount === 0 ? step.targetScript : currentWord.script,
+  if (prev.phase === "hold" || prev.phase === "erasing") {
+    const nextCount = Math.max(0, prev.count - 1);
+    return {
+      script: nextCount === 0 ? nextScript : prev.script,
+      phase: nextCount === 0 ? "typing" : "erasing",
       count: nextCount,
     };
-    return {
-      stepIndex: prev.stepIndex,
-      phase: nextCount === 0 ? "typing" : "erasing",
-      words: nextWords,
-    };
   }
 
-  if (prev.phase === "erasing") {
-    const nextCount = Math.max(0, currentWord.count - 1);
-    nextWords[step.wordIndex] = {
-      script: nextCount === 0 ? step.targetScript : currentWord.script,
-      count: nextCount,
-    };
-    return {
-      stepIndex: prev.stepIndex,
-      phase: nextCount === 0 ? "typing" : "erasing",
-      words: nextWords,
-    };
-  }
-
-  const targetLength = HERO_BRAND_WORDS[step.wordIndex][step.targetScript].length;
-  const nextCount = Math.min(targetLength, currentWord.count + 1);
-  nextWords[step.wordIndex] = {
-    script: step.targetScript,
-    count: nextCount,
-  };
-
-  if (nextCount >= targetLength) {
-    return {
-      stepIndex: (prev.stepIndex + 1) % HERO_TYPE_CYCLE.length,
-      phase: "hold",
-      words: nextWords,
-    };
-  }
+  const targetLength = HERO_BRAND_SCRIPTS[prev.script].length;
+  const nextCount = Math.min(targetLength, prev.count + 1);
 
   return {
-    stepIndex: prev.stepIndex,
-    phase: "typing",
-    words: nextWords,
+    script: prev.script,
+    phase: nextCount >= targetLength ? "hold" : "typing",
+    count: nextCount,
   };
 }
+
+const HERO_REDUCED_MOTION_STORAGE_KEY = "teater-dekik:hero-reduced-motion";
+const HERO_REDUCED_MOTION_EVENT = "teater-dekik:hero-reduced-motion-change";
 
 function subscribeHeroMotionPreference(callback: () => void) {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -223,10 +209,39 @@ function getHeroVideoDisabledServerSnapshot() {
   return false;
 }
 
-function ensureHeroVideoAutoplay(el: HTMLVideoElement | null) {
+function subscribeUserReducedMotion(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(HERO_REDUCED_MOTION_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(HERO_REDUCED_MOTION_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function getUserReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(HERO_REDUCED_MOTION_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getUserReducedMotionServerSnapshot(): boolean {
+  return false;
+}
+
+function syncHeroVideoPlayback(el: HTMLVideoElement | null, paused: boolean) {
   if (!el) return;
   el.defaultMuted = true;
   el.muted = true;
+  if (paused) {
+    if (!el.paused && typeof el.pause === "function") {
+      el.pause();
+    }
+    return;
+  }
   if (el.paused && typeof el.play === "function") {
     void el.play()?.catch?.(() => {});
   }
@@ -238,12 +253,20 @@ export function HomeClient({
   sponsorLogos = [],
   sponsors = [],
   merchandise = [],
+  timelineEvents,
   memberCount = 0,
   foundingYear = "18 Juli 2010",
   referenceTime,
 }: HomeClientProps) {
   const runwayRef = useRef<HTMLDivElement>(null);
   const orderedEvents = orderPublicEvents(events, referenceTime);
+  const activeTimeline = resolvePublicTimeline(
+    timelineEvents,
+    events,
+    referenceTime
+  );
+  const previewTimeline = activeTimeline.slice(0, 5);
+  const timelineEventsById = buildTimelineEventMap(events);
   const featuredEvent = orderedEvents[0];
   const featuredEventReadyToOrder =
     featuredEvent && isPublicEventReadyToOrder(featuredEvent, referenceTime);
@@ -261,30 +284,55 @@ export function HomeClient({
     getHeroVideoDisabledSnapshot,
     getHeroVideoDisabledServerSnapshot
   );
+  const userReducedMotion = useSyncExternalStore(
+    subscribeUserReducedMotion,
+    getUserReducedMotionSnapshot,
+    getUserReducedMotionServerSnapshot
+  );
   const isHeroVideoDisabled = prefersReducedMotion;
+  const isHeroMotionReduced = prefersReducedMotion || userReducedMotion;
   const activeTypingState =
-    !featuredEvent && !prefersReducedMotion
+    !featuredEvent && !isHeroMotionReduced
       ? heroTypingState
       : INITIAL_HERO_TYPING_STATE;
+  const isJavaneseHero = activeTypingState.script === "javanese";
+  const visibleHeroText = HERO_BRAND_SCRIPTS[activeTypingState.script]
+    .slice(0, activeTypingState.count)
+    .join("");
+  const isHeroTyping = activeTypingState.phase !== "hold";
 
-  const handleHeroVideoRef = useCallback((el: HTMLVideoElement | null) => {
-    heroVideoRef.current = el;
-    ensureHeroVideoAutoplay(el);
+  const toggleHeroMotionPreference = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const next = !getUserReducedMotionSnapshot();
+    try {
+      window.localStorage.setItem(HERO_REDUCED_MOTION_STORAGE_KEY, next ? "1" : "0");
+      window.dispatchEvent(new Event(HERO_REDUCED_MOTION_EVENT));
+    } catch {
+      // Abaikan jika browser memblokir localStorage
+    }
   }, []);
+
+  const handleHeroVideoRef = useCallback(
+    (el: HTMLVideoElement | null) => {
+      heroVideoRef.current = el;
+      syncHeroVideoPlayback(el, isHeroMotionReduced);
+    },
+    [isHeroMotionReduced]
+  );
 
   useEffect(() => {
     if (isHeroVideoDisabled || heroVideoFailed) return;
-    ensureHeroVideoAutoplay(heroVideoRef.current);
-  }, [isHeroVideoDisabled, heroVideoFailed]);
+    syncHeroVideoPlayback(heroVideoRef.current, userReducedMotion);
+  }, [isHeroVideoDisabled, heroVideoFailed, userReducedMotion]);
 
   useEffect(() => {
-    if (featuredEvent || prefersReducedMotion) return;
+    if (featuredEvent || isHeroMotionReduced) return;
     const delay = getHeroTypingDelayMs(heroTypingState);
     const timer = window.setTimeout(() => {
       setHeroTypingState((prev) => advanceHeroTypingState(prev));
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [featuredEvent, prefersReducedMotion, heroTypingState]);
+  }, [featuredEvent, isHeroMotionReduced, heroTypingState]);
 
   const heroImageUrl =
     featuredEvent && heroImgStage === "background"
@@ -312,13 +360,19 @@ export function HomeClient({
   const scrollRunway = (direction: -1 | 1) => {
     const el = runwayRef.current;
     if (!el) return;
-    el.scrollBy({ left: direction * 380, behavior: "smooth" });
+    el.scrollBy({
+      left: direction * 380,
+      behavior: isHeroMotionReduced ? "auto" : "smooth",
+    });
   };
 
   return (
     <div className="flex flex-col w-full">
       {/* ===== 1. ABOVE-THE-FOLD: FULL-SCREEN HERO + MARQUEE COMBINED IN 100DVH ===== */}
-      <div className="min-h-[100dvh] w-full flex flex-col bg-stage-noir pb-14 lg:pb-0">
+      <div
+        data-hero-motion={isHeroMotionReduced ? "reduced" : "calm"}
+        className="min-h-[100dvh] w-full flex flex-col bg-stage-noir pb-14 lg:pb-0"
+      >
         <section className="relative flex-1 min-h-0 w-full flex flex-col justify-between bg-stage-noir text-stage-noir-ink overflow-hidden pt-20 pb-5 sm:pb-6 px-4 sm:px-6 lg:px-8">
           <div
             className="absolute inset-0 overflow-hidden pointer-events-none"
@@ -330,7 +384,7 @@ export function HomeClient({
                 alt={featuredEvent?.title || "Teater Dekik"}
                 fetchPriority="high"
                 decoding="async"
-                className="h-full w-full object-cover object-center opacity-50"
+                className="h-full w-full object-cover object-center opacity-70"
                 onError={() => {
                   setHeroImgStage((prev) => (prev === "background" ? "poster" : "none"));
                 }}
@@ -341,7 +395,7 @@ export function HomeClient({
               <video
                 ref={handleHeroVideoRef}
                 poster={heroImageUrl || undefined}
-                autoPlay
+                autoPlay={!isHeroMotionReduced}
                 muted
                 loop
                 playsInline
@@ -351,10 +405,18 @@ export function HomeClient({
                 disableRemotePlayback
                 aria-hidden="true"
                 tabIndex={-1}
-                onLoadedMetadata={(e) => ensureHeroVideoAutoplay(e.currentTarget)}
-                onLoadedData={(e) => ensureHeroVideoAutoplay(e.currentTarget)}
-                onCanPlay={(e) => ensureHeroVideoAutoplay(e.currentTarget)}
-                className="h-full w-full object-cover object-center transform-gpu motion-reduce:hidden"
+                onLoadedMetadata={(e) =>
+                  syncHeroVideoPlayback(e.currentTarget, isHeroMotionReduced)
+                }
+                onLoadedData={(e) =>
+                  syncHeroVideoPlayback(e.currentTarget, isHeroMotionReduced)
+                }
+                onCanPlay={(e) =>
+                  syncHeroVideoPlayback(e.currentTarget, isHeroMotionReduced)
+                }
+                className={`h-full w-full object-cover object-center transform-gpu motion-reduce:hidden transition-opacity duration-500 ${
+                  userReducedMotion ? "opacity-65" : "opacity-85"
+                }`}
               >
                 <source src={HERO_VIDEO_WEBM_SRC} type="video/webm" />
                 <source
@@ -367,7 +429,7 @@ export function HomeClient({
           </div>
 
           <div
-            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-stage-noir/65 via-stage-noir/25 to-stage-noir/85"
+            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-stage-noir/60 via-stage-noir/20 to-stage-noir/80"
             aria-hidden="true"
           />
 
@@ -378,7 +440,7 @@ export function HomeClient({
           </div>
 
           {/* Center Interactive Typographic Lockup (Fluid Responsive Scale) */}
-          <div className="relative z-10 max-w-5xl mx-auto w-full text-center my-auto py-4 sm:py-8 px-2">
+          <div className="relative z-10 max-w-5xl mx-auto w-full text-center my-auto py-4 sm:py-8 px-2 drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
             <Link
               href={
                 featuredEvent
@@ -392,7 +454,7 @@ export function HomeClient({
                   <p className="font-serif-editorial text-[clamp(1.65rem,4.6vw,3.75rem)] font-normal text-stage-noir-ink tracking-tight leading-[1.04] break-words group-hover:text-primary transition-colors">
                     {featuredEvent.creator || "Teater Dekik"}
                   </p>
-                  <h1 className="font-sans italic text-[clamp(2.2rem,7.2vw,5.25rem)] font-normal text-stage-noir-ink tracking-tight leading-[0.98] mt-1 break-words group-hover:text-primary transition-colors">
+                  <h1 className="font-sans italic text-[clamp(2.2rem,7.6vw,6rem)] font-normal text-stage-noir-ink tracking-tight leading-[0.98] mt-1 break-words group-hover:text-primary transition-colors">
                     {featuredEvent.title}
                   </h1>
                   <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
@@ -402,44 +464,45 @@ export function HomeClient({
                 </>
               ) : (
                 <>
-                  <p className="font-serif-editorial text-[clamp(1rem,2.3vw,1.85rem)] font-normal text-stage-noir-ink/85 tracking-wide leading-[1.15] group-hover:text-primary transition-colors">
+                  <p className="font-serif-editorial text-[clamp(1rem,2.4vw,2rem)] font-normal text-stage-noir-ink/85 tracking-wide leading-[1.15] group-hover:text-primary transition-colors">
                     SMA Negeri 1 Kraksaan
                   </p>
-                  <h1 className="relative mt-1.5 min-h-[clamp(4rem,10.8vw,7.75rem)] flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-5 font-sans tracking-tight">
+                  <h1 className="relative mt-1.5 min-h-[clamp(4rem,11.2vw,8.5rem)] flex items-center justify-center font-sans tracking-tight">
                     <span className="sr-only">{HERO_BRAND_LATIN}</span>
-                    {HERO_BRAND_WORDS.map((word, idx) => {
-                      const wordState = activeTypingState.words[idx];
-                      const isJavanese = wordState.script === "javanese";
-                      const visibleText = word[wordState.script]
-                        .slice(0, wordState.count)
-                        .join("");
-                      const isWordTyping =
-                        activeTypingState.phase !== "hold" &&
-                        HERO_TYPE_CYCLE[activeTypingState.stepIndex].wordIndex === idx;
-
-                      return (
-                        <span
-                          key={word.id}
-                          aria-hidden="true"
-                          lang={isJavanese ? "jv" : undefined}
-                          className={`inline-flex items-center justify-center whitespace-nowrap transition-colors duration-200 ${
-                            isJavanese
-                              ? "font-javanese font-normal not-italic tracking-normal leading-[1.5] py-1 text-[clamp(1.6rem,5.8vw,4.35rem)] text-stage-noir-ink"
-                              : "font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.2vw,5.25rem)] text-primary group-hover:opacity-90"
-                          }`}
-                        >
-                          <span>{visibleText}</span>
-                          {isWordTyping && (
-                            <span
-                              aria-hidden="true"
-                              className={`inline-block w-[2px] h-[0.82em] ml-1 animate-pulse ${
-                                isJavanese ? "bg-stage-noir-ink" : "bg-primary"
-                              }`}
-                            />
-                          )}
-                        </span>
-                      );
-                    })}
+                    <span
+                      aria-hidden="true"
+                      className="relative inline-grid max-w-full place-items-center align-middle text-center"
+                    >
+                      <span
+                        aria-hidden="true"
+                        data-sizer={HERO_BRAND_LATIN}
+                        className="hero-word-sizer col-start-1 row-start-1 font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.6vw,6rem)]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        data-sizer={HERO_BRAND_JAVANESE}
+                        className="hero-word-sizer col-start-1 row-start-1 font-javanese font-normal not-italic tracking-normal leading-[1.45] py-1 text-[clamp(1.55rem,5.8vw,4.75rem)]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        lang={isJavaneseHero ? "jv" : undefined}
+                        className={`col-start-1 row-start-1 inline-block max-w-full whitespace-pre-wrap text-center transition-colors duration-300 ${
+                          isJavaneseHero
+                            ? "font-javanese font-normal not-italic tracking-normal leading-[1.45] py-1 text-[clamp(1.55rem,5.8vw,4.75rem)] text-stage-noir-ink"
+                            : "font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.6vw,6rem)] text-primary group-hover:opacity-90"
+                        }`}
+                      >
+                        <span>{visibleHeroText}</span>
+                        {isHeroTyping && (
+                          <span
+                            aria-hidden="true"
+                            className={`inline-block align-[-0.08em] w-[2px] h-[0.78em] ml-1 opacity-60 ${
+                              isJavaneseHero ? "bg-stage-noir-ink" : "bg-primary"
+                            }`}
+                          />
+                        )}
+                      </span>
+                    </span>
                   </h1>
                   <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
                     Bersatu · Bersama · Berkarya
@@ -447,6 +510,29 @@ export function HomeClient({
                 </>
               )}
             </Link>
+
+            {!prefersReducedMotion && (
+              <div className="mt-5 sm:mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={toggleHeroMotionPreference}
+                  aria-pressed={userReducedMotion}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-stage-noir-line/70 bg-stage-noir/55 text-nano font-mono uppercase tracking-[0.16em] text-stage-noir-muted hover:text-stage-noir-ink hover:border-stage-noir-ink/50 transition-colors cursor-pointer"
+                >
+                  {userReducedMotion ? (
+                    <>
+                      <Play className="w-3 h-3" aria-hidden="true" />
+                      <span>Putar Gerak</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-3 h-3" aria-hidden="true" />
+                      <span>Kurangi Gerak</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Bottom Corner Arrow Anchors */}
@@ -484,9 +570,9 @@ export function HomeClient({
         {/* Kinetic Uppercase Marquee Strip Attached to Hero Fold */}
         <section
           aria-label="Sorotan Musim"
-          className="shrink-0 bg-paper text-paper-ink border-y border-paper-line py-2.5 sm:py-3.5 overflow-hidden select-none"
+          className="shrink-0 bg-paper text-paper-ink/85 border-y border-paper-line py-2 sm:py-3 overflow-hidden select-none"
         >
-          <div className="editorial-marquee-track text-xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold uppercase tracking-tight">
+          <div className="editorial-marquee-track text-lg sm:text-2xl md:text-3xl lg:text-4xl font-bold uppercase tracking-tight">
             {[0, 1, 2, 3].map((idx) => (
               <span key={idx} className="whitespace-nowrap pr-6">
                 {marqueePhrase}
@@ -689,6 +775,85 @@ export function HomeClient({
         </div>
       </section>
 
+      {/* ===== 3.5 SPONSOR & MITRA MARQUEE BERJALAN (MENGIKUTI TEMA PUBLIK) ===== */}
+      {config?.showSponsors !== false && sponsorList.length > 0 && (() => {
+        const sponsorRepeatCount = Math.max(1, Math.ceil(7 / sponsorList.length));
+        const sponsorHalfCount = sponsorList.length * sponsorRepeatCount;
+        const sponsorMarqueeDurationSec = Math.max(9, Math.round(sponsorHalfCount * 1.4));
+
+        return (
+          <section
+            aria-label="Sponsor dan Mitra"
+            data-hero-motion={isHeroMotionReduced ? "reduced" : "calm"}
+            className="bg-paper text-paper-ink border-t border-paper-line py-12 sm:py-16 lg:py-20 overflow-hidden"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 text-center mb-7 sm:mb-9 lg:mb-10">
+              <p className="text-micro font-mono uppercase tracking-[0.22em] text-paper-muted">
+                Sponsor &amp; Mitra
+              </p>
+              <h2 className="font-serif-editorial text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight mt-1">
+                Didukung <span className="font-sans italic">Oleh</span>
+              </h2>
+            </div>
+
+            {isHeroMotionReduced ? (
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex flex-wrap items-center justify-center gap-8 sm:gap-12 py-2">
+                {sponsorList.map((sponsor, idx) => (
+                  <SponsorMarqueeTile
+                    key={`${sponsor.name}-${idx}`}
+                    sponsor={sponsor}
+                    className="w-36 sm:w-44 lg:w-52 px-2"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="w-full max-w-[1440px] mx-auto px-2 sm:px-6 lg:px-8">
+                <div className="@container relative w-full overflow-hidden">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-[calc(100cqi/5)] lg:w-[calc(100cqi/7)] bg-gradient-to-r from-paper via-paper/90 to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-[calc(100cqi/5)] lg:w-[calc(100cqi/7)] bg-gradient-to-l from-paper via-paper/90 to-transparent"
+                  />
+
+                  <div className="flex overflow-hidden py-2 lg:py-3">
+                    <div
+                      className="sponsor-marquee-track items-center"
+                      style={
+                        {
+                          "--sponsor-marquee-duration": `${sponsorMarqueeDurationSec}s`,
+                        } as CSSProperties
+                      }
+                    >
+                      {[0, 1].map((halfIdx) => (
+                        <div
+                          key={halfIdx}
+                          aria-hidden={halfIdx === 1 ? "true" : undefined}
+                          className="flex items-center shrink-0"
+                        >
+                          {Array.from({ length: sponsorRepeatCount }).map((_, repeatIdx) =>
+                            sponsorList.map((sponsor, sIdx) => (
+                              <SponsorMarqueeTile
+                                key={`${halfIdx}-${repeatIdx}-${sponsor.name}-${sIdx}`}
+                                sponsor={sponsor}
+                                isClone={halfIdx > 0 || repeatIdx > 0}
+                                className="w-[calc(100cqi/3)] sm:w-[calc(100cqi/5)] lg:w-[calc(100cqi/7)] px-3 sm:px-4 lg:px-5"
+                              />
+                            ))
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
       {/* ===== 4. STICKY 50/50 MANIFESTO & KOLEKSI SPLIT ===== */}
       <section
         aria-label="Manifesto dan Koleksi"
@@ -809,33 +974,54 @@ export function HomeClient({
             </>
           ) : (
             <>
-              <div className="border-b border-paper-line pb-4">
-                <p className="text-micro font-mono uppercase tracking-[0.22em] text-paper-muted">
-                  Arsip Pementasan
-                </p>
-                <h3 className="font-serif-editorial text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight mt-1">
-                  Jejak <span className="font-sans italic">Karya Pementasan</span>
-                </h3>
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-paper-line pb-4">
+                <div>
+                  <p className="text-micro font-mono uppercase tracking-[0.22em] text-paper-muted">
+                    Linimasa &amp; Arsip
+                  </p>
+                  <h3 className="font-serif-editorial text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight mt-1">
+                    Jejak <span className="font-sans italic">Karya Pementasan</span>
+                  </h3>
+                </div>
+                <Link
+                  href="/tentang#linimasa"
+                  className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-paper-ink hover:text-cobalt shrink-0"
+                >
+                  <span>Lihat seluruh linimasa</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
 
-              <div className="divide-y divide-paper-line border-b border-paper-line">
-                {orderedEvents.slice(0, 4).map((ev) => (
-                  <Link
-                    key={ev.id}
-                    href={`/events/${getEventSlug(ev)}`}
-                    className="group py-5 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-micro font-mono uppercase tracking-[0.16em] text-paper-muted">
-                        {formatDate(ev.date)}
-                      </p>
-                      <p className="font-serif-editorial text-xl sm:text-2xl mt-1 group-hover:text-cobalt transition-colors truncate">
-                        {ev.title}
-                      </p>
-                    </div>
-                    <ArrowRight className="w-5 h-5 shrink-0 text-paper-muted group-hover:text-cobalt transition-colors" />
-                  </Link>
-                ))}
+              <div
+                aria-label="Daftar Jejak Karya Pementasan"
+                className="divide-y divide-paper-line border-b border-paper-line"
+              >
+                {previewTimeline.map((item, idx) => {
+                  const eventHref = getTimelineEventHref(item, timelineEventsById);
+                  return (
+                    <Link
+                      key={item.id || `${item.year}-${idx}`}
+                      href={eventHref ?? "/tentang#linimasa"}
+                      className="group py-4 sm:py-5 flex items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-micro font-mono uppercase tracking-[0.16em] text-paper-muted">
+                          {item.year}
+                          {item.tag ? ` · ${item.tag}` : ""}
+                        </p>
+                        <p className="font-serif-editorial text-xl sm:text-2xl mt-1 group-hover:text-cobalt transition-colors truncate">
+                          {item.title}
+                        </p>
+                        {item.desc && (
+                          <p className="text-xs sm:text-sm text-paper-muted line-clamp-2 mt-1 leading-relaxed">
+                            {item.desc}
+                          </p>
+                        )}
+                      </div>
+                      <ArrowRight className="w-5 h-5 shrink-0 text-paper-muted group-hover:text-cobalt transition-colors" />
+                    </Link>
+                  );
+                })}
               </div>
             </>
           )}
@@ -902,45 +1088,6 @@ export function HomeClient({
           </p>
         </Link>
       </section>
-
-      {/* ===== 6. PARTNER & SPONSOR STRIP ===== */}
-      {config?.showSponsors !== false && sponsorList.length > 0 && (
-        <section
-          aria-label="Sponsor dan Mitra"
-          className="bg-stage-noir text-stage-noir-ink border-t border-stage-noir-line py-12 sm:py-16 px-4 sm:px-6 lg:px-8"
-        >
-          <div className="max-w-7xl mx-auto">
-            <p className="text-micro font-mono uppercase tracking-[0.24em] text-stage-noir-muted text-center mb-8">
-              Mitra &amp; Sponsor Pementasan
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-12">
-              {sponsorList.map((sponsor, idx) => {
-                const displayName = sponsor.displayName || sponsor.name.split("---")[0];
-                return (
-                  <div
-                    key={`${sponsor.name}-${idx}`}
-                    className="flex flex-col items-center gap-2 group"
-                  >
-                    <img
-                      src={sponsor.url}
-                      alt={`Sponsor ${displayName}`}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-9 sm:h-11 w-auto max-w-[140px] object-contain opacity-75 group-hover:opacity-100 transition-opacity"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
-                    <span className="text-nano font-mono uppercase tracking-[0.18em] text-stage-noir-muted">
-                      {displayName}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

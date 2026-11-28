@@ -12,6 +12,7 @@ const footerLinks = [
       { label: 'Pementasan', href: '/events' },
       { label: 'Merchandise', href: '/merchandise' },
       { label: 'Galeri', href: '/galeri' },
+      { label: 'Keturunan Anggota', href: '/keturunan' },
       { label: 'Tentang Kami', href: '/tentang' },
     ],
   },

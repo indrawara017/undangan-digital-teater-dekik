@@ -1,51 +1,31 @@
 'use client';
 
-import Image from 'next/image';
-import { Users } from 'lucide-react';
-import type { TimelineEventItem } from '@/lib/config';
-import type { MemberItem } from '@/lib/types';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { KeturunanDirectory } from '@/app/components/public/KeturunanDirectory';
+import {
+  buildTimelineEventMap,
+  getTimelineEventHref,
+  resolvePublicTimeline,
+  type TimelineEventItem,
+} from '@/lib/config';
+import type { EventItem, MemberItem } from '@/lib/types';
 
 interface TentangClientProps {
   members: MemberItem[];
   timelineEvents?: TimelineEventItem[];
+  events?: EventItem[];
+  referenceTime?: number;
 }
 
-const fallbackTimelineEvents: TimelineEventItem[] = [
-  {
-    year: '18 Juli 2010',
-    title: 'Awal Mula & Titik Temu',
-    desc: 'Pertemuan sekelompok pegiat seni muda di ruang sederhana yang menyatukan tekad untuk mendirikan wadah teater independen.',
-    tag: 'Kelahiran',
-  },
-  {
-    year: '2021',
-    title: 'Pementasan Perdana',
-    desc: 'Menggelar lakon perdana di panggung alternatif sebagai karya orisinal pertama Teater Dekik.',
-    tag: 'Pentas Pertama',
-  },
-  {
-    year: '2023',
-    title: 'Regenerasi & Kolaborasi',
-    desc: 'Memperkuat departemen musik & artistik serta menjalin kolaborasi lintas seni panggung.',
-    tag: 'Kolaborasi',
-  },
-  {
-    year: '2025',
-    title: 'Panggung Terbuka',
-    desc: 'Menyelenggarakan pementasan berskala lebih luas disertai dokumentasi pertunjukan untuk publik.',
-    tag: 'Pentas Terbuka',
-  },
-  {
-    year: '2026',
-    title: 'E-Tiket & Ruang Digital',
-    desc: 'Meluncurkan sistem ticketing terintegrasi dan undangan digital eksklusif bagi penonton setia.',
-    tag: 'Transformasi',
-  },
-];
-
-export function TentangClient({ members, timelineEvents }: TentangClientProps) {
-  const activeTimeline =
-    timelineEvents && timelineEvents.length > 0 ? timelineEvents : fallbackTimelineEvents;
+export function TentangClient({
+  members,
+  timelineEvents,
+  events = [],
+  referenceTime,
+}: TentangClientProps) {
+  const activeTimeline = resolvePublicTimeline(timelineEvents, events, referenceTime);
+  const timelineEventsById = buildTimelineEventMap(events);
 
   return (
     <div className="min-h-screen">
@@ -98,7 +78,10 @@ export function TentangClient({ members, timelineEvents }: TentangClientProps) {
       </section>
 
       {/* Burgundy × Sand Sticky Split Timeline */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 border-b border-paper-line">
+      <section
+        id="linimasa"
+        className="grid grid-cols-1 lg:grid-cols-12 border-b border-paper-line scroll-mt-16"
+      >
         <div className="lg:col-span-5 bg-stage-burgundy text-stage-sand">
           <div className="lg:sticky lg:top-16 p-8 sm:p-12 lg:p-14">
             <p className="text-micro font-mono tracking-[0.24em] uppercase opacity-75 mb-3">
@@ -115,88 +98,53 @@ export function TentangClient({ members, timelineEvents }: TentangClientProps) {
 
         <div className="lg:col-span-7 bg-stage-sand text-paper-ink p-8 sm:p-12 lg:p-14">
           <div className="border-t border-paper-line divide-y divide-paper-line">
-            {activeTimeline.map((item, index) => (
-              <div
-                key={item.id || `${item.year}-${index}`}
-                className="py-6 sm:py-8 grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-3 sm:gap-6 items-baseline"
-              >
-                <span
-                  className={`font-serif-editorial font-semibold text-stage-burgundy ${
-                    item.year.length > 6
-                      ? 'text-2xl sm:text-2xl leading-tight'
-                      : 'text-3xl sm:text-4xl leading-none'
-                  }`}
+            {activeTimeline.map((item, index) => {
+              const eventHref = getTimelineEventHref(item, timelineEventsById);
+              return (
+                <div
+                  key={item.id || `${item.year}-${index}`}
+                  className="py-6 sm:py-8 grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-3 sm:gap-6 items-baseline"
                 >
-                  {item.year}
-                </span>
-                <div>
-                  {item.tag && (
-                    <p className="text-nano font-mono uppercase tracking-[0.18em] text-paper-muted mb-1">
-                      {item.tag}
+                  <span
+                    className={`font-serif-editorial font-semibold text-stage-burgundy ${
+                      item.year.length > 6
+                        ? 'text-2xl sm:text-2xl leading-tight'
+                        : 'text-3xl sm:text-4xl leading-none'
+                    }`}
+                  >
+                    {item.year}
+                  </span>
+                  <div>
+                    {item.tag && (
+                      <p className="text-nano font-mono uppercase tracking-[0.18em] text-paper-muted mb-1">
+                        {item.tag}
+                      </p>
+                    )}
+                    <h3 className="text-lg sm:text-xl font-bold text-paper-ink">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-paper-muted leading-relaxed mt-2">
+                      {item.desc}
                     </p>
-                  )}
-                  <h3 className="text-lg sm:text-xl font-bold text-paper-ink">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-paper-muted leading-relaxed mt-2">
-                    {item.desc}
-                  </p>
+                    {eventHref && (
+                      <Link
+                        href={eventHref}
+                        className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-stage-burgundy hover:underline mt-3"
+                      >
+                        <span>Detail Pementasan</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Members Directory on Forest Green Split */}
-      {members.length > 0 && (
-        <section className="bg-stage-forest text-stage-sand py-14 sm:py-20 px-4 sm:px-8">
-          <div className="max-w-6xl mx-auto">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-10 border-b border-stage-sand/25">
-              <div>
-                <p className="text-micro font-mono uppercase tracking-[0.22em] opacity-75 mb-1">
-                  Ensemble Komunitas
-                </p>
-                <h2 className="font-serif-editorial text-3xl sm:text-4xl font-normal">
-                  Anggota &amp; Pengurus
-                </h2>
-              </div>
-              <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.16em] opacity-80">
-                <Users className="w-4 h-4" />
-                <span>{members.length} seniman</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-              {members.map((member) => (
-                <div key={member.id} className="group">
-                  <div className="aspect-[3/4] w-full bg-stage-noir overflow-hidden border border-stage-sand/20 mb-2.5">
-                    {member.photo_url ? (
-                      <Image
-                        src={member.photo_url}
-                        alt={member.name}
-                        width={240}
-                        height={320}
-                        className="object-cover w-full h-full grayscale group-hover:grayscale-0 transition-all duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-stage-sand/50 text-2xl font-serif-editorial">
-                        {member.name?.[0]?.toUpperCase() || '?'}
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-sm font-semibold text-stage-sand truncate">{member.name}</p>
-                  {member.position && (
-                    <p className="text-nano font-mono uppercase tracking-[0.14em] text-stage-sand/70 truncate mt-0.5">
-                      {member.position}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Keturunan Anggota Directory on Forest Green Split */}
+      <KeturunanDirectory members={members} showPageLink headingAs="h2" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Palette } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -10,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { AdminPageHeader } from '@/app/admin/_components';
 import type { EventItem } from '@/lib/types';
 
 interface DesignToolbarProps {
@@ -25,43 +24,36 @@ export function DesignToolbar({
   setSelectedEventId,
 }: DesignToolbarProps) {
   return (
-    <AdminPageHeader
-      icon={Palette}
-      title="Studio Visual & Audio Pementasan"
-      description="Atur aset undangan digital, poster, soundtrack, pemeran, sponsor, dan dokumentasi galeri."
-      actions={
-        <>
-          <Select
-            value={selectedEventId || undefined}
-            onValueChange={setSelectedEventId}
-          >
-            <SelectTrigger className="w-full sm:w-64">
-              <SelectValue placeholder="Pilih Pementasan..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {events.map((ev) => (
-                  <SelectItem key={ev.id} value={ev.id}>
-                    {ev.title}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <Select
+        value={selectedEventId}
+        onValueChange={setSelectedEventId}
+      >
+        <SelectTrigger className="w-full sm:w-72" aria-label="Pilih pementasan desain">
+          <SelectValue placeholder="Pilih Pementasan..." />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {events.map((ev) => (
+              <SelectItem key={ev.id} value={ev.id}>
+                {ev.title}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
 
-          {selectedEventId && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => window.open(`/preview?event=${selectedEventId}`, '_blank')}
-              className="shrink-0 cursor-pointer"
-            >
-              <Eye />
-              <span>Preview Undangan</span>
-            </Button>
-          )}
-        </>
-      }
-    />
+      {selectedEventId && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => window.open(`/preview?event=${selectedEventId}`, '_blank')}
+          className="shrink-0 cursor-pointer"
+        >
+          <Eye />
+          <span>Preview Undangan</span>
+        </Button>
+      )}
+    </div>
   );
 }

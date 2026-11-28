@@ -8,7 +8,7 @@ import { revalidatePublicContent } from '@/lib/revalidate-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { AdminEmptyState } from '@/app/admin/_components';
+import { AdminEmptyState, ConfirmAlertDialog } from '@/app/admin/_components';
 import type { StorageFileItem } from '@/lib/types';
 
 export interface DesignLogosProps {
@@ -20,6 +20,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
   const [loadingItems, setLoadingItems] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [cacheBust, setCacheBust] = useState(0);
+  const [pendingDeleteLogo, setPendingDeleteLogo] = useState<string | null>(null);
 
   const loadLogos = useCallback(async () => {
     const { data } = await supabase.storage.from('assets').list(`${eventId}/logos`);
@@ -73,12 +74,11 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
     e.target.value = '';
   };
 
-  const handleDelete = async (fileName: string) => {
-    const displayName = fileName.split('---')[0];
-    if (!confirm(`Hapus logo "${displayName}"?`)) return;
+  const executeDeleteLogo = async () => {
+    if (!pendingDeleteLogo) return;
     const { error } = await supabase.storage
       .from('assets')
-      .remove([`${eventId}/logos/${fileName}`]);
+      .remove([`${eventId}/logos/${pendingDeleteLogo}`]);
     if (error) {
       toast.error('Gagal menghapus logo: ' + error.message);
     } else {
@@ -163,7 +163,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
                     type="button"
                     variant="destructive"
                     size="icon-sm"
-                    onClick={() => handleDelete(item.name)}
+                    onClick={() => setPendingDeleteLogo(item.name)}
                     aria-label={`Hapus logo ${displayName}`}
                     title="Hapus Logo"
                     className="cursor-pointer"
@@ -175,6 +175,15 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
             })}
           </div>
         )}
+
+        <ConfirmAlertDialog
+          open={Boolean(pendingDeleteLogo)}
+          onOpenChange={(open) => !open && setPendingDeleteLogo(null)}
+          title={`Hapus logo "${pendingDeleteLogo?.split('---')[0] || ''}"?`}
+          description="File logo akan dihapus dari penyimpanan pementasan ini."
+          confirmLabel="Hapus Logo"
+          onConfirm={executeDeleteLogo}
+        />
       </CardContent>
     </Card>
   );

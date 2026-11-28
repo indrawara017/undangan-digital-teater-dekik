@@ -55,8 +55,6 @@ const notoJavanese = Noto_Sans_Javanese({
 
 const siteUrl = getSiteUrl();
 const googleSiteVerification = getGoogleSiteVerification();
-const assetsBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/global`;
-const faviconUrl = `${assetsBase}/favicon.png?v=update`;
 
 const author = "Indra Wardana";
 const tagline = "Di mana cerita menemukan panggungnya.";
@@ -90,18 +88,19 @@ export const metadata: Metadata = {
     : undefined,
   icons: {
     icon: [
-      { url: "/logo.png", type: "image/png" },
-      { url: faviconUrl, type: "image/png" },
+      { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icon-96.png", sizes: "96x96", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    shortcut: "/logo.png",
-    apple: "/logo.png",
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: "Teater Dekik — SMA Negeri 1 Kraksaan",
     description,
     url: siteUrl,
     siteName: "Teater Dekik",
-    images: [{ url: "/logo.png", width: 512, height: 512, alt: "Logo Teater Dekik" }],
+    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Logo Teater Dekik" }],
     locale: "id_ID",
     type: "website",
   },
@@ -109,7 +108,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Teater Dekik — SMA Negeri 1 Kraksaan",
     description,
-    images: ["/logo.png"],
+    images: ["/icon-512.png"],
   },
   robots: {
     index: true,

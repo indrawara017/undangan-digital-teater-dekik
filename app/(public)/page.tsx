@@ -71,7 +71,7 @@ export default async function HomePage() {
         name: 'Teater Dekik',
         alternateName: 'Teater Dekik SMA Negeri 1 Kraksaan',
         url: siteUrl,
-        logo: `${siteUrl}/logo.png`,
+        logo: `${siteUrl}/icon-512.png`,
         foundingDate: '2010-07-18',
         description:
           'Komunitas seni pertunjukan dan teater pelajar independen SMA Negeri 1 Kraksaan, Probolinggo, Jawa Timur.',
@@ -102,6 +102,7 @@ export default async function HomePage() {
         sponsors={sponsors}
         sponsorLogos={sponsors.map((s) => s.url)}
         merchandise={allMerchandise.slice(0, 4) as unknown as MerchandiseItem[]}
+        timelineEvents={timeline}
         memberCount={members.length}
         foundingYear={foundingYear}
         referenceTime={getReferenceTimestamp()}

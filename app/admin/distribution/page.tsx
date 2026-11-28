@@ -3,22 +3,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getEventSlug } from '@/lib/assets';
-import { Send, Users, CheckCircle2, Clock, CalendarDays } from 'lucide-react';
+import { Users, CheckCircle2, Clock, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  AdminEmptyState,
-  AdminMetricCard,
-  AdminPageHeader,
-} from '@/app/admin/_components';
+import { AdminEmptyState, AdminStatStrip } from '@/app/admin/_components';
 import type { EventItem, GuestItem, InvitationItem } from '@/lib/types';
 import { DistributionToolbar, DistributionList } from './_components';
 
@@ -146,59 +134,39 @@ export default function DistributionPage() {
   const uninvitedCount = Math.max(0, guests.length - invitedGuestIds.length);
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      <AdminPageHeader
-        icon={Send}
-        title="Distribusi Undangan VIP"
-        description="Kirim tautan undangan personal melalui WhatsApp atau salin URL undangan."
-        actions={
-          <Select value={selectedEventId || undefined} onValueChange={setSelectedEventId}>
-            <SelectTrigger className="w-full sm:w-64">
-              <SelectValue placeholder="Pilih Pementasan..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {events.map((ev) => (
-                  <SelectItem key={ev.id} value={ev.id}>
-                    {ev.title}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        }
+    <div className="flex flex-col gap-4 pb-10">
+      <AdminStatStrip
+        ariaLabel="Statistik Distribusi"
+        items={[
+          { label: 'Database Tamu', value: guests.length, icon: Users },
+          { label: 'Sudah Diundang', value: invitedGuestIds.length, icon: CheckCircle2 },
+          { label: 'Belum Dikirim', value: uninvitedCount, icon: Clock },
+        ]}
+      />
+
+      <DistributionToolbar
+        events={events}
+        selectedEventId={selectedEventId}
+        setSelectedEventId={setSelectedEventId}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        filterCategory={filterCategory}
+        setFilterCategory={setFilterCategory}
+        categories={categories as string[]}
+        filterStatus={filterStatus}
+        setFilterStatus={setFilterStatus}
       />
 
       {selectedEventId ? (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <AdminMetricCard label="Total Database Tamu" value={guests.length} icon={Users} tone="default" />
-            <AdminMetricCard label="Sudah Diundang" value={invitedGuestIds.length} icon={CheckCircle2} tone="success" />
-            <AdminMetricCard label="Belum Dikirim" value={uninvitedCount} icon={Clock} tone="primary" />
-          </div>
-
-          <DistributionToolbar
-            displayedCount={displayedGuests.length}
-            invitedCount={invitedGuestIds.length}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            filterCategory={filterCategory}
-            setFilterCategory={setFilterCategory}
-            categories={categories as string[]}
-            filterStatus={filterStatus}
-            setFilterStatus={setFilterStatus}
+        <Card className="overflow-hidden py-0">
+          <DistributionList
+            displayedGuests={displayedGuests}
+            invitedGuestIds={invitedGuestIds}
+            loading={loading}
+            onCopyLink={handleCopyLink}
+            onSendWA={handleSendWA}
           />
-
-          <Card className="overflow-hidden py-0">
-            <DistributionList
-              displayedGuests={displayedGuests}
-              invitedGuestIds={invitedGuestIds}
-              loading={loading}
-              onCopyLink={handleCopyLink}
-              onSendWA={handleSendWA}
-            />
-          </Card>
-        </div>
+        </Card>
       ) : loading ? (
         <Card className="p-8 text-center text-xs text-muted-foreground">
           Memuat distribusi undangan...

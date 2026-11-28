@@ -6,6 +6,7 @@ import Image from "next/image"
 import {
   ClipboardCheckIcon,
   ExternalLinkIcon,
+  HandshakeIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   MailIcon,
@@ -113,7 +114,7 @@ export function AppSidebar({
         ],
       },
       {
-        label: "Undangan VIP",
+        label: "Undangan Digital",
         items: [
           {
             title: "Daftar Tamu",
@@ -145,6 +146,11 @@ export function AppSidebar({
             url: "/admin/linimasa",
             icon: <HistoryIcon />,
           },
+          {
+            title: "Sponsor & Mitra",
+            url: "/admin/sponsors",
+            icon: <HandshakeIcon />,
+          },
         ],
       },
     ],
@@ -162,13 +168,13 @@ export function AppSidebar({
               className="data-[slot=sidebar-menu-button]:p-1.5!"
             >
               <Link href="/admin">
-                <div className="flex size-8 items-center justify-center overflow-hidden rounded-lg border border-border bg-card shrink-0">
+                <div className="flex size-8 items-center justify-center overflow-hidden rounded-lg border-0 ring-0 shrink-0">
                   <Image
                     src="/logo.png"
                     alt="Teater Dekik"
                     width={32}
                     height={32}
-                    className="size-8 object-cover"
+                    className="size-8 object-cover border-0 ring-0"
                     priority
                   />
                 </div>

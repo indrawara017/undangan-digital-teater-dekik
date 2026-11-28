@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS public.events (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   title TEXT NOT NULL,
   creator TEXT,
+  director TEXT,
   date TEXT,
   location TEXT,
   gmaps_url TEXT,
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.events (
 );
 
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS creator TEXT;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS director TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS gmaps_url TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS is_audio_enabled BOOLEAN DEFAULT true;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS audio_url TEXT;
@@ -92,11 +94,15 @@ ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMP 
 CREATE TABLE IF NOT EXISTS public.members (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
+  generation INTEGER CHECK (generation IS NULL OR generation >= 1),
   position TEXT,
   photo_url TEXT,
   bio TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS members_generation_idx
+  ON public.members (generation DESC NULLS LAST, name ASC);
 
 
 -- ==============================================================================

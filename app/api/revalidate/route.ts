@@ -48,6 +48,7 @@ export async function POST(req: Request | NextRequest) {
     revalidatePath('/merchandise/[slug]', 'page');
     revalidatePath('/galeri');
     revalidatePath('/tentang');
+    revalidatePath('/keturunan');
     revalidatePath('/faq');
     revalidatePath('/undangan/[slug]', 'page');
     revalidatePath('/sitemap.xml');

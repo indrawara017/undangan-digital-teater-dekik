@@ -106,7 +106,7 @@ export function SectionCards({
 
       <Card className="@container/card">
         <CardHeader>
-          <CardDescription>Konfirmasi Tamu VIP</CardDescription>
+          <CardDescription>Konfirmasi Tamu Undangan</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
             {attendingVip} / {totalInvitations}
           </CardTitle>

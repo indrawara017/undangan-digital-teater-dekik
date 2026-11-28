@@ -8,7 +8,7 @@ import { revalidatePublicContent } from '@/lib/revalidate-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { AdminEmptyState } from '@/app/admin/_components';
+import { AdminEmptyState, ConfirmAlertDialog } from '@/app/admin/_components';
 import type { StorageFileItem } from '@/lib/types';
 
 export interface DesignGalleryProps {
@@ -20,6 +20,7 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
   const [loadingItems, setLoadingItems] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [cacheBust, setCacheBust] = useState(0);
+  const [pendingDeletePhoto, setPendingDeletePhoto] = useState<string | null>(null);
 
   const loadGallery = useCallback(async () => {
     const { data } = await supabase.storage.from('assets').list(`${eventId}/gallery`);
@@ -99,11 +100,11 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
     e.target.value = '';
   };
 
-  const handleDelete = async (fileName: string) => {
-    if (!confirm('Hapus foto dokumentasi ini dari Galeri?')) return;
+  const executeDeletePhoto = async () => {
+    if (!pendingDeletePhoto) return;
     const { error } = await supabase.storage
       .from('assets')
-      .remove([`${eventId}/gallery/${fileName}`]);
+      .remove([`${eventId}/gallery/${pendingDeletePhoto}`]);
 
     if (error) {
       toast.error('Gagal menghapus foto: ' + error.message);
@@ -181,7 +182,7 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
                       type="button"
                       variant="destructive"
                       size="icon"
-                      onClick={() => handleDelete(item.name)}
+                      onClick={() => setPendingDeletePhoto(item.name)}
                       aria-label={`Hapus foto ${item.name}`}
                       title="Hapus Foto"
                       className="cursor-pointer"
@@ -194,6 +195,15 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
             })}
           </div>
         )}
+
+        <ConfirmAlertDialog
+          open={Boolean(pendingDeletePhoto)}
+          onOpenChange={(open) => !open && setPendingDeletePhoto(null)}
+          title="Hapus foto dokumentasi?"
+          description="Foto ini akan dihapus permanen dari galeri pementasan."
+          confirmLabel="Hapus Foto"
+          onConfirm={executeDeletePhoto}
+        />
       </CardContent>
     </Card>
   );

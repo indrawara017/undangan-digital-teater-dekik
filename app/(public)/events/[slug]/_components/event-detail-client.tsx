@@ -170,6 +170,11 @@ export function EventDetailClient({
               <h1 className="font-sans italic text-[clamp(2rem,6vw,4.5rem)] font-normal tracking-tight leading-[0.98] mt-1 break-words">
                 {event.title}
               </h1>
+              {event.director && (
+                <p className="text-xs font-mono uppercase tracking-[0.16em] text-stage-noir-muted mt-3">
+                  Sutradara &middot; {event.director}
+                </p>
+              )}
             </div>
 
             {hasTiers && upcoming && (

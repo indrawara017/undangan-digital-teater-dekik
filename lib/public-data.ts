@@ -3,6 +3,8 @@ import {
   getEventAssetUrl,
   getEventPosterUrl,
   getEventSponsorUrl,
+  getGlobalSponsorUrl,
+  parseSponsorDisplayName,
 } from '@/lib/assets';
 import {
   createTimedCache,
@@ -10,6 +12,10 @@ import {
   getConfiguredSupabaseUrl,
   isSupabaseTransportError,
 } from '@/lib/public-cache';
+import {
+  parseGenerationInput,
+  sortMembersByGenerationAndName,
+} from '@/lib/members';
 import type {
   CastDisplayItem,
   EventItem,
@@ -138,7 +144,11 @@ export async function getCachedMembers(): Promise<MemberItem[]> {
 
   const cached = await membersCache.get('public-members', async () => {
     const { result, timedOut } = await withTimeoutFallback(
-      supabase.from('members').select('*').order('name', { ascending: true }),
+      supabase
+        .from('members')
+        .select('*')
+        .order('generation', { ascending: false, nullsFirst: false })
+        .order('name', { ascending: true }),
       { data: null, error: { message: 'timeout', status: 0 } } as never
     );
 
@@ -156,7 +166,14 @@ export async function getCachedGlobalCast(): Promise<CastDisplayItem[]> {
 
   const cached = await globalCastCache.get('global-cast', async () => {
     const res = await fetchPublicStorageJson<
-      Array<{ id?: string; name: string; role?: string; photoUrl?: string }>
+      Array<{
+        id?: string;
+        name: string;
+        generation?: number | string | null;
+        position?: string;
+        role?: string;
+        photoUrl?: string;
+      }>
     >('global/cast_members.json', 1_800);
 
     if (!res.ok) {
@@ -171,7 +188,8 @@ export async function getCachedGlobalCast(): Promise<CastDisplayItem[]> {
       value: res.data.map((m) => ({
         id: m.id || m.name,
         name: m.name,
-        role: m.role || 'Anggota Teater Dekik',
+        generation: parseGenerationInput(m.generation),
+        role: m.role || m.position || 'Anggota Teater Dekik',
         photoUrl: m.photoUrl || '',
       })),
       ok: true,
@@ -181,18 +199,60 @@ export async function getCachedGlobalCast(): Promise<CastDisplayItem[]> {
   return cached ?? [];
 }
 
-export async function getCachedHomeSponsors(events: EventItem[]): Promise<SponsorItem[]> {
-  if (!getConfiguredSupabaseUrl() || events.length === 0) return [];
+export async function getPublicMembersDirectory(): Promise<MemberItem[]> {
+  const [dbMembers, globalCast] = await Promise.all([
+    getCachedMembers(),
+    getCachedGlobalCast(),
+  ]);
 
-  const key = `sponsors:${events.map((e) => e.id).slice(0, 8).join(',')}`;
+  if (dbMembers.length > 0) {
+    return sortMembersByGenerationAndName(
+      dbMembers.map((m) => ({
+        ...m,
+        generation: parseGenerationInput(m.generation),
+      })),
+      'desc',
+    );
+  }
+
+  return sortMembersByGenerationAndName(
+    globalCast.map((m) => ({
+      id: m.id,
+      name: m.name,
+      generation: parseGenerationInput(m.generation),
+      position: m.role || 'Anggota Teater Dekik',
+      photo_url: m.photoUrl || '',
+    })),
+    'desc',
+  );
+}
+
+export async function getCachedHomeSponsors(events: EventItem[]): Promise<SponsorItem[]> {
+  if (!getConfiguredSupabaseUrl()) return [];
+
+  const targetEvents = events.slice(0, 8);
+  const key = `sponsors:global:${targetEvents.map((e) => e.id).join(',')}`;
   const cached = await homeSponsorsCache.get(key, async () => {
-    const targetEvents = events.slice(0, 8);
+    const sponsorSources: Array<{
+      prefix: string;
+      buildUrl: (fileName: string) => string;
+    }> = [
+      {
+        prefix: 'global/sponsors',
+        buildUrl: (fileName) => getGlobalSponsorUrl(fileName),
+      },
+      ...targetEvents.map((event) => ({
+        prefix: `${event.id}/sponsors`,
+        buildUrl: (fileName: string) => getEventSponsorUrl(event.id, fileName),
+      })),
+    ];
+
     const { result: sponsorResults, timedOut } = await withTimeoutFallback(
       Promise.all(
-        targetEvents.map(async (event) => {
+        sponsorSources.map(async ({ prefix, buildUrl }) => {
           const { data: sponsorFiles, error } = await supabase.storage
             .from('assets')
-            .list(`${event.id}/sponsors`);
+            .list(prefix);
 
           if (error && isSupabaseTransportError(error)) {
             throw error;
@@ -202,8 +262,8 @@ export async function getCachedHomeSponsors(events: EventItem[]): Promise<Sponso
             .filter((file) => file.name !== '.emptyFolderPlaceholder' && file.name !== '.emptyFolder')
             .map((file) => ({
               name: file.name,
-              displayName: file.name.split('---')[0].replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
-              url: getEventSponsorUrl(event.id, file.name),
+              displayName: parseSponsorDisplayName(file.name),
+              url: buildUrl(file.name),
             }));
         })
       ),
@@ -428,7 +488,7 @@ export async function getCachedEventDetailExtras(eventId: string): Promise<Event
       .filter((f) => f.name !== '.emptyFolderPlaceholder' && f.name !== '.emptyFolder')
       .map((f) => ({
         name: f.name,
-        displayName: f.name.split('---')[0],
+        displayName: parseSponsorDisplayName(f.name),
         url: getEventSponsorUrl(eventId, f.name),
       }));
 

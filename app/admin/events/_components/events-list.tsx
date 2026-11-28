@@ -101,10 +101,15 @@ export function EventsList({
                   <p className="font-medium text-foreground text-base font-cormorant tracking-wide">
                     {ev.title}
                   </p>
-                  {ev.creator && (
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[260px]">
-                      Karya: {ev.creator}
-                    </p>
+                  {(ev.creator || ev.director) && (
+                    <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
+                      {ev.creator && (
+                        <p className="truncate max-w-[260px]">Karya: {ev.creator}</p>
+                      )}
+                      {ev.director && (
+                        <p className="truncate max-w-[260px]">Sutradara: {ev.director}</p>
+                      )}
+                    </div>
                   )}
                 </TableCell>
                 <TableCell className="px-6 py-4">
@@ -178,8 +183,11 @@ export function EventsList({
               <p className="font-medium text-foreground text-lg font-cormorant tracking-wide leading-tight">
                 {ev.title}
               </p>
-              {ev.creator && (
-                <p className="text-xs text-muted-foreground mt-0.5">Karya: {ev.creator}</p>
+              {(ev.creator || ev.director) && (
+                <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
+                  {ev.creator && <p>Karya: {ev.creator}</p>}
+                  {ev.director && <p>Sutradara: {ev.director}</p>}
+                </div>
               )}
             </div>
 

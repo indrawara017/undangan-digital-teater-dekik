@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   getGoogleSiteVerification,
   getSiteUrl,
   normalizeSameAsUrls,
   serializeJsonLd,
 } from './site';
+import manifest from '@/app/manifest';
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
 
@@ -139,5 +142,39 @@ describe('SEO & domain helpers (teaterdekik.studio)', () => {
     expect(urls).toContain('https://teaterdekik.studio/events');
     expect(urls).toContain('https://teaterdekik.studio/events/lakon-senja');
     expect(urls).toContain('https://teaterdekik.studio/merchandise/kaos-dekik');
+  });
+
+  it('provides Google Search-compliant square favicon and PNG icon assets aligned with manifest.ts', () => {
+    const readPngDimensions = (relPath: string) => {
+      const buf = fs.readFileSync(path.join(process.cwd(), relPath));
+      return {
+        width: buf.readUInt32BE(16),
+        height: buf.readUInt32BE(20),
+      };
+    };
+
+    expect(fs.existsSync(path.join(process.cwd(), 'app/favicon.ico'))).toBe(true);
+
+    for (const size of [48, 96, 192]) {
+      const dims = readPngDimensions(`public/icon-${size}.png`);
+      expect(dims).toEqual({ width: size, height: size });
+      expect(dims.width % 48).toBe(0);
+    }
+
+    expect(readPngDimensions('public/icon-512.png')).toEqual({
+      width: 512,
+      height: 512,
+    });
+
+    expect(readPngDimensions('public/apple-icon.png')).toEqual({
+      width: 180,
+      height: 180,
+    });
+
+    const manifestData = manifest();
+    expect(manifestData.icons).toEqual([
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ]);
   });
 });

@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { Boxes, Package, ShoppingBag } from 'lucide-react';
 import { toast } from 'sonner';
 import { slugifyText } from '@/lib/assets';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import type { EventItem } from '@/lib/types';
+import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
 import {
   MerchandiseToolbar,
   MerchandiseList,
@@ -40,6 +42,7 @@ export default function AdminMerchandisePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MerchandiseItem | null>(null);
   const [form, setForm] = useState<MerchandiseItem>(EMPTY_MERCH_FORM);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<MerchandiseItem | null>(null);
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -250,17 +253,18 @@ export default function AdminMerchandisePage() {
     }
   };
 
-  const handleDelete = async (item: MerchandiseItem) => {
-    if (
-      !confirm(
-        `Hapus merchandise "${item.name}"? Tindakan ini tidak dapat dibatalkan.`
-      )
-    ) {
-      return;
-    }
+  const handleDelete = (item: MerchandiseItem) => {
+    setPendingDeleteItem(item);
+  };
+
+  const executeDeleteMerchandise = async () => {
+    if (!pendingDeleteItem?.id) return;
 
     try {
-      const { error } = await supabase.from('merchandise').delete().eq('id', item.id);
+      const { error } = await supabase
+        .from('merchandise')
+        .delete()
+        .eq('id', pendingDeleteItem.id);
       if (error) throw error;
       toast.success('Merchandise berhasil dihapus.');
       void revalidatePublicContent();
@@ -311,9 +315,19 @@ export default function AdminMerchandisePage() {
   });
 
   const totalStock = products.reduce((sum, p) => sum + (p.stock || 0), 0);
+  const activeMerchCount = products.filter((p) => p.is_active).length;
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
+    <div className="flex flex-col gap-4 pb-10">
+      <AdminStatStrip
+        ariaLabel="Statistik Merchandise"
+        items={[
+          { label: 'Total Produk', value: filteredProducts.length, icon: Package },
+          { label: 'Total Stok', value: `${totalStock} pcs`, icon: Boxes },
+          { label: 'Aktif Katalog', value: activeMerchCount, icon: ShoppingBag },
+        ]}
+      />
+
       <MerchandiseToolbar
         events={events}
         selectedEventId={selectedEventId}
@@ -323,8 +337,6 @@ export default function AdminMerchandisePage() {
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         onAddProduct={handleOpenAdd}
-        totalProducts={filteredProducts.length}
-        totalStock={totalStock}
       />
 
       <MerchandiseList
@@ -344,6 +356,15 @@ export default function AdminMerchandisePage() {
         onSave={handleSave}
         saving={saving}
         events={events}
+      />
+
+      <ConfirmAlertDialog
+        open={Boolean(pendingDeleteItem)}
+        onOpenChange={(open) => !open && setPendingDeleteItem(null)}
+        title={`Hapus merchandise "${pendingDeleteItem?.name || ''}"?`}
+        description="Produk akan dihapus dari katalog secara permanen."
+        confirmLabel="Hapus Produk"
+        onConfirm={executeDeleteMerchandise}
       />
     </div>
   );

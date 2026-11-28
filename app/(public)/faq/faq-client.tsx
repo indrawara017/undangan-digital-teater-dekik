@@ -32,7 +32,7 @@ const faqData = [
     items: [
       {
         q: 'Apa yang perlu ditunjukkan saat masuk venue?',
-        a: 'Tunjukkan QR E-Tiket di ponsel Anda (baik pembeli tiket publik maupun tamu undangan VIP) kepada panitia di pintu masuk.',
+        a: 'Tunjukkan QR E-Tiket di ponsel Anda (baik pembeli tiket publik maupun tamu undangan digital) kepada panitia di pintu masuk.',
       },
       {
         q: 'Apakah boleh memotret atau merekam selama lakon?',

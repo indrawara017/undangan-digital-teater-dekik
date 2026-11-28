@@ -1,28 +1,34 @@
 'use client';
 
-import { Plus, Calendar } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AdminPageHeader } from '@/app/admin/_components';
-import type { EventItem } from '@/lib/types';
+import { AdminSearchInput } from '@/app/admin/_components';
 
 interface EventsToolbarProps {
-  events: EventItem[];
+  searchQuery: string;
+  setSearchQuery: (val: string) => void;
   onAddEvent: () => void;
 }
 
-export function EventsToolbar({ events, onAddEvent }: EventsToolbarProps) {
+export function EventsToolbar({
+  searchQuery,
+  setSearchQuery,
+  onAddEvent,
+}: EventsToolbarProps) {
   return (
-    <AdminPageHeader
-      icon={Calendar}
-      title="Jadwal Pementasan"
-      badgeText={`${events.length} Pementasan`}
-      description="Kelola pementasan, jadwal tampil, lokasi acara, dan tautan media."
-      actions={
-        <Button type="button" onClick={onAddEvent} className="cursor-pointer">
-          <Plus />
-          <span>Tambah Pementasan</span>
-        </Button>
-      }
-    />
+    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      <AdminSearchInput
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder="Cari judul lakon, karya, atau lokasi..."
+        ariaLabel="Cari pementasan"
+        clearLabel="Hapus pencarian pementasan"
+      />
+
+      <Button type="button" onClick={onAddEvent} className="shrink-0 cursor-pointer">
+        <Plus />
+        <span>Tambah Pementasan</span>
+      </Button>
+    </div>
   );
 }

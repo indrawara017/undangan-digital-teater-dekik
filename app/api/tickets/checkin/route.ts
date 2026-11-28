@@ -386,9 +386,9 @@ export async function POST(req: Request | NextRequest) {
           return NextResponse.json({
             success: true,
             status: 'SUCCESS',
-            message: 'Check-in VIP sukses!',
-            guestName: guestInfo?.name || 'Tamu VIP',
-            category: guestInfo?.category || 'VIP',
+            message: 'Check-in Undangan Digital sukses!',
+            guestName: guestInfo?.name || 'Tamu Undangan',
+            category: guestInfo?.category || 'Undangan Digital',
           });
         }
 
@@ -412,15 +412,15 @@ export async function POST(req: Request | NextRequest) {
             success: false,
             status: 'ALREADY_CHECKED_IN',
             alreadyCheckedIn: true,
-            message: 'Tamu VIP sudah pernah check-in sebelumnya.',
-            guestName: guestInfo?.name || 'Tamu VIP',
-            category: guestInfo?.category || 'VIP',
+            message: 'Tamu undangan sudah pernah check-in sebelumnya.',
+            guestName: guestInfo?.name || 'Tamu Undangan',
+            category: guestInfo?.category || 'Undangan Digital',
             checkedInAt: existingInv.checked_in_at,
           });
         }
 
         return NextResponse.json(
-          { success: false, status: 'NOT_FOUND', message: 'Undangan VIP tidak ditemukan.' },
+          { success: false, status: 'NOT_FOUND', message: 'Undangan digital tidak ditemukan.' },
           { status: 404 }
         );
       }
@@ -606,9 +606,9 @@ export async function POST(req: Request | NextRequest) {
           success: false,
           status: 'ALREADY_CHECKED_IN',
           alreadyCheckedIn: true,
-          message: 'Tamu VIP sudah pernah check-in sebelumnya.',
-          guestName: guestInfo?.name || 'Tamu VIP',
-          category: guestInfo?.category || 'VIP',
+          message: 'Tamu undangan sudah pernah check-in sebelumnya.',
+          guestName: guestInfo?.name || 'Tamu Undangan',
+          category: guestInfo?.category || 'Undangan Digital',
           checkedInAt: matchedLegacyInv.checked_in_at,
         });
       }
@@ -626,8 +626,8 @@ export async function POST(req: Request | NextRequest) {
           success: false,
           status: 'ALREADY_CHECKED_IN',
           alreadyCheckedIn: true,
-          message: 'Tamu VIP sudah pernah check-in sebelumnya.',
-          guestName: guestInfo?.name || 'Tamu VIP',
+          message: 'Tamu undangan sudah pernah check-in sebelumnya.',
+          guestName: guestInfo?.name || 'Tamu Undangan',
         });
       }
 
@@ -643,9 +643,9 @@ export async function POST(req: Request | NextRequest) {
         success: true,
         status: 'LEGACY_ACCEPTED',
         warning: 'Format Tiket Lama (Legacy)',
-        message: 'Check-in VIP Lama Berhasil',
-        guestName: guestInfo?.name || 'Tamu VIP',
-        category: guestInfo?.category || 'VIP',
+        message: 'Check-in Undangan Digital Lama Berhasil',
+        guestName: guestInfo?.name || 'Tamu Undangan',
+        category: guestInfo?.category || 'Undangan Digital',
       });
     }
 

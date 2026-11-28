@@ -96,7 +96,8 @@ export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, forma
           Teater Dekik Mempersembahkan
         </p>
         <p className="text-xs sm:text-sm tracking-wider text-content-secondary font-normal italic mt-0.5 text-center w-full drop-shadow-sm">
-          Karya: {eventData.creator || '[Nama Penulis/Sutradara]'}
+          Karya: {eventData.creator || '[Nama Penulis Karya]'}
+          {eventData.director ? ` · Sutradara: ${eventData.director}` : ''}
         </p>
       </motion.div>
       

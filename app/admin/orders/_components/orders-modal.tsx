@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -25,6 +26,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ConfirmAlertDialog } from '@/app/admin/_components';
 
 export interface OrderDetail {
   id: string;
@@ -79,303 +81,329 @@ export function OrdersModal({
   const [processing, setProcessing] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectInput, setShowRejectInput] = useState(false);
+  const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
 
-  if (!isOpen || !order) return null;
+  const handleClose = () => {
+    if (processing) return;
+    setShowRejectInput(false);
+    setRejectReason('');
+    setConfirmPaidOpen(false);
+    onClose();
+  };
 
-  const handleConfirm = async () => {
-    if (
-      !confirm(
-        `Konfirmasi pembayaran untuk pesanan ${order.order_number}? Tiket akan berstatus aktif.`
-      )
-    ) {
-      return;
-    }
+  const handleConfirmPaid = async () => {
+    if (!order) return;
     setProcessing(true);
     try {
       await onConfirmPaid(order.id);
+      setConfirmPaidOpen(false);
       onClose();
-    } catch {
-      // handled in parent toast
     } finally {
       setProcessing(false);
     }
   };
 
   const handleReject = async () => {
+    if (!order) return;
     setProcessing(true);
     try {
       await onRejectOrder(order.id, rejectReason.trim() || undefined);
       setShowRejectInput(false);
+      setRejectReason('');
       onClose();
-    } catch {
-      // handled in parent toast
     } finally {
       setProcessing(false);
     }
   };
 
-  const formattedPhone = order.buyer_phone.replace(/\D/g, '');
+  const formattedPhone = (order?.buyer_phone || '').replace(/\D/g, '');
   const cleanPhone = formattedPhone.startsWith('0')
     ? '62' + formattedPhone.slice(1)
     : formattedPhone;
 
-  const waMessage = encodeURIComponent(
-    `Halo ${order.buyer_name},\n\nKami dari Panitia Teater Dekik mengenai pesanan tiket Anda #${order.order_number} untuk pementasan "${order.events?.title || 'Teater Dekik'}".\n\nStatus pesanan Anda saat ini: ${order.payment_status.toUpperCase()}.\n\nTerima kasih!`
-  );
+  const waMessage = order
+    ? encodeURIComponent(
+        `Halo ${order.buyer_name},\n\nKami dari Panitia Teater Dekik mengenai pesanan tiket Anda #${order.order_number} untuk pementasan "${order.events?.title || 'Teater Dekik'}".\n\nStatus pesanan Anda saat ini: ${order.payment_status.toUpperCase()}.\n\nTerima kasih!`
+      )
+    : '';
 
   const waUrl = `https://wa.me/${cleanPhone}?text=${waMessage}`;
 
   const statusBadgeClass =
-    order.payment_status === 'paid'
+    order?.payment_status === 'paid'
       ? 'border-success-border bg-success-soft text-success'
-      : order.payment_status === 'pending'
+      : order?.payment_status === 'pending'
       ? 'border-warning-border bg-warning-soft text-warning'
       : '';
 
   const statusLabel =
-    order.payment_status === 'paid'
+    order?.payment_status === 'paid'
       ? 'LUNAS'
-      : order.payment_status === 'pending'
+      : order?.payment_status === 'pending'
       ? 'MENUNGGU VERIFIKASI'
-      : order.payment_status === 'rejected'
+      : order?.payment_status === 'rejected'
       ? 'DITOLAK'
       : 'KEDALUWARSA';
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <DialogTitle className="font-mono">{order.order_number}</DialogTitle>
-            <Badge
-              variant={order.payment_status === 'rejected' ? 'destructive' : 'outline'}
-              className={statusBadgeClass}
-            >
-              {statusLabel}
-            </Badge>
-          </div>
-          <DialogDescription>
-            {order.events?.title || 'Pementasan Teater'} •{' '}
-            {new Date(order.created_at).toLocaleString('id-ID', {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            })}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="rounded-lg border bg-muted/25 p-4 space-y-2.5">
-              <div className="text-micro font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <User className="size-3.5 text-info" />
-                <span>Data Pembeli</span>
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-foreground">{order.buyer_name}</div>
-                <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
-                  <Phone className="size-3" />
-                  <span>{order.buyer_phone}</span>
-                </div>
-                {order.buyer_email && (
-                  <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5 break-all">
-                    <Mail className="size-3 shrink-0" />
-                    <span>{order.buyer_email}</span>
-                  </div>
-                )}
-              </div>
-              <a
-                href={waUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success-soft hover:bg-success-solid/20 text-success text-xs font-medium border border-success-border transition-colors"
-              >
-                <MessageCircle className="size-3.5" />
-                <span>Chat WhatsApp</span>
-                <ExternalLink className="size-3" />
-              </a>
-            </div>
-
-            <div className="rounded-lg border bg-muted/25 p-4 space-y-2.5">
-              <div className="text-micro font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <CreditCard className="size-3.5 text-primary-content" />
-                <span>Rincian Pembayaran</span>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Total Nominal</div>
-                <div className="text-xl font-bold text-foreground font-mono tabular-nums mt-0.5">
-                  Rp {order.total_amount.toLocaleString('id-ID')}
-                </div>
-                <div className="text-micro text-muted-foreground mt-1">
-                  Metode: Transfer Manual Bank
-                </div>
-              </div>
-              {order.paid_at && (
-                <div className="text-micro text-success">
-                  Dikonfirmasi: {new Date(order.paid_at).toLocaleString('id-ID')}
-                </div>
-              )}
-              {order.rejected_reason && (
-                <div className="text-micro text-danger">
-                  Alasan ditolak: {order.rejected_reason}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-lg border bg-muted/25 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-micro font-semibold text-muted-foreground uppercase tracking-wider">
-                Bukti Pembayaran Transfer
-              </div>
-              {order.payment_proof_url && (
-                <a
-                  href={order.payment_proof_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-info hover:underline flex items-center gap-1"
-                >
-                  <span>Buka Resolusi Penuh</span>
-                  <ExternalLink className="size-3" />
-                </a>
-              )}
-            </div>
-
-            {order.payment_proof_url ? (
-              <div className="relative rounded-lg overflow-hidden border bg-background max-h-72 flex items-center justify-center">
-                <img
-                  src={order.payment_proof_url}
-                  alt="Bukti Transfer"
-                  className="max-h-72 w-auto object-contain"
-                />
-              </div>
-            ) : (
-              <div className="py-6 px-4 rounded-lg border border-dashed text-center bg-background/40">
-                <Clock className="size-6 text-muted-foreground mx-auto mb-2" />
-                <p className="text-xs text-muted-foreground">
-                  Pembeli belum mengunggah bukti transfer pembayaran.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="text-micro font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-              <Ticket className="size-3.5 text-primary-content" />
-              <span>Daftar E-Tiket ({order.tickets?.length || 0} Tiket)</span>
-            </div>
-
-            {order.tickets && order.tickets.length > 0 ? (
-              <div className="divide-y rounded-lg border bg-muted/20 overflow-hidden">
-                {order.tickets.map((t, i) => (
-                  <div
-                    key={t.id}
-                    className="p-3.5 flex items-center justify-between gap-3 text-xs"
+    <>
+      <Dialog open={isOpen && Boolean(order)} onOpenChange={(open) => !open && handleClose()}>
+        <DialogContent className="sm:max-w-xl">
+          {order && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <DialogTitle className="font-mono">{order.order_number}</DialogTitle>
+                  <Badge
+                    variant={order.payment_status === 'rejected' ? 'destructive' : 'outline'}
+                    className={statusBadgeClass}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-muted-foreground font-mono w-5 text-center shrink-0 tabular-nums">
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-foreground truncate">
-                          {t.attendee_name}
-                        </p>
-                        <p className="text-micro text-muted-foreground truncate">
-                          {t.ticket_tiers?.name || 'Tiket'} •{' '}
-                          <span className="font-mono">{t.ticket_code}</span>
-                        </p>
+                    {statusLabel}
+                  </Badge>
+                </div>
+                <DialogDescription>
+                  {order.events?.title || 'Pementasan Teater'} •{' '}
+                  {new Date(order.created_at).toLocaleString('id-ID', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </DialogDescription>
+              </DialogHeader>
+
+              <DialogBody>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
+                    <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <User className="size-3.5" />
+                      <span>Pembeli</span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-sm font-semibold text-foreground">
+                        {order.buyer_name}
+                      </div>
+                      <div className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <Phone className="size-3 shrink-0" />
+                        <span>{order.buyer_phone}</span>
+                      </div>
+                      {order.buyer_email && (
+                        <div className="text-xs text-muted-foreground flex items-center gap-1.5 break-all">
+                          <Mail className="size-3 shrink-0" />
+                          <span>{order.buyer_email}</span>
+                        </div>
+                      )}
+                    </div>
+                    <Button variant="outline" size="xs" asChild className="cursor-pointer">
+                      <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle className="size-3 text-success" />
+                        <span>Chat WhatsApp</span>
+                        <ExternalLink className="size-3" />
+                      </a>
+                    </Button>
+                  </div>
+
+                  <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2">
+                    <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <CreditCard className="size-3.5" />
+                      <span>Pembayaran</span>
+                    </div>
+                    <div>
+                      <div className="text-xl font-bold text-foreground font-mono tabular-nums">
+                        Rp {order.total_amount.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        Transfer Manual Bank
                       </div>
                     </div>
-                    {t.is_checked_in ? (
-                      <Badge variant="outline" className="border-success-border bg-success-soft text-success">
-                        Sudah Check-In
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline">Belum Masuk</Badge>
+                    {order.paid_at && (
+                      <div className="text-xs text-success">
+                        Dikonfirmasi: {new Date(order.paid_at).toLocaleString('id-ID')}
+                      </div>
+                    )}
+                    {order.rejected_reason && (
+                      <div className="text-xs text-destructive">
+                        Alasan ditolak: {order.rejected_reason}
+                      </div>
                     )}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-4 text-center text-xs text-muted-foreground border rounded-lg">
-                Tidak ada data tiket individual.
-              </div>
-            )}
-          </div>
+                </div>
 
-          {showRejectInput && (
-            <div className="p-4 rounded-lg border border-danger-border bg-danger-soft space-y-3">
-              <div className="text-xs font-semibold text-danger flex items-center gap-1.5">
-                <AlertTriangle className="size-4 shrink-0" />
-                <span>Tolak Pesanan Ini &amp; Kembalikan Kuota Tiket</span>
-              </div>
-              <Input
-                type="text"
-                placeholder="Masukkan alasan penolakan (misal: Bukti tidak valid / Nominal kurang)..."
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-              />
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowRejectInput(false)}
-                >
-                  Batal
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleReject}
-                  disabled={processing}
-                >
-                  {processing && <Loader2 className="animate-spin" />}
-                  <span>Konfirmasi Tolak</span>
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+                <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+                      Bukti Transfer
+                    </span>
+                    {order.payment_proof_url && (
+                      <a
+                        href={order.payment_proof_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>Buka Penuh</span>
+                        <ExternalLink className="size-3" />
+                      </a>
+                    )}
+                  </div>
 
-        <DialogFooter className="sm:justify-between gap-2 pt-2">
-          <div>
-            {order.payment_status !== 'rejected' && !showRejectInput && (
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setShowRejectInput(true)}
-                disabled={processing}
-                className="w-full sm:w-auto cursor-pointer"
-              >
-                Tolak Pesanan
-              </Button>
-            )}
-          </div>
+                  {order.payment_proof_url ? (
+                    <div className="relative flex max-h-56 items-center justify-center overflow-hidden rounded-lg border bg-background">
+                      <img
+                        src={order.payment_proof_url}
+                        alt="Bukti Transfer"
+                        className="max-h-56 w-auto object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed bg-background/40 px-4 py-5 text-center">
+                      <Clock className="size-5 text-muted-foreground" />
+                      <p className="text-xs text-muted-foreground">
+                        Pembeli belum mengunggah bukti transfer.
+                      </p>
+                    </div>
+                  )}
+                </div>
 
-          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
-            <Button type="button" variant="outline" onClick={onClose} className="cursor-pointer">
-              Tutup
-            </Button>
+                <div className="space-y-2">
+                  <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Ticket className="size-3.5" />
+                    <span>E-Tiket ({order.tickets?.length || 0})</span>
+                  </div>
 
-            {order.payment_status !== 'paid' && (
-              <Button
-                type="button"
-                onClick={handleConfirm}
-                disabled={processing}
-                className="cursor-pointer"
-              >
-                {processing ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <CheckCircle2 />
+                  {order.tickets && order.tickets.length > 0 ? (
+                    <div className="divide-y rounded-lg border bg-muted/15 overflow-hidden">
+                      {order.tickets.map((t, i) => (
+                        <div
+                          key={t.id}
+                          className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-muted-foreground font-mono w-4 text-center shrink-0 tabular-nums">
+                              {i + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-medium text-foreground truncate">
+                                {t.attendee_name}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground truncate">
+                                {t.ticket_tiers?.name || 'Tiket'} •{' '}
+                                <span className="font-mono">{t.ticket_code}</span>
+                              </p>
+                            </div>
+                          </div>
+                          {t.is_checked_in ? (
+                            <Badge
+                              variant="outline"
+                              className="border-success-border bg-success-soft text-success shrink-0"
+                            >
+                              Check-In
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="shrink-0">
+                              Belum Masuk
+                            </Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-4 text-center text-xs text-muted-foreground border rounded-lg">
+                      Tidak ada data tiket individual.
+                    </p>
+                  )}
+                </div>
+
+                {showRejectInput && (
+                  <div className="p-3.5 rounded-lg border border-destructive/30 bg-destructive/5 space-y-2.5">
+                    <div className="text-xs font-medium text-destructive flex items-center gap-1.5">
+                      <AlertTriangle className="size-4 shrink-0" />
+                      <span>Tolak Pesanan &amp; Kembalikan Kuota</span>
+                    </div>
+                    <Input
+                      type="text"
+                      placeholder="Alasan penolakan (contoh: Bukti tidak valid)..."
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowRejectInput(false)}
+                        disabled={processing}
+                        className="cursor-pointer"
+                      >
+                        Batal
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={handleReject}
+                        disabled={processing}
+                        className="cursor-pointer"
+                      >
+                        {processing && <Loader2 className="animate-spin" />}
+                        <span>Konfirmasi Tolak</span>
+                      </Button>
+                    </div>
+                  </div>
                 )}
-                <span>Konfirmasi Lunas</span>
-              </Button>
-            )}
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              </DialogBody>
+
+              <DialogFooter className="sm:justify-between">
+                <div>
+                  {order.payment_status !== 'rejected' && !showRejectInput && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={() => setShowRejectInput(true)}
+                      disabled={processing}
+                      className="w-full sm:w-auto cursor-pointer"
+                    >
+                      Tolak Pesanan
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleClose}
+                    disabled={processing}
+                    className="cursor-pointer"
+                  >
+                    Tutup
+                  </Button>
+
+                  {order.payment_status !== 'paid' && (
+                    <Button
+                      type="button"
+                      onClick={() => setConfirmPaidOpen(true)}
+                      disabled={processing}
+                      className="cursor-pointer"
+                    >
+                      {processing ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                      <span>Konfirmasi Lunas</span>
+                    </Button>
+                  )}
+                </div>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmAlertDialog
+        open={confirmPaidOpen}
+        onOpenChange={setConfirmPaidOpen}
+        variant="default"
+        title={`Konfirmasi lunas pesanan ${order?.order_number || ''}?`}
+        description="Pembayaran akan ditandai lunas dan seluruh e-tiket pada pesanan ini menjadi aktif."
+        confirmLabel="Konfirmasi Lunas"
+        onConfirm={handleConfirmPaid}
+      />
+    </>
   );
 }

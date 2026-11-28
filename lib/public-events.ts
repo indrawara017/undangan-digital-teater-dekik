@@ -8,13 +8,30 @@ export interface PublicEvent {
   ticket_tiers?: PublicTicketTier[] | null;
 }
 
+const EVENT_ACTIVE_GRACE_MS = 86_400_000;
+
 export function getReferenceTimestamp(): number {
   return Date.now();
 }
 
 export function isPublicEventUpcoming(event: PublicEvent, referenceTime: number): boolean {
   if (!event.date) return true;
-  return new Date(event.date).getTime() > referenceTime - 86400000;
+  const timestamp = new Date(event.date).getTime();
+  if (Number.isNaN(timestamp)) return true;
+  return timestamp > referenceTime - EVENT_ACTIVE_GRACE_MS;
+}
+
+/**
+ * Menentukan apakah pementasan sudah selesai (tanggal valid telah melewati batas tampil aktif).
+ */
+export function isPublicEventCompleted(
+  event: Pick<PublicEvent, 'date'>,
+  referenceTime: number,
+): boolean {
+  if (!event.date) return false;
+  const timestamp = new Date(event.date).getTime();
+  if (Number.isNaN(timestamp)) return false;
+  return timestamp <= referenceTime - EVENT_ACTIVE_GRACE_MS;
 }
 
 export function isPublicEventReadyToOrder(event: PublicEvent, referenceTime: number): boolean {

@@ -434,90 +434,6 @@ body {
   scrollbar-width: none;
 }
 
-/* Custom React Datepicker Styles driven by design tokens */
-.react-datepicker {
-  background-color: var(--app-surface) !important;
-  border: 1px solid var(--app-line) !important;
-  border-radius: var(--app-radius-panel) !important;
-  box-shadow: var(--app-shadow-elevated) !important;
-  font-family: inherit !important;
-  color: var(--app-content) !important;
-}
-.react-datepicker__header {
-  background-color: var(--app-surface-raised) !important;
-  border-bottom: 1px solid var(--app-line) !important;
-  border-top-left-radius: var(--app-radius-panel) !important;
-  border-top-right-radius: var(--app-radius-panel) !important;
-  padding-top: 1rem !important;
-}
-.react-datepicker__current-month,
-.react-datepicker-time__header,
-.react-datepicker-year-header {
-  color: var(--app-content) !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.025em !important;
-}
-.react-datepicker__day-name,
-.react-datepicker__day,
-.react-datepicker__time-name {
-  color: var(--app-content-muted) !important;
-  width: 2.25rem !important;
-  line-height: 2.25rem !important;
-  border-radius: var(--app-radius-compact) !important;
-  transition: all 0.2s !important;
-}
-.react-datepicker__day:hover {
-  background-color: var(--app-glass-hover) !important;
-  color: var(--app-content) !important;
-}
-.react-datepicker__day--selected,
-.react-datepicker__day--keyboard-selected {
-  background-color: var(--app-primary) !important;
-  color: var(--app-primary-foreground) !important;
-  font-weight: 600 !important;
-  box-shadow: var(--app-shadow-primary) !important;
-}
-.react-datepicker__time-container {
-  border-left: 1px solid var(--app-line) !important;
-  background-color: var(--app-surface) !important;
-}
-.react-datepicker__time-list-item {
-  color: var(--app-content-muted) !important;
-  transition: all 0.2s !important;
-}
-.react-datepicker__time-list-item:hover {
-  background-color: var(--app-glass-hover) !important;
-  color: var(--app-content) !important;
-}
-.react-datepicker__time-list-item--selected {
-  background-color: var(--app-primary) !important;
-  color: var(--app-primary-foreground) !important;
-  font-weight: 600 !important;
-}
-.react-datepicker-wrapper {
-  width: 100% !important;
-}
-.react-datepicker-popper[data-placement^='bottom'] .react-datepicker__triangle {
-  fill: var(--app-surface-raised) !important;
-  color: var(--app-surface-raised) !important;
-  stroke: var(--app-line) !important;
-}
-.react-datepicker-popper[data-placement^='top'] .react-datepicker__triangle {
-  fill: var(--app-surface) !important;
-  color: var(--app-surface) !important;
-  stroke: var(--app-line) !important;
-}
-
-.react-datepicker-portal {
-  z-index: 9999 !important;
-  background-color: var(--app-backdrop) !important;
-  backdrop-filter: blur(8px) !important;
-}
-.react-datepicker-portal .react-datepicker {
-  border: 1px solid var(--app-line-strong) !important;
-  box-shadow: var(--app-shadow-elevated) !important;
-}
-
 @keyframes scroll {
   0% {
     transform: translateX(0);
@@ -546,12 +462,46 @@ body {
   display: flex;
   width: max-content;
   will-change: transform;
-  animation: editorial-marquee 26s linear infinite;
+  animation: editorial-marquee 90s linear infinite;
+}
+
+.sponsor-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation-name: editorial-marquee;
+  animation-duration: var(--sponsor-marquee-duration, 12s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+[aria-label="Sorotan Musim"]:hover .editorial-marquee-track,
+[aria-label="Sorotan Musim"]:focus-within .editorial-marquee-track {
+  animation-play-state: paused;
+}
+
+[data-hero-motion="reduced"] .editorial-marquee-track,
+[data-hero-motion="reduced"] .sponsor-marquee-track {
+  animation: none;
+  transform: translate3d(0, 0, 0);
+}
+
+.hero-word-sizer::before {
+  content: attr(data-sizer);
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  display: inline-block;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-infinite-scroll,
-  .editorial-marquee-track {
+  .editorial-marquee-track,
+  .sponsor-marquee-track {
     animation: none;
   }
 }
