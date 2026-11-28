@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React, { type ComponentProps, type ReactNode } from 'react';
 import '@testing-library/jest-dom';
 import { HomeClient } from './home-client';
@@ -366,5 +366,118 @@ describe('HomeClient Sponsor Berjalan (Sponsor & Mitra)', () => {
     );
 
     expect(screen.queryByRole('region', { name: /sponsor dan mitra/i })).not.toBeInTheDocument();
+  });
+
+  it('tetap menampilkan identitas Hero Teater Dekik meskipun terdapat pementasan aktif', () => {
+    const { container } = render(
+      <HomeClient
+        events={[
+          {
+            id: 'ev-active',
+            title: 'Sandyakala',
+            slug: 'sandyakala',
+            creator: 'Teater Dekik',
+            date: '2026-12-15T19:00:00.000Z',
+            location: 'Auditorium',
+            ticket_tiers: [{ id: 't1', name: 'VIP', price: 50000, available_quota: 20 }],
+          },
+        ]}
+        merchandise={[]}
+        sponsors={[]}
+        referenceTime={new Date('2026-11-28T12:00:00.000Z').getTime()}
+      />
+    );
+
+    const heroSection = container.querySelector('section') as HTMLElement;
+    const heroScope = within(heroSection);
+    expect(heroSection.querySelector('img')).not.toBeInTheDocument();
+    expect(heroScope.getByRole('heading', { level: 1, name: /teater dekik/i })).toBeInTheDocument();
+    expect(heroScope.getByText(/sma negeri 1 kraksaan/i)).toBeInTheDocument();
+    expect(heroScope.getByText(/bersatu, bersama dan terus berkarya/i)).toBeInTheDocument();
+
+    const marqueeSection = container.querySelector('section[aria-label="Sorotan Musim"]');
+    expect(marqueeSection).not.toHaveTextContent(/sandyakala/i);
+
+    expect(screen.getByRole('region', { name: /repertoar pementasan/i })).toHaveTextContent(
+      'Sandyakala'
+    );
+  });
+});
+
+describe('HomeClient Repertoar & Lakon runway', () => {
+  const referenceTime = new Date('2026-11-28T12:00:00.000Z').getTime();
+
+  it('memusatkan kartu poster tunggal dengan ukuran proporsional dan menyembunyikan tombol geser', () => {
+    render(
+      <HomeClient
+        events={[
+          {
+            id: 'ev-panen-anak',
+            title: 'Panen Anak',
+            slug: 'panen-anak',
+            creator: 'Manik Sukadana',
+            date: '2026-08-03T19:00:00.000Z',
+            location: 'Auditorium Teater WS Rendra, ISI Yogyakarta',
+          },
+        ]}
+        merchandise={[]}
+        sponsors={[]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    const section = screen.getByRole('region', { name: /repertoar pementasan/i });
+    expect(within(section).queryByRole('button', { name: /geser poster ke kiri/i })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: /geser poster ke kanan/i })).not.toBeInTheDocument();
+
+    const posterLink = within(section).getByRole('link', { name: /panen anak/i });
+    expect(posterLink).toHaveClass('w-[210px]', 'lg:w-[255px]', 'xl:w-[265px]', 'aspect-[3/4]');
+    expect(posterLink).not.toHaveClass('xl:w-[450px]');
+
+    const track = posterLink.parentElement as HTMLElement;
+    expect(track).toHaveClass('mx-auto', 'flex', 'w-max', 'min-w-full', 'justify-center');
+  });
+
+  it('menampilkan tombol navigasi geser ketika terdapat lebih dari satu pementasan', () => {
+    render(
+      <HomeClient
+        events={[
+          {
+            id: 'ev-1',
+            title: 'Panen Anak',
+            slug: 'panen-anak',
+            creator: 'Manik Sukadana',
+            date: '2026-08-03T19:00:00.000Z',
+          },
+          {
+            id: 'ev-2',
+            title: 'Sandyakala',
+            slug: 'sandyakala',
+            creator: 'Teater Dekik',
+            date: '2026-12-15T19:00:00.000Z',
+          },
+        ]}
+        merchandise={[]}
+        sponsors={[]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    const section = screen.getByRole('region', { name: /repertoar pementasan/i });
+    const leftBtn = within(section).getByRole('button', { name: /geser poster ke kiri/i });
+    const rightBtn = within(section).getByRole('button', { name: /geser poster ke kanan/i });
+
+    const scrollContainer = section.querySelector('.overflow-x-auto') as HTMLElement;
+    const scrollByMock = vi.fn();
+    Object.defineProperty(scrollContainer, 'scrollBy', {
+      configurable: true,
+      value: scrollByMock,
+    });
+
+    fireEvent.click(rightBtn);
+    expect(scrollByMock).toHaveBeenCalledWith({ left: 285, behavior: 'smooth' });
+
+    fireEvent.click(leftBtn);
+    expect(scrollByMock).toHaveBeenCalledWith({ left: -285, behavior: 'smooth' });
   });
 });

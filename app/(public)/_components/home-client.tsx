@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CS
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import {
-  getEventBackgroundUrl,
   getEventPosterUrl,
   getEventSlug,
   getMerchandiseImageUrl,
@@ -267,13 +266,7 @@ export function HomeClient({
   );
   const previewTimeline = activeTimeline.slice(0, 5);
   const timelineEventsById = buildTimelineEventMap(events);
-  const featuredEvent = orderedEvents[0];
-  const featuredEventReadyToOrder =
-    featuredEvent && isPublicEventReadyToOrder(featuredEvent, referenceTime);
 
-  const [heroImgStage, setHeroImgStage] = useState<"background" | "poster" | "none">(() =>
-    featuredEvent ? "background" : "none"
-  );
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
   const [heroTypingState, setHeroTypingState] = useState<HeroTypingState>(
     INITIAL_HERO_TYPING_STATE
@@ -291,10 +284,9 @@ export function HomeClient({
   );
   const isHeroVideoDisabled = prefersReducedMotion;
   const isHeroMotionReduced = prefersReducedMotion || userReducedMotion;
-  const activeTypingState =
-    !featuredEvent && !isHeroMotionReduced
-      ? heroTypingState
-      : INITIAL_HERO_TYPING_STATE;
+  const activeTypingState = !isHeroMotionReduced
+    ? heroTypingState
+    : INITIAL_HERO_TYPING_STATE;
   const isJavaneseHero = activeTypingState.script === "javanese";
   const visibleHeroText = HERO_BRAND_SCRIPTS[activeTypingState.script]
     .slice(0, activeTypingState.count)
@@ -326,20 +318,13 @@ export function HomeClient({
   }, [isHeroVideoDisabled, heroVideoFailed, userReducedMotion]);
 
   useEffect(() => {
-    if (featuredEvent || isHeroMotionReduced) return;
+    if (isHeroMotionReduced) return;
     const delay = getHeroTypingDelayMs(heroTypingState);
     const timer = window.setTimeout(() => {
       setHeroTypingState((prev) => advanceHeroTypingState(prev));
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [featuredEvent, isHeroMotionReduced, heroTypingState]);
-
-  const heroImageUrl =
-    featuredEvent && heroImgStage === "background"
-      ? getEventBackgroundUrl(featuredEvent.id)
-      : featuredEvent && heroImgStage === "poster"
-        ? getEventPosterUrl(featuredEvent.id)
-        : null;
+  }, [isHeroMotionReduced, heroTypingState]);
 
   const sponsorList: SponsorItem[] =
     sponsors && sponsors.length > 0
@@ -353,15 +338,13 @@ export function HomeClient({
   const currentYear = new Date(referenceTime).getFullYear();
   const foundingMarqueeYear =
     foundingYear.match(/\b(19|20)\d{2}\b/)?.[0] ?? foundingYear;
-  const marqueePhrase = featuredEvent
-    ? `TEATER DEKIK ${foundingMarqueeYear}—${currentYear} · ${featuredEvent.title.toUpperCase()} · BERSATU BERSAMA BERKARYA · `
-    : `${foundingMarqueeYear} - ${currentYear} · BERSATU BERSAMA DAN TERUS BERKARYA · Teater dekik jaya · SMA NEGERI 1 KRAKSAAN · `;
+  const marqueePhrase = `${foundingMarqueeYear} - ${currentYear} · BERSATU BERSAMA DAN TERUS BERKARYA · Teater dekik jaya · SMA NEGERI 1 KRAKSAAN · `;
 
   const scrollRunway = (direction: -1 | 1) => {
     const el = runwayRef.current;
     if (!el) return;
     el.scrollBy({
-      left: direction * 380,
+      left: direction * 285,
       behavior: isHeroMotionReduced ? "auto" : "smooth",
     });
   };
@@ -378,23 +361,9 @@ export function HomeClient({
             className="absolute inset-0 overflow-hidden pointer-events-none"
             aria-hidden="true"
           >
-            {heroImageUrl && (
-              <img
-                src={heroImageUrl}
-                alt={featuredEvent?.title || "Teater Dekik"}
-                fetchPriority="high"
-                decoding="async"
-                className="h-full w-full object-cover object-center opacity-70"
-                onError={() => {
-                  setHeroImgStage((prev) => (prev === "background" ? "poster" : "none"));
-                }}
-              />
-            )}
-
             {!isHeroVideoDisabled && !heroVideoFailed && (
               <video
                 ref={handleHeroVideoRef}
-                poster={heroImageUrl || undefined}
                 autoPlay={!isHeroMotionReduced}
                 muted
                 loop
@@ -435,80 +404,59 @@ export function HomeClient({
 
           {/* Subtle Editorial Top Strip */}
           <div className="relative z-10 flex items-center justify-between gap-3 text-nano font-mono uppercase tracking-[0.2em] text-stage-noir-muted">
-            <span>{featuredEventReadyToOrder ? "Tiket Tersedia" : "Teater Dekik"}</span>
+            <span>Teater Dekik</span>
             <span>Jawa Timur · EST. {foundingYear}</span>
           </div>
 
           {/* Center Interactive Typographic Lockup (Fluid Responsive Scale) */}
           <div className="relative z-10 max-w-5xl mx-auto w-full text-center my-auto py-4 sm:py-8 px-2 drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
             <Link
-              href={
-                featuredEvent
-                  ? `/events/${getEventSlug(featuredEvent)}`
-                  : "/events"
-              }
+              href="/tentang"
               className="group inline-block max-w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              {featuredEvent ? (
-                <>
-                  <p className="font-serif-editorial text-[clamp(1.65rem,4.6vw,3.75rem)] font-normal text-stage-noir-ink tracking-tight leading-[1.04] break-words group-hover:text-primary transition-colors">
-                    {featuredEvent.creator || "Teater Dekik"}
-                  </p>
-                  <h1 className="font-sans italic text-[clamp(2.2rem,7.6vw,6rem)] font-normal text-stage-noir-ink tracking-tight leading-[0.98] mt-1 break-words group-hover:text-primary transition-colors">
-                    {featuredEvent.title}
-                  </h1>
-                  <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
-                    {formatDate(featuredEvent.date)}
-                    {featuredEvent.location ? ` · ${featuredEvent.location}` : ""}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-serif-editorial text-[clamp(1rem,2.4vw,2rem)] font-normal text-stage-noir-ink/85 tracking-wide leading-[1.15] group-hover:text-primary transition-colors">
-                    SMA Negeri 1 Kraksaan
-                  </p>
-                  <h1 className="relative mt-1.5 min-h-[clamp(4rem,11.2vw,8.5rem)] flex items-center justify-center font-sans tracking-tight">
-                    <span className="sr-only">{HERO_BRAND_LATIN}</span>
-                    <span
-                      aria-hidden="true"
-                      className="relative inline-grid max-w-full place-items-center align-middle text-center"
-                    >
+              <p className="font-serif-editorial text-[clamp(1rem,2.4vw,2rem)] font-normal text-stage-noir-ink/85 tracking-wide leading-[1.15] group-hover:text-primary transition-colors">
+                SMA Negeri 1 Kraksaan
+              </p>
+              <h1 className="relative mt-1.5 min-h-[clamp(4rem,11.2vw,8.5rem)] flex items-center justify-center font-sans tracking-tight">
+                <span className="sr-only">{HERO_BRAND_LATIN}</span>
+                <span
+                  aria-hidden="true"
+                  className="relative inline-grid max-w-full place-items-center align-middle text-center"
+                >
+                  <span
+                    aria-hidden="true"
+                    data-sizer={HERO_BRAND_LATIN}
+                    className="hero-word-sizer col-start-1 row-start-1 font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.6vw,6rem)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    data-sizer={HERO_BRAND_JAVANESE}
+                    className="hero-word-sizer col-start-1 row-start-1 font-javanese font-normal not-italic tracking-normal leading-[1.45] py-1 text-[clamp(1.55rem,5.8vw,4.75rem)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    lang={isJavaneseHero ? "jv" : undefined}
+                    className={`col-start-1 row-start-1 inline-block max-w-full whitespace-pre-wrap text-center transition-colors duration-300 ${
+                      isJavaneseHero
+                        ? "font-javanese font-normal not-italic tracking-normal leading-[1.45] py-1 text-[clamp(1.55rem,5.8vw,4.75rem)] text-stage-noir-ink"
+                        : "font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.6vw,6rem)] text-primary group-hover:opacity-90"
+                    }`}
+                  >
+                    <span>{visibleHeroText}</span>
+                    {isHeroTyping && (
                       <span
                         aria-hidden="true"
-                        data-sizer={HERO_BRAND_LATIN}
-                        className="hero-word-sizer col-start-1 row-start-1 font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.6vw,6rem)]"
-                      />
-                      <span
-                        aria-hidden="true"
-                        data-sizer={HERO_BRAND_JAVANESE}
-                        className="hero-word-sizer col-start-1 row-start-1 font-javanese font-normal not-italic tracking-normal leading-[1.45] py-1 text-[clamp(1.55rem,5.8vw,4.75rem)]"
-                      />
-                      <span
-                        aria-hidden="true"
-                        lang={isJavaneseHero ? "jv" : undefined}
-                        className={`col-start-1 row-start-1 inline-block max-w-full whitespace-pre-wrap text-center transition-colors duration-300 ${
-                          isJavaneseHero
-                            ? "font-javanese font-normal not-italic tracking-normal leading-[1.45] py-1 text-[clamp(1.55rem,5.8vw,4.75rem)] text-stage-noir-ink"
-                            : "font-sans italic font-normal leading-[0.98] text-[clamp(2.25rem,7.6vw,6rem)] text-primary group-hover:opacity-90"
+                        className={`inline-block align-[-0.08em] w-[2px] h-[0.78em] ml-1 opacity-60 ${
+                          isJavaneseHero ? "bg-stage-noir-ink" : "bg-primary"
                         }`}
-                      >
-                        <span>{visibleHeroText}</span>
-                        {isHeroTyping && (
-                          <span
-                            aria-hidden="true"
-                            className={`inline-block align-[-0.08em] w-[2px] h-[0.78em] ml-1 opacity-60 ${
-                              isJavaneseHero ? "bg-stage-noir-ink" : "bg-primary"
-                            }`}
-                          />
-                        )}
-                      </span>
-                    </span>
-                  </h1>
-                  <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
-                    Bersatu, Bersama dan Terus Berkarya
-                  </p>
-                </>
-              )}
+                      />
+                    )}
+                  </span>
+                </span>
+              </h1>
+              <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
+                Bersatu, Bersama dan Terus Berkarya
+              </p>
             </Link>
 
             {!prefersReducedMotion && (
@@ -546,23 +494,11 @@ export function HomeClient({
             </Link>
 
             <Link
-              href={
-                featuredEvent
-                  ? featuredEventReadyToOrder
-                    ? `/events/${getEventSlug(featuredEvent)}/checkout`
-                    : `/events/${getEventSlug(featuredEvent)}`
-                  : "/events"
-              }
+              href="/events"
               className="inline-flex items-center gap-1.5 sm:gap-2 text-stage-noir-ink hover:text-primary transition-colors text-right min-w-0"
             >
               <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span className="truncate max-w-[155px] sm:max-w-xs">
-                {featuredEvent
-                  ? featuredEventReadyToOrder
-                    ? `Tiket · ${featuredEvent.title}`
-                    : featuredEvent.title
-                  : "Jadwal Pentas"}
-              </span>
+              <span>Jadwal Pentas</span>
             </Link>
           </div>
         </section>
@@ -593,24 +529,26 @@ export function HomeClient({
               Repertoar &amp; Lakon
             </p>
             <div className="flex items-center gap-3 sm:gap-4">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => scrollRunway(-1)}
-                  aria-label="Geser poster ke kiri"
-                  className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollRunway(1)}
-                  aria-label="Geser poster ke kanan"
-                  className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
-                >
-                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
-              </div>
+              {orderedEvents.length > 1 && (
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollRunway(-1)}
+                    aria-label="Geser poster ke kiri"
+                    className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollRunway(1)}
+                    aria-label="Geser poster ke kanan"
+                    className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                </div>
+              )}
               <Link
                 href="/events"
                 className="inline-flex items-center gap-1.5 text-micro font-mono uppercase tracking-[0.14em] text-stage-noir-ink hover:text-primary transition-colors whitespace-nowrap"
@@ -623,64 +561,66 @@ export function HomeClient({
 
           <div
             ref={runwayRef}
-            className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory"
+            className="overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 py-6 sm:py-8 lg:py-10"
           >
-            {orderedEvents.map((ev) => {
-              const upcoming = isPublicEventUpcoming(ev, referenceTime);
-              const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
-              const statusLabel = readyToOrder
-                ? "Tiket Tersedia"
-                : upcoming
-                  ? "Segera Hadir"
-                  : "Arsip";
+            <div className="mx-auto flex w-max min-w-full items-stretch justify-center gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
+              {orderedEvents.map((ev) => {
+                const upcoming = isPublicEventUpcoming(ev, referenceTime);
+                const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
+                const statusLabel = readyToOrder
+                  ? "Tiket Tersedia"
+                  : upcoming
+                    ? "Segera Hadir"
+                    : "Arsip";
 
-              return (
-                <Link
-                  key={ev.id}
-                  href={`/events/${getEventSlug(ev)}`}
-                  className="group relative aspect-[3/4] w-[82vw] sm:w-[54vw] md:w-[44vw] lg:w-[400px] xl:w-[450px] shrink-0 snap-start bg-stage-noir-surface overflow-hidden border-r border-stage-noir-line flex flex-col justify-end"
-                >
-                  <div className="absolute inset-0 flex items-center justify-center px-6 text-center pointer-events-none">
-                    <span className="font-serif-editorial italic text-xl sm:text-2xl text-stage-noir-muted/40">
-                      {ev.title}
-                    </span>
-                  </div>
-                  <img
-                    src={getEventPosterUrl(ev.id)}
-                    alt={ev.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
-                  />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-t from-stage-noir via-stage-noir/35 to-transparent pointer-events-none"
-                    aria-hidden="true"
-                  />
+                return (
+                  <Link
+                    key={ev.id}
+                    href={`/events/${getEventSlug(ev)}`}
+                    className="group relative aspect-[3/4] w-[210px] sm:w-[230px] md:w-[245px] lg:w-[255px] xl:w-[265px] shrink-0 snap-center bg-stage-noir-surface overflow-hidden border border-stage-noir-line hover:border-stage-noir-ink/45 flex flex-col justify-end transition-colors"
+                  >
+                    <div className="absolute inset-0 flex items-center justify-center px-4 text-center pointer-events-none">
+                      <span className="font-serif-editorial italic text-base sm:text-lg text-stage-noir-muted/40">
+                        {ev.title}
+                      </span>
+                    </div>
+                    <img
+                      src={getEventPosterUrl(ev.id)}
+                      alt={ev.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-stage-noir via-stage-noir/45 to-transparent pointer-events-none"
+                      aria-hidden="true"
+                    />
 
-                  <div className="relative z-10 p-5 sm:p-7 text-center">
-                    <p className="text-nano sm:text-micro font-mono uppercase tracking-[0.16em] text-stage-noir-muted mb-1.5">
-                      {formatDate(ev.date)} · {statusLabel}
-                    </p>
-                    {ev.creator && (
-                      <p className="font-serif-editorial text-xl sm:text-2xl md:text-3xl leading-[1.04] text-stage-noir-ink">
-                        {ev.creator}
+                    <div className="relative z-10 p-4 sm:p-5 text-center">
+                      <p className="text-nano font-mono uppercase tracking-[0.14em] text-stage-noir-muted mb-1">
+                        {formatDate(ev.date)} · {statusLabel}
                       </p>
-                    )}
-                    <h2 className="font-sans italic text-2xl sm:text-3xl md:text-4xl leading-[1.04] text-stage-noir-ink mt-0.5 group-hover:text-primary transition-colors">
-                      {ev.title}
-                    </h2>
-                    {ev.location && (
-                      <p className="mt-2 text-xs text-stage-noir-muted line-clamp-1">
-                        {ev.location}
-                      </p>
-                    )}
-                  </div>
-                </Link>
-              );
-            })}
+                      {ev.creator && (
+                        <p className="font-serif-editorial text-sm sm:text-base leading-snug text-stage-noir-ink line-clamp-1">
+                          {ev.creator}
+                        </p>
+                      )}
+                      <h2 className="font-sans italic text-lg sm:text-xl leading-tight text-stage-noir-ink mt-0.5 group-hover:text-primary transition-colors line-clamp-2">
+                        {ev.title}
+                      </h2>
+                      {ev.location && (
+                        <p className="mt-1.5 text-[11px] sm:text-xs text-stage-noir-muted line-clamp-1">
+                          {ev.location}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}

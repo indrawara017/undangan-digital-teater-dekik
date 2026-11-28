@@ -165,7 +165,7 @@ export async function verifyAdminAccess(user: User): Promise<{ allowed: boolean;
       if (!warnedMissingAdminTable) {
         warnedMissingAdminTable = true;
         console.warn(
-          '[Security Notice] Tabel public.admin_users belum dibuat. Jalankan migration-security-hardening.sql untuk RBAC penuh.'
+          '[Security Notice] Tabel public.admin_users belum dibuat. Jalankan schema.sql untuk RBAC penuh.'
         );
       }
     }

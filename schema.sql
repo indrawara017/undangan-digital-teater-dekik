@@ -1,14 +1,13 @@
 -- ==============================================================================
 -- SKEMA DATABASE TERPADU: TEATER DEKIK (PORTAL RESMI, UNDANGAN & E-TIKET)
 -- ==============================================================================
--- File ini merupakan gabungan terpadu dari seluruh skrip migrasi database:
--- - database-setup.sql, database-v2.sql, event-setup.sql, admin-setup.sql
--- - database-ticketing.sql, migration-merchandise*.sql, migration-scan-logs.sql
--- - migration-security-hardening.sql
+-- Satu-satunya berkas skema resmi (Single Source of Truth) yang menyatukan seluruh
+-- tabel, relasi, fungsi RPC, indeks, dan penguatan keamanan RLS/RBAC.
 --
 -- CARA PENGGUNAAN:
 -- Salin seluruh isi file ini dan jalankan di SQL Editor pada Dashboard Supabase Anda.
--- Skrip ini dirancang IDEMPOTEN (aman dijalankan pada database baru maupun yang sudah ada).
+-- Skrip ini dirancang IDEMPOTEN: aman dijalankan baik pada database baru maupun
+-- database lama untuk memperbarui struktur serta kebijakan keamanan RLS/RBAC.
 -- ==============================================================================
 
 -- 0. EKSTENSI POSTGRESQL
@@ -28,6 +27,7 @@ ON CONFLICT (id) DO UPDATE SET public = true;
 CREATE TABLE IF NOT EXISTS public.events (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   title TEXT NOT NULL,
+  slug TEXT,
   creator TEXT,
   director TEXT,
   date TEXT,
@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS public.events (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS slug TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS creator TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS director TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS gmaps_url TEXT;
@@ -94,15 +95,59 @@ ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMP 
 CREATE TABLE IF NOT EXISTS public.members (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
-  generation INTEGER CHECK (generation IS NULL OR generation >= 1),
+  generation INTEGER CONSTRAINT members_generation_positive CHECK (generation IS NULL OR generation >= 1),
   position TEXT,
   photo_url TEXT,
   bio TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS generation INTEGER;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.members'::regclass
+      AND contype = 'c'
+      AND (
+        conname = 'members_generation_positive'
+        OR pg_get_constraintdef(oid) ILIKE '%generation%'
+      )
+  ) THEN
+    ALTER TABLE public.members
+      ADD CONSTRAINT members_generation_positive
+      CHECK (generation IS NULL OR generation >= 1);
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS members_generation_idx
   ON public.members (generation DESC NULLS LAST, name ASC);
+
+
+-- ==============================================================================
+-- 5.5 TABEL: EVENT_CAST (Relasi Pemeran & Tim Produksi per Pementasan)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.event_cast (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
+  member_id UUID NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'Pemeran / Tim',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'event_cast_event_member_unique'
+      AND conrelid = 'public.event_cast'::regclass
+  ) THEN
+    ALTER TABLE public.event_cast
+      ADD CONSTRAINT event_cast_event_member_unique UNIQUE (event_id, member_id);
+  END IF;
+END $$;
 
 
 -- ==============================================================================
@@ -186,6 +231,12 @@ CREATE TABLE IF NOT EXISTS public.merchandise (
 
 ALTER TABLE public.merchandise
   ADD COLUMN IF NOT EXISTS image_urls JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+UPDATE public.merchandise
+SET image_urls = jsonb_build_array(image_url)
+WHERE image_url IS NOT NULL
+  AND image_url <> ''
+  AND image_urls = '[]'::jsonb;
 
 
 -- ==============================================================================
@@ -368,6 +419,7 @@ ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.event_cast ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ticket_tiers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tickets ENABLE ROW LEVEL SECURITY;
@@ -418,6 +470,9 @@ CREATE POLICY "Public read invitations" ON public.invitations FOR SELECT USING (
 DROP POLICY IF EXISTS "Public read members" ON public.members;
 CREATE POLICY "Public read members" ON public.members FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public read event_cast" ON public.event_cast;
+CREATE POLICY "Public read event_cast" ON public.event_cast FOR SELECT USING (true);
+
 DROP POLICY IF EXISTS "Public read active tiers" ON public.ticket_tiers;
 CREATE POLICY "Public read active tiers" ON public.ticket_tiers FOR SELECT USING (is_active = true);
 
@@ -455,6 +510,13 @@ CREATE POLICY "Admin full invitations" ON public.invitations FOR ALL USING (publ
 DROP POLICY IF EXISTS "Admin full members" ON public.members;
 CREATE POLICY "Admin full members" ON public.members FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+DROP POLICY IF EXISTS "Admin full event_cast" ON public.event_cast;
+CREATE POLICY "Admin full event_cast"
+  ON public.event_cast FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
 DROP POLICY IF EXISTS "Admin full ticket_tiers" ON public.ticket_tiers;
 CREATE POLICY "Admin full ticket_tiers" ON public.ticket_tiers FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
@@ -474,9 +536,12 @@ CREATE POLICY "Admin full scan_logs" ON public.scan_logs FOR ALL USING (public.i
 -- ==============================================================================
 -- 11. INDEXES (Optimasi Kinerja Query Database)
 -- ==============================================================================
+CREATE UNIQUE INDEX IF NOT EXISTS idx_events_slug ON public.events (slug) WHERE slug IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_guests_slug ON public.guests(slug);
 CREATE INDEX IF NOT EXISTS idx_invitations_guest ON public.invitations(guest_id);
 CREATE INDEX IF NOT EXISTS idx_invitations_event ON public.invitations(event_id);
+CREATE INDEX IF NOT EXISTS idx_event_cast_event ON public.event_cast (event_id);
+CREATE INDEX IF NOT EXISTS idx_event_cast_member ON public.event_cast (member_id);
 CREATE INDEX IF NOT EXISTS idx_ticket_tiers_event ON public.ticket_tiers(event_id);
 CREATE INDEX IF NOT EXISTS idx_orders_event ON public.orders(event_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON public.orders(payment_status);
@@ -486,6 +551,7 @@ CREATE INDEX IF NOT EXISTS idx_tickets_order ON public.tickets(order_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_code ON public.tickets(ticket_code);
 CREATE INDEX IF NOT EXISTS idx_tickets_qr ON public.tickets(qr_code_hash);
 CREATE INDEX IF NOT EXISTS idx_tickets_checkin ON public.tickets(is_checked_in) WHERE is_checked_in = false;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_merchandise_slug ON public.merchandise (slug);
 CREATE INDEX IF NOT EXISTS idx_merchandise_event ON public.merchandise(event_id);
 CREATE INDEX IF NOT EXISTS idx_merchandise_active ON public.merchandise(is_active);
 CREATE INDEX IF NOT EXISTS idx_merchandise_featured ON public.merchandise(is_featured);

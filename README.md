@@ -36,7 +36,7 @@ Aplikasi web modern berbasis **Next.js 16 (App Router)** dan **Supabase** untuk 
 - `app/api/` — Route Handlers server-side (`orders`, `orders/[orderNumber]/proof`, `rsvp`, `tickets/checkin`).
 - `app/components/` — Komponen UI bersama (`PublicNavbar`, `PublicFooter`, `Navbar`, `QRScannerModal`, `FloatingAudioPlayer`, dll).
 - `lib/` — Utilitas inti (`supabase.ts`, `supabase-server.ts`, `ticket-crypto.ts`, `assets.ts`, `config.ts`, `public-events.ts`, `merchandise.ts`, `types.ts`).
-- `schema.sql` & `migration-security-hardening.sql` — Skema PostgreSQL terpadu & skrip penguatan keamanan RLS/RBAC.
+- `schema.sql` — Satu-satunya skema PostgreSQL terpadu & skrip penguatan keamanan RLS/RBAC (idempoten).
 
 ## Pengaturan Lokal & Produksi
 
@@ -45,7 +45,7 @@ Aplikasi web modern berbasis **Next.js 16 (App Router)** dan **Supabase** untuk 
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (wajib di server/Vercel)
    - `QR_SECRET` (wajib di production untuk tanda tangan HMAC QR tiket)
-2. Jalankan `schema.sql` (untuk database baru) atau `migration-security-hardening.sql` (untuk upgrade database eksisting) di **Supabase SQL Editor**.
+2. Jalankan `schema.sql` (aman untuk database baru maupun upgrade database eksisting) di **Supabase SQL Editor**.
 3. Jalankan perintah pengembangan dan verifikasi:
    ```bash
    npm run dev          # Jalankan server development
