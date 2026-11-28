@@ -49,7 +49,7 @@ export interface TimelineEventItem {
 }
 
 export const DEFAULT_CONFIG: GlobalConfig = {
-  instagram: 'teaterdekik',
+  instagram: 'teater_dekik',
   youtube: 'https://youtube.com/@teaterdekik',
   tiktok: 'teaterdekik',
   whatsapp: '6281234567890',

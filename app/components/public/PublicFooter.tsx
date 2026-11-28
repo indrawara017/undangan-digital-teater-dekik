@@ -28,7 +28,7 @@ const footerLinks = [
 ];
 
 export function PublicFooterContent({ config }: { config: GlobalConfig }) {
-  const igHandle = (config.instagram || 'teaterdekik').replace(/^@/, '');
+  const igHandle = (config.instagram || 'teater_dekik').replace(/^@/, '');
   const ytUrl = config.youtube
     ? config.youtube.startsWith('http')
       ? config.youtube
@@ -66,7 +66,7 @@ export function PublicFooterContent({ config }: { config: GlobalConfig }) {
                 <span>Tentang Teater Dekik</span>
               </Link>
               <p className="font-serif-editorial text-xl sm:text-2xl text-stage-noir-ink mt-4 max-w-md leading-snug">
-                Panggung independen tempat cerita bertumbuh — ruang temu bagi seniman dan penonton.
+                Laboratorium kreatif seni peran, sastra, dan tata panggung SMA Negeri 1 Kraksaan — membangun kepekaan sosial dan merawat nilai budaya di atas pentas.
               </p>
             </div>
 
@@ -152,7 +152,7 @@ export function PublicFooterContent({ config }: { config: GlobalConfig }) {
       {/* Gorki Chromatic Orchid Legal Strip */}
       <div className="bg-stage-orchid text-paper-ink px-4 sm:px-6 lg:px-8 pt-3.5 pb-20 lg:pb-4">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-medium">
-          <p>&copy; {new Date().getFullYear()} Teater Dekik — Bersatu · Bersama · Berkarya</p>
+          <p>&copy; {new Date().getFullYear()} Teater Dekik — Bersatu, Bersama dan Terus Berkarya</p>
           <p>Development by Indra Wardana</p>
         </div>
       </div>

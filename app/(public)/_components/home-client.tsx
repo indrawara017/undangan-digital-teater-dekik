@@ -505,7 +505,7 @@ export function HomeClient({
                     </span>
                   </h1>
                   <p className="mt-4 sm:mt-5 font-mono text-nano sm:text-xs md:text-sm uppercase tracking-[0.18em] text-stage-noir-muted">
-                    Bersatu · Bersama · Berkarya
+                    Bersatu, Bersama dan Terus Berkarya
                   </p>
                 </>
               )}
@@ -869,9 +869,9 @@ export function HomeClient({
                 Panggung adalah <span className="font-sans italic">Rumah Kami</span>
               </h2>
               <p className="mt-5 text-sm sm:text-base text-stage-sand/85 leading-relaxed max-w-md">
-                Teater Dekik menjaga seni pertunjukan tetap hidup dan relevan melalui proses
-                kolektif — latihan yang tekun, eksplorasi artistik, serta cerita yang
-                menyatukan panggung dan penonton.
+                Laboratorium kreatif Seni Drama SMA Negeri 1 Kraksaan yang menumbuhkan seni peran,
+                sastra, tata panggung, dan kepekaan sosial — merawat budaya lewat riset masyarakat
+                serta pementasan lakon.
               </p>
             </div>
 

@@ -85,7 +85,7 @@ interface FAQClientProps {
 
 export function FAQClient({ config }: FAQClientProps) {
   const waNum = config?.whatsapp || '6281234567890';
-  const igHandle = (config?.instagram || 'teaterdekik').replace(/^@/, '');
+  const igHandle = (config?.instagram || 'teater_dekik').replace(/^@/, '');
   const emailAddr = config?.email || 'teaterdekik@gmail.com';
 
   return (

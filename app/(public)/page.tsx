@@ -15,10 +15,10 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'Teater Dekik — SMA Negeri 1 Kraksaan | Bersatu · Bersama · Berkarya',
+    absolute: 'Teater Dekik — SMA Negeri 1 Kraksaan | Bersatu, Bersama dan Terus Berkarya',
   },
   description:
-    'Portal resmi Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): lihat jadwal pementasan, beli tiket online, jelajahi galeri, dan kenali komunitas teater kami.',
+    'Portal resmi Seni Drama Teater Dekik SMA Negeri 1 Kraksaan (berdiri 18 Juli 2010): laboratorium kreatif seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan profil komunitas.',
   alternates: {
     canonical: '/',
   },
@@ -74,7 +74,7 @@ export default async function HomePage() {
         logo: `${siteUrl}/icon-512.png`,
         foundingDate: '2010-07-18',
         description:
-          'Komunitas seni pertunjukan dan teater pelajar independen SMA Negeri 1 Kraksaan, Probolinggo, Jawa Timur.',
+          'Ekstrakurikuler Seni Drama dan laboratorium kreatif Teater Dekik SMA Negeri 1 Kraksaan — mengembangkan seni peran, sastra, tata panggung, riset sosial, serta pelestarian budaya.',
         location: {
           '@type': 'Place',
           name: 'SMA Negeri 1 Kraksaan',

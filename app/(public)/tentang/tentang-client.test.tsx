@@ -49,6 +49,15 @@ describe('TentangClient Jejak Langkah Panggung', () => {
     expect(timelineSection).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /jejak langkah panggung/i })).toBeInTheDocument();
 
+    expect(
+      screen.getAllByText(/bersatu, bersama dan terus berkarya/i).length
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('region', { name: /visi dan misi/i })).toBeInTheDocument();
+    expect(screen.getByText(/mengembangkan potensi/i)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /bidang pembelajaran dan kegiatan utama/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /keaktoran & olah tubuh/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /pementasan berbasis riset/i })).toBeInTheDocument();
+
     const scoped = within(timelineSection!);
     expect(scoped.getAllByRole('heading', { level: 3 })).toHaveLength(timelineItems.length);
     for (const item of timelineItems) {

@@ -233,7 +233,7 @@ export function SystemSettings() {
         <Input
           id={inputId}
           type="text"
-          placeholder="teaterdekik"
+          placeholder="teater_dekik"
           value={config.instagram || ''}
           onChange={(e) =>
             setConfig((prev) => ({ ...prev, instagram: e.target.value }))

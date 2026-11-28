@@ -260,8 +260,8 @@ export function PublicNavbar({
                     <span className="font-serif-editorial italic text-3xl">
                       {highlightTitle || 'Teater Dekik'}
                     </span>
-                    <span className="mt-2 text-nano font-mono uppercase tracking-[0.24em] text-stage-noir-muted">
-                      Bersatu · Bersama · Berkarya
+                    <span className="mt-2 text-nano font-mono uppercase tracking-[0.2em] text-stage-noir-muted px-3">
+                      Bersatu, Bersama dan Terus Berkarya
                     </span>
                   </div>
                 )}

@@ -20,8 +20,8 @@ function SubtleTypingWord({ text, className }: { text: string; className: string
 export function TeaterSubtleTypingLoader() {
   const steps = [
     {
-      text: 'Bersatu · Bersama · Berkarya',
-      size: 'text-sm sm:text-xl md:text-2xl font-light tracking-[0.28em] text-content-secondary',
+      text: 'Bersatu, Bersama dan Terus Berkarya',
+      size: 'text-sm sm:text-xl md:text-2xl font-light tracking-[0.24em] text-content-secondary text-center',
     },
     {
       text: 'Teater Dekik',

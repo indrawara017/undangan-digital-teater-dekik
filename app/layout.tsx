@@ -57,9 +57,9 @@ const siteUrl = getSiteUrl();
 const googleSiteVerification = getGoogleSiteVerification();
 
 const author = "Indra Wardana";
-const tagline = "Di mana cerita menemukan panggungnya.";
+const tagline = "Bersatu, Bersama dan Terus Berkarya.";
 const description =
-  "Portal resmi Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): jadwal pementasan, pemesanan tiket online, galeri dokumentasi, dan merchandise di teaterdekik.studio.";
+  "Portal resmi Seni Drama Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): laboratorium kreatif seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise di teaterdekik.studio.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -71,9 +71,10 @@ export const metadata: Metadata = {
   applicationName: "Teater Dekik",
   keywords: [
     "Teater Dekik",
+    "Seni Drama Teater Dekik",
     "teaterdekik.studio",
     "Teater Dekik SMA Negeri 1 Kraksaan",
-    "Teater SMAN 1 Kraksaan",
+    "Ekstrakurikuler Teater SMAN 1 Kraksaan",
     "teater pelajar Probolinggo",
     "seni pertunjukan Jawa Timur",
     "jadwal pementasan teater",
