@@ -1,14 +1,19 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import {
   CreditCard,
   Loader2,
+  Plus,
+  QrCode,
   Save,
   Search,
   ShieldCheck,
   Sliders,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +43,12 @@ import {
   AdminStatStrip,
 } from '@/app/admin/_components';
 import { DEFAULT_CONFIG, type GlobalConfig } from '@/lib/config';
+import {
+  ORDER_EXPIRY_HOUR_OPTIONS,
+  resolveOrderExpiryHours,
+  type PaymentAccountItem,
+  type PaymentAccountType,
+} from '@/lib/payment';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 
 type SettingCategory = 'contact' | 'bank' | 'social' | 'modules' | 'security';
@@ -70,6 +81,7 @@ interface SettingRowDefinition {
 export function SystemSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingQris, setUploadingQris] = useState(false);
   const [config, setConfig] = useState<GlobalConfig>(DEFAULT_CONFIG);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | SettingCategory>('all');
@@ -105,7 +117,15 @@ export function SystemSettings() {
   const saveConfig = async () => {
     setSaving(true);
     try {
-      const file = new Blob([JSON.stringify(config, null, 2)], {
+      const cleanedAccounts = (config.paymentAccounts ?? []).filter(
+        (acc) => acc.label.trim() && acc.accountNumber.trim()
+      );
+      const nextConfig: GlobalConfig = {
+        ...config,
+        paymentAccounts: cleanedAccounts,
+        orderExpiryHours: resolveOrderExpiryHours(config),
+      };
+      const file = new Blob([JSON.stringify(nextConfig, null, 2)], {
         type: 'application/json',
       });
       const { error } = await supabase.storage
@@ -116,6 +136,7 @@ export function SystemSettings() {
         });
 
       if (error) throw error;
+      setConfig(nextConfig);
       void revalidatePublicContent();
       toast.success('Pengaturan sistem berhasil disimpan!');
     } catch (err: unknown) {
@@ -126,6 +147,70 @@ export function SystemSettings() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleUploadQris = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Format file QRIS harus berupa gambar (PNG/JPG/WebP).');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Ukuran gambar QRIS maksimal 2 MB.');
+      return;
+    }
+    setUploadingQris(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+      const path = `global/qris-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage
+        .from('assets')
+        .upload(path, file, { upsert: true, cacheControl: '3600' });
+      if (error) throw error;
+      const { data: urlData } = supabase.storage.from('assets').getPublicUrl(path);
+      setConfig((prev) => ({
+        ...prev,
+        qrisImageUrl: urlData.publicUrl,
+        qrisLabel: prev.qrisLabel || 'QRIS Teater Dekik',
+      }));
+      toast.success('Gambar QRIS diunggah. Klik "Simpan Pengaturan" untuk menerapkan.');
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal mengunggah QRIS: ' + (err instanceof Error ? err.message : 'Coba lagi')
+      );
+    } finally {
+      setUploadingQris(false);
+    }
+  };
+
+  const addPaymentAccount = (type: PaymentAccountType = 'ewallet') => {
+    const newItem: PaymentAccountItem = {
+      id: `acc-${Date.now()}`,
+      type,
+      label: type === 'ewallet' ? 'GoPay' : 'Bank BCA',
+      accountNumber: '',
+      accountHolder: config.bankAccountHolder || 'Teater Dekik',
+    };
+    setConfig((prev) => ({
+      ...prev,
+      paymentAccounts: [...(prev.paymentAccounts ?? []), newItem],
+    }));
+  };
+
+  const updatePaymentAccount = (id: string, patch: Partial<PaymentAccountItem>) => {
+    setConfig((prev) => ({
+      ...prev,
+      paymentAccounts: (prev.paymentAccounts ?? []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    }));
+  };
+
+  const removePaymentAccount = (id: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      paymentAccounts: (prev.paymentAccounts ?? []).filter((item) => item.id !== id),
+    }));
   };
 
   const settingRows: SettingRowDefinition[] = [
@@ -222,6 +307,225 @@ export function SystemSettings() {
             }))
           }
         />
+      ),
+    },
+    {
+      id: 'sys-qris',
+      category: 'bank',
+      categoryLabel: 'Rekening',
+      label: 'QRIS Statis',
+      renderControl: (inputId) => (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {config.qrisImageUrl ? (
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md border bg-white p-1">
+                <Image
+                  src={config.qrisImageUrl}
+                  alt={config.qrisLabel || 'Preview QRIS'}
+                  width={64}
+                  height={64}
+                  unoptimized
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed text-muted-foreground">
+                <QrCode className="h-6 w-6" />
+              </div>
+            )}
+
+            <div className="flex-1 min-w-44 space-y-2">
+              <Input
+                id={inputId}
+                type="text"
+                placeholder="Label Merchant (cth: QRIS Teater Dekik)"
+                value={config.qrisLabel || ''}
+                onChange={(e) =>
+                  setConfig((prev) => ({ ...prev, qrisLabel: e.target.value }))
+                }
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      void handleUploadQris(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    disabled={uploadingQris}
+                    className="cursor-pointer"
+                  >
+                    <span>
+                      {uploadingQris ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <Upload />
+                      )}
+                      {config.qrisImageUrl ? 'Ganti Gambar QRIS' : 'Unggah Gambar QRIS'}
+                    </span>
+                  </Button>
+                </label>
+
+                {config.qrisImageUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setConfig((prev) => ({ ...prev, qrisImageUrl: '' }))
+                    }
+                    className="text-destructive hover:text-destructive cursor-pointer"
+                  >
+                    <Trash2 />
+                    Hapus QRIS
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Opsional. Jika diisi, opsi pembayaran QRIS akan muncul di halaman checkout.
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: 'sys-payment-accounts',
+      category: 'bank',
+      categoryLabel: 'Rekening',
+      label: 'Rekening / E-Wallet Tambahan',
+      renderControl: (inputId) => {
+        const extraAccounts = config.paymentAccounts ?? [];
+        return (
+          <div className="space-y-3" id={inputId}>
+            {extraAccounts.length > 0 && (
+              <div className="space-y-2">
+                {extraAccounts.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="grid grid-cols-1 gap-2 rounded-md border p-2.5 sm:grid-cols-[110px_1fr_1fr_1fr_auto]"
+                  >
+                    <Select
+                      value={acc.type}
+                      onValueChange={(val) =>
+                        updatePaymentAccount(acc.id, {
+                          type: val as PaymentAccountType,
+                        })
+                      }
+                    >
+                      <SelectTrigger aria-label="Tipe akun pembayaran">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bank">Bank</SelectItem>
+                        <SelectItem value="ewallet">E-Wallet</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      type="text"
+                      placeholder={acc.type === 'ewallet' ? 'GoPay / DANA' : 'Bank BCA'}
+                      aria-label="Nama bank atau e-wallet"
+                      value={acc.label}
+                      onChange={(e) =>
+                        updatePaymentAccount(acc.id, { label: e.target.value })
+                      }
+                    />
+                    <Input
+                      type="text"
+                      placeholder="Nomor rekening / HP"
+                      aria-label="Nomor rekening atau e-wallet"
+                      className="font-mono"
+                      value={acc.accountNumber}
+                      onChange={(e) =>
+                        updatePaymentAccount(acc.id, { accountNumber: e.target.value })
+                      }
+                    />
+                    <Input
+                      type="text"
+                      placeholder="Atas nama"
+                      aria-label="Nama pemilik akun"
+                      value={acc.accountHolder}
+                      onChange={(e) =>
+                        updatePaymentAccount(acc.id, { accountHolder: e.target.value })
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Hapus akun ${acc.label || 'tambahan'}`}
+                      onClick={() => removePaymentAccount(acc.id)}
+                      className="text-destructive hover:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => addPaymentAccount('bank')}
+                className="cursor-pointer"
+              >
+                <Plus />
+                Tambah Bank
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => addPaymentAccount('ewallet')}
+                className="cursor-pointer"
+              >
+                <Plus />
+                Tambah E-Wallet
+              </Button>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'sys-order-expiry',
+      category: 'bank',
+      categoryLabel: 'Rekening',
+      label: 'Batas Waktu Pembayaran',
+      renderControl: (inputId) => (
+        <div className="flex flex-wrap items-center gap-3">
+          <Select
+            value={String(resolveOrderExpiryHours(config))}
+            onValueChange={(val) =>
+              setConfig((prev) => ({ ...prev, orderExpiryHours: Number(val) }))
+            }
+          >
+            <SelectTrigger id={inputId} className="w-40" aria-label="Batas waktu pembayaran">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ORDER_EXPIRY_HOUR_OPTIONS.map((hours) => (
+                <SelectItem key={hours} value={String(hours)}>
+                  {hours} jam
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            Berlaku untuk pesanan berbayar baru sebelum otomatis kedaluwarsa.
+          </span>
+        </div>
       ),
     },
     {

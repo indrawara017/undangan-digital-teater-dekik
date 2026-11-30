@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getGlobalConfig } from '@/lib/config';
+import { resolveOrderExpiryHours, sanitizePaymentMethod } from '@/lib/payment';
 import { checkRateLimit, createAdminClient, extractClientIp, getServerDbClient } from '@/lib/supabase-server';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,6 +94,7 @@ export async function POST(req: Request | NextRequest) {
       buyerName?: unknown;
       buyerPhone?: unknown;
       buyerEmail?: unknown;
+      paymentMethod?: unknown;
       items?: unknown;
     };
 
@@ -288,7 +291,15 @@ export async function POST(req: Request | NextRequest) {
 
     // 4. Buat Order dengan total harga terhitung di server
     const orderNumber = generateOrderNumber();
-    const expiresAt = new Date(nowMs + 24 * 60 * 60 * 1000).toISOString();
+    const config = await getGlobalConfig().catch(() => null);
+    const expiryHours = resolveOrderExpiryHours(config);
+    const expiresAt = new Date(nowMs + expiryHours * 60 * 60 * 1000).toISOString();
+    const isFreeOrder = serverTotalAmount === 0;
+    const paymentStatus = isFreeOrder ? 'paid' : 'pending';
+    const paymentMethod = isFreeOrder
+      ? 'free_ticket'
+      : sanitizePaymentMethod(body.paymentMethod);
+    const paidAt = isFreeOrder ? new Date(nowMs).toISOString() : null;
 
     const { data: order, error: orderErr } = await db
       .from('orders')
@@ -299,7 +310,9 @@ export async function POST(req: Request | NextRequest) {
         buyer_email: buyerEmail || null,
         buyer_phone: buyerPhone,
         total_amount: serverTotalAmount,
-        payment_status: 'pending',
+        payment_status: paymentStatus,
+        payment_method: paymentMethod,
+        paid_at: paidAt,
         expires_at: expiresAt,
       })
       .select('id, order_number, total_amount, expires_at')
@@ -350,6 +363,8 @@ export async function POST(req: Request | NextRequest) {
         orderNumber: order.order_number,
         totalAmount: order.total_amount,
         expiresAt: order.expires_at,
+        paymentStatus,
+        paymentMethod,
       },
       { status: 201 }
     );

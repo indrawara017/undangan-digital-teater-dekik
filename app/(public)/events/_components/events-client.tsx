@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
 import {
+  formatEventCompactDateId,
   isPublicEventReadyToOrder,
   isPublicEventUpcoming,
   orderPublicEvents,
@@ -21,12 +22,7 @@ interface EventItem extends PublicEvent {
 }
 
 function formatDate(dateStr?: string | null) {
-  if (!dateStr) return 'Segera';
-  return new Date(dateStr).toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatEventCompactDateId(dateStr, 'Segera');
 }
 
 export function EventsClient({

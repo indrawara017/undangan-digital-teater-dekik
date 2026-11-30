@@ -177,4 +177,180 @@ describe('POST /api/orders', () => {
       p_quantity: 1,
     });
   });
+
+  it('menandai pesanan tiket gratis otomatis lunas dengan metode free_ticket', async () => {
+    const orderInsertSpy = vi.fn().mockReturnValue({
+      select: () => ({
+        single: vi.fn().mockResolvedValue({
+          data: {
+            id: 'order-free-1',
+            order_number: 'ORD-2611-FREE01',
+            total_amount: 0,
+            expires_at: new Date(Date.now() + 6 * 3600000).toISOString(),
+          },
+          error: null,
+        }),
+      }),
+    });
+    const ticketInsertSpy = vi.fn().mockResolvedValue({ error: null });
+
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      if (table === 'events') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: EVENT_ID, title: 'Pentas Gratis' },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'ticket_tiers') {
+        return {
+          select: () => ({
+            eq: () => ({
+              in: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    id: TIER_A,
+                    event_id: EVENT_ID,
+                    name: 'Gratis Umum',
+                    price: 0,
+                    available_quota: 50,
+                    max_per_order: 5,
+                    is_active: true,
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'orders') return { insert: orderInsertSpy };
+      if (table === 'tickets') return { insert: ticketInsertSpy };
+      return {};
+    }) as never);
+
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: true, error: null } as never);
+
+    const req = new Request('http://localhost/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.4' },
+      body: JSON.stringify({
+        eventId: EVENT_ID,
+        buyerName: 'Bima Sakti',
+        buyerPhone: '081234567890',
+        paymentMethod: 'qris',
+        items: [{ tierId: TIER_A, attendees: ['Bima'] }],
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toMatchObject({
+      success: true,
+      paymentStatus: 'paid',
+      paymentMethod: 'free_ticket',
+    });
+    expect(orderInsertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        total_amount: 0,
+        payment_status: 'paid',
+        payment_method: 'free_ticket',
+        paid_at: expect.any(String),
+      })
+    );
+  });
+
+  it('menyimpan metode pembayaran yang dipilih (QRIS / E-Wallet) untuk order berbayar', async () => {
+    const orderInsertSpy = vi.fn().mockReturnValue({
+      select: () => ({
+        single: vi.fn().mockResolvedValue({
+          data: {
+            id: 'order-qris-1',
+            order_number: 'ORD-2611-QRIS01',
+            total_amount: 50000,
+            expires_at: new Date(Date.now() + 6 * 3600000).toISOString(),
+          },
+          error: null,
+        }),
+      }),
+    });
+    const ticketInsertSpy = vi.fn().mockResolvedValue({ error: null });
+
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      if (table === 'events') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: EVENT_ID, title: 'Pentas Berbayar' },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'ticket_tiers') {
+        return {
+          select: () => ({
+            eq: () => ({
+              in: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    id: TIER_A,
+                    event_id: EVENT_ID,
+                    name: 'Reguler',
+                    price: 50000,
+                    available_quota: 20,
+                    max_per_order: 5,
+                    is_active: true,
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'orders') return { insert: orderInsertSpy };
+      if (table === 'tickets') return { insert: ticketInsertSpy };
+      return {};
+    }) as never);
+
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: true, error: null } as never);
+
+    const req = new Request('http://localhost/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.5' },
+      body: JSON.stringify({
+        eventId: EVENT_ID,
+        buyerName: 'Rani Putri',
+        buyerPhone: '081234567890',
+        paymentMethod: 'qris',
+        items: [{ tierId: TIER_A, attendees: ['Rani'] }],
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toMatchObject({
+      success: true,
+      paymentStatus: 'pending',
+      paymentMethod: 'qris',
+    });
+    expect(orderInsertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        total_amount: 50000,
+        payment_status: 'pending',
+        payment_method: 'qris',
+        paid_at: null,
+      })
+    );
+  });
 });

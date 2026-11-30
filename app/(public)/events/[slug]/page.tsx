@@ -5,6 +5,7 @@ import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
 import { findActiveTiersByEventId, findEventBySlug } from '@/lib/events-server';
 import { getCachedEventDetailExtras } from '@/lib/public-data';
 import { getGlobalConfig } from '@/lib/config';
+import { getReferenceTimestamp } from '@/lib/public-events';
 import { getSiteUrl, serializeJsonLd } from '@/lib/site';
 
 export const revalidate = 60;
@@ -53,6 +54,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
     name: event.title,
     description: event.description || `Pementasan ${event.title} oleh Teater Dekik.`,
     startDate: event.date || undefined,
+    endDate: event.end_date || undefined,
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     eventStatus: 'https://schema.org/EventScheduled',
     url: eventUrl,
@@ -98,6 +100,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
         sponsors={extras.sponsors}
         merchandise={extras.merchandise}
         config={config}
+        referenceTime={getReferenceTimestamp()}
       />
     </>
   );

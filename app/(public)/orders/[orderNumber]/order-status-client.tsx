@@ -1,11 +1,29 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Clock, CheckCircle2, XCircle, Upload, Loader2, AlertTriangle, Copy, Check } from 'lucide-react';
+import {
+  ArrowLeft,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Upload,
+  Loader2,
+  AlertTriangle,
+  Copy,
+  Check,
+  MessageCircle,
+  ExternalLink,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { GlobalConfig } from '@/lib/config';
+import {
+  buildOrderPaymentWhatsAppUrl,
+  getPaymentMethodLabel,
+  resolveConfiguredPaymentAccounts,
+} from '@/lib/payment';
 import type { OrderItem, TicketItem } from '@/lib/types';
 
 interface OrderStatusClientProps {
@@ -74,12 +92,47 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedAccountId, setCopiedAccountId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const status = statusConfig[order.payment_status as keyof typeof statusConfig] || statusConfig.pending;
   const StatusIcon = status.icon;
   const isPending = order.payment_status === 'pending';
   const isPaid = order.payment_status === 'paid';
+  const statusLabel =
+    isPaid && order.payment_method === 'free_ticket'
+      ? 'Tiket Gratis Terbit'
+      : status.label;
+
+  const configuredAccounts = resolveConfiguredPaymentAccounts(config);
+  const hasQrisImage = Boolean(config?.qrisImageUrl?.trim());
+  const isQrisOrder = order.payment_method === 'qris' && hasQrisImage;
+  const matchingAccounts = (() => {
+    if (order.payment_method === 'ewallet') {
+      const ewallets = configuredAccounts.filter((acc) => acc.type === 'ewallet');
+      if (ewallets.length > 0) return ewallets;
+    }
+    if (order.payment_method === 'manual_transfer') {
+      const banks = configuredAccounts.filter((acc) => acc.type === 'bank');
+      if (banks.length > 0) return banks;
+    }
+    return configuredAccounts;
+  })();
+
+  const whatsappConfirmUrl = buildOrderPaymentWhatsAppUrl({
+    orderNumber: order.order_number,
+    eventTitle: order.events?.title,
+    buyerName: order.buyer_name,
+    totalAmount: order.total_amount,
+    paymentMethod: order.payment_method,
+    whatsapp: config?.whatsapp,
+  });
+
+  const handleCopyAccount = (id: string, accountNumber: string) => {
+    navigator.clipboard.writeText(accountNumber);
+    setCopiedAccountId(id);
+    setTimeout(() => setCopiedAccountId((prev) => (prev === id ? null : prev)), 2000);
+  };
 
   const handleUploadProof = async (file: File) => {
     setUploading(true);
@@ -135,7 +188,7 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
           {/* Status Banner */}
           <div className={`flex items-center justify-center gap-3 rounded-panel border p-5 ${status.bg}`}>
             <StatusIcon className={`w-5 h-5 ${status.color}`} />
-            <span className={`text-sm font-semibold ${status.color}`}>{status.label}</span>
+            <span className={`text-sm font-semibold ${status.color}`}>{statusLabel}</span>
           </div>
 
           {/* Order Details */}
@@ -170,6 +223,10 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
                 <span className="text-content font-bold">{formatPrice(order.total_amount)}</span>
               </div>
               <div className="flex justify-between">
+                <span className="text-content-subtle">Metode Pembayaran</span>
+                <span className="text-content font-medium">{getPaymentMethodLabel(order.payment_method)}</span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-content-subtle">Tanggal Pesan</span>
                 <span className="text-content-muted text-xs">{formatDate(order.created_at)}</span>
               </div>
@@ -189,24 +246,92 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
                 Instruksi Pembayaran
               </h2>
               <div className="flex flex-col gap-3 text-sm">
-                <div className="mac-glass-subtle rounded-control p-4">
-                  <p className="text-content-subtle text-xs mb-1">Transfer ke</p>
-                  <p className="text-content font-semibold">{config?.bankName || 'Bank BRI'}</p>
-                  <p className="text-content font-mono text-lg tracking-wider mt-1">{config?.bankAccountNumber || '1234 5678 9012 3456'}</p>
-                  <p className="text-content-muted text-xs mt-1">a.n. {config?.bankAccountHolder || 'Teater Dekik'}</p>
-                </div>
+                {isQrisOrder && config?.qrisImageUrl && (
+                  <div className="mac-glass-subtle rounded-control p-4 flex flex-col items-center text-center gap-3">
+                    <p className="text-content-subtle text-xs">
+                      Scan {config.qrisLabel?.trim() || 'QRIS Teater Dekik'} menggunakan aplikasi bank atau e-wallet Anda
+                    </p>
+                    <div className="bg-white p-3 rounded-lg inline-block">
+                      <Image
+                        src={config.qrisImageUrl}
+                        alt={config.qrisLabel || 'QRIS Pembayaran Teater Dekik'}
+                        width={224}
+                        height={224}
+                        unoptimized
+                        className="h-52 w-52 object-contain"
+                      />
+                    </div>
+                    <a
+                      href={config.qrisImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs text-content-muted hover:text-content transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Buka gambar QRIS penuh
+                    </a>
+                  </div>
+                )}
+
+                {(!isQrisOrder || matchingAccounts.length > 0) && (
+                  <div className="flex flex-col gap-2.5">
+                    {isQrisOrder && (
+                      <p className="text-xs text-content-subtle">
+                        Atau transfer manual ke rekening / e-wallet berikut:
+                      </p>
+                    )}
+                    {matchingAccounts.map((acc) => (
+                      <div
+                        key={acc.id}
+                        className="mac-glass-subtle rounded-control p-4 flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-content-subtle text-xs mb-1">
+                            {acc.type === 'ewallet' ? 'Transfer E-Wallet' : 'Transfer ke'}
+                          </p>
+                          <p className="text-content font-semibold">{acc.label}</p>
+                          <p className="text-content font-mono text-lg tracking-wider mt-1 break-all">
+                            {acc.accountNumber}
+                          </p>
+                          <p className="text-content-muted text-xs mt-1">
+                            a.n. {acc.accountHolder}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyAccount(acc.id, acc.accountNumber)}
+                          aria-label={`Salin nomor ${acc.label}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-compact border border-line-subtle text-xs text-content-muted hover:text-content hover:border-line-strong transition-colors shrink-0 cursor-pointer"
+                        >
+                          {copiedAccountId === acc.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-success" />
+                              Disalin
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              Salin
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <p className="text-content-subtle text-xs">
                   Jumlah transfer: <span className="text-content font-semibold">{formatPrice(order.total_amount)}</span>
                 </p>
                 <p className="text-content-subtle text-xs">
-                  Setelah transfer, unggah bukti pembayaran di bawah. Admin akan memverifikasi dalam 1×24 jam.
+                  Setelah membayar, unggah bukti pembayaran di bawah atau konfirmasi ke WhatsApp Admin. Admin akan memverifikasi dalam 1×24 jam.
                 </p>
               </div>
 
               {/* Upload Proof */}
-              <div className="mt-4">
+              <div className="mt-4 space-y-3">
                 {uploadError && (
-                  <div className="mb-3 p-3 rounded-control bg-danger-soft border border-danger-border text-danger text-xs">
+                  <div className="p-3 rounded-control bg-danger-soft border border-danger-border text-danger text-xs">
                     {uploadError}
                   </div>
                 )}
@@ -247,6 +372,18 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
                       )}
                     </button>
                   </>
+                )}
+
+                {whatsappConfirmUrl && (
+                  <a
+                    href={whatsappConfirmUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 w-full px-6 py-3 rounded-control mac-control-surface text-content text-sm font-semibold hover:border-line-strong transition-all"
+                  >
+                    <MessageCircle className="w-4 h-4 text-success" />
+                    Konfirmasi via WhatsApp Admin
+                  </a>
                 )}
               </div>
             </div>

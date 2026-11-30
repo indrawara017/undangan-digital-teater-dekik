@@ -480,4 +480,35 @@ describe('HomeClient Repertoar & Lakon runway', () => {
     fireEvent.click(leftBtn);
     expect(scrollByMock).toHaveBeenCalledWith({ left: -285, behavior: 'smooth' });
   });
+
+  it('tidak menampilkan jam palsu untuk pementasan berstatus Sudah Selesai dan tetap memasukkannya ke Linimasa', () => {
+    render(
+      <HomeClient
+        events={[
+          {
+            id: 'ev-done-no-time',
+            title: 'Panen Anak',
+            slug: 'panen-anak',
+            creator: 'Manik Sukadana',
+            status: 'completed',
+            date: '2024-08-17',
+            location: 'Auditorium',
+          },
+        ]}
+        merchandise={[]}
+        sponsors={[]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    const repertoire = screen.getByRole('region', { name: /repertoar pementasan/i });
+    expect(within(repertoire).getByText(/17 Agustus 2024 · Arsip/i)).toBeInTheDocument();
+
+    const calendar = screen.getByRole('region', { name: /jadwal pementasan/i });
+    expect(within(calendar).getByText('Selesai')).toBeInTheDocument();
+    expect(within(calendar).queryByText(/19:30|07:00/)).not.toBeInTheDocument();
+
+    const timelineList = screen.getByLabelText('Daftar Jejak Karya Pementasan');
+    expect(timelineList).toHaveTextContent('Panen Anak');
+  });
 });

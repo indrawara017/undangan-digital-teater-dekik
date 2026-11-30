@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { X, ChevronLeft, ChevronRight, ImageIcon } from 'lucide-react';
+import { formatEventMonthYearId } from '@/lib/public-events';
 
 interface GaleriClientProps {
   galleries: {
@@ -13,15 +14,7 @@ interface GaleriClientProps {
 }
 
 function formatDate(dateStr: string) {
-  if (!dateStr) return '';
-  try {
-    return new Date(dateStr).toLocaleDateString('id-ID', {
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return '';
-  }
+  return formatEventMonthYearId(dateStr);
 }
 
 export function GaleriClient({ galleries }: GaleriClientProps) {

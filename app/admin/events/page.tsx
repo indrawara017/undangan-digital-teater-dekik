@@ -1,13 +1,21 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
-import { CalendarDays, MapPin, Video } from 'lucide-react';
+import { CalendarClock, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { supabase } from '@/lib/supabase';
 import { Card } from '@/components/ui/card';
 import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
 import { slugifyText } from '@/lib/assets';
+import {
+  extractEventDateOnly,
+  getReferenceTimestamp,
+  hasExplicitEventTime,
+  isPublicEventCompleted,
+  parseEventDate,
+} from '@/lib/public-events';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
+import { syncGlobalHistoryWithEvents } from '@/lib/timeline-sync';
 import type { EventItem } from '@/lib/types';
 import {
   EventsToolbar,
@@ -20,7 +28,9 @@ const EMPTY_EVENT_FORM: EventFormState = {
   title: '',
   creator: '',
   director: '',
+  status: 'upcoming',
   date: '',
+  end_date: '',
   description: '',
   location: '',
   gmaps_url: '',
@@ -30,9 +40,11 @@ const EMPTY_EVENT_FORM: EventFormState = {
 export default function EventsPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_EVENT_FORM);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [pendingDeleteEventId, setPendingDeleteEventId] = useState<string | null>(null);
@@ -118,60 +130,137 @@ export default function EventsPage() {
     }
   };
 
+  const validateEventForm = (form: EventFormState): string | null => {
+    if (!form.title.trim()) {
+      return 'Nama pementasan wajib diisi.';
+    }
+
+    if (form.status === 'upcoming') {
+      if (!form.date.trim() || !parseEventDate(form.date)) {
+        return 'Pilih tanggal mulai pementasan.';
+      }
+      if (!hasExplicitEventTime(form.date)) {
+        return 'Isi jam mulai pementasan.';
+      }
+      if (form.end_date.trim()) {
+        const startDateOnly = extractEventDateOnly(form.date);
+        const endDateOnly = extractEventDateOnly(form.end_date);
+        if (!endDateOnly || !parseEventDate(form.end_date)) {
+          return 'Format tanggal selesai tidak valid.';
+        }
+        if (startDateOnly && endDateOnly < startDateOnly) {
+          return 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
+        }
+      }
+      return null;
+    }
+
+    if (!form.date.trim() || !parseEventDate(form.date)) {
+      return 'Pilih tanggal pelaksanaan pementasan yang sudah selesai.';
+    }
+
+    return null;
+  };
+
+  const syncLinimasaSafely = async (): Promise<boolean> => {
+    try {
+      await syncGlobalHistoryWithEvents();
+      return true;
+    } catch (syncErr) {
+      console.warn('Timeline auto-sync notice:', syncErr);
+      return false;
+    }
+  };
+
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!eventForm.title.trim()) return;
+    const formError = validateEventForm(eventForm);
+    if (formError) {
+      setValidationError(formError);
+      return;
+    }
 
-    const resolvedSlug =
-      editingEvent?.slug?.trim() ||
-      (await resolveUniqueEventSlug(eventForm.title, editingEvent?.id));
+    setValidationError(null);
+    setSaving(true);
 
-    const payload = {
-      title: eventForm.title.trim(),
-      slug: resolvedSlug,
-      creator: eventForm.creator?.trim() || '',
-      director: eventForm.director?.trim() || null,
-      date: eventForm.date || null,
-      location: eventForm.location?.trim() || '',
-      description: eventForm.description?.trim() || '',
-      gmaps_url: eventForm.gmaps_url?.trim() || '',
-      youtube_url: eventForm.youtube_url?.trim() || null,
-    };
+    try {
+      const resolvedSlug =
+        editingEvent?.slug?.trim() ||
+        (await resolveUniqueEventSlug(eventForm.title, editingEvent?.id));
 
-    if (editingEvent) {
-      const { error } = await supabase
-        .from('events')
-        .update(payload)
-        .eq('id', editingEvent.id);
-      if (error) {
-        const message =
-          error.code === '23505'
-            ? 'Slug URL sudah dipakai pementasan lain. Gunakan slug berbeda.'
-            : error.message;
-        toast.error('Gagal memperbarui pementasan: ' + message);
-      } else {
-        toast.success('Jadwal pementasan berhasil diperbarui!');
+      const normalizedDate =
+        eventForm.status === 'completed'
+          ? extractEventDateOnly(eventForm.date)
+          : eventForm.date.trim();
+
+      const normalizedEndDate =
+        eventForm.status === 'upcoming' && eventForm.end_date.trim()
+          ? extractEventDateOnly(eventForm.end_date)
+          : null;
+
+      const payload = {
+        title: eventForm.title.trim(),
+        slug: resolvedSlug,
+        creator: eventForm.creator?.trim() || '',
+        director: eventForm.director?.trim() || null,
+        status: eventForm.status,
+        date: normalizedDate || null,
+        end_date: normalizedEndDate,
+        location: eventForm.location?.trim() || '',
+        description: eventForm.description?.trim() || '',
+        gmaps_url: eventForm.gmaps_url?.trim() || '',
+        youtube_url: eventForm.youtube_url?.trim() || null,
+      };
+
+      if (editingEvent) {
+        const { error } = await supabase
+          .from('events')
+          .update(payload)
+          .eq('id', editingEvent.id);
+        if (error) {
+          const message =
+            error.code === '23505'
+              ? 'Slug URL sudah dipakai pementasan lain. Gunakan slug berbeda.'
+              : error.message;
+          toast.error('Gagal memperbarui pementasan: ' + message);
+          return;
+        }
+
+        const synced = await syncLinimasaSafely();
+        if (synced) {
+          toast.success('Pementasan & Linimasa Sejarah berhasil diperbarui!');
+        } else {
+          toast.warning('Pementasan tersimpan, tetapi sinkronisasi berkas Linimasa Storage gagal.');
+        }
         setEditingEvent(null);
         setEventForm(EMPTY_EVENT_FORM);
         setIsModalOpen(false);
         void revalidatePublicContent();
         void fetchData();
-      }
-    } else {
-      const { error } = await supabase.from('events').insert([payload]);
-      if (error) {
-        const message =
-          error.code === '23505'
-            ? 'Slug URL sudah dipakai pementasan lain. Gunakan slug berbeda.'
-            : error.message;
-        toast.error('Gagal menambahkan pementasan: ' + message);
       } else {
-        toast.success('Pementasan baru berhasil ditambahkan!');
+        const { error } = await supabase.from('events').insert([payload]);
+        if (error) {
+          const message =
+            error.code === '23505'
+              ? 'Slug URL sudah dipakai pementasan lain. Gunakan slug berbeda.'
+              : error.message;
+          toast.error('Gagal menambahkan pementasan: ' + message);
+          return;
+        }
+
+        const synced = await syncLinimasaSafely();
+        if (synced) {
+          toast.success('Pementasan baru ditambahkan & masuk ke Linimasa Sejarah!');
+        } else {
+          toast.warning('Pementasan ditambahkan, tetapi sinkronisasi berkas Linimasa Storage gagal.');
+        }
         setEventForm(EMPTY_EVENT_FORM);
         setIsModalOpen(false);
         void revalidatePublicContent();
         void fetchData();
       }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -196,24 +285,37 @@ export default function EventsPage() {
     }
 
     await removeEventStorageFolder(pendingDeleteEventId);
-    toast.success('Pementasan berhasil dihapus.');
+    const synced = await syncLinimasaSafely();
+    if (synced) {
+      toast.success('Pementasan & entri Linimasa Sejarah berhasil dihapus.');
+    } else {
+      toast.warning('Pementasan terhapus, tetapi sinkronisasi berkas Linimasa Storage gagal.');
+    }
     void revalidatePublicContent();
     void fetchData();
   };
 
   const openAddModal = () => {
     setEditingEvent(null);
+    setValidationError(null);
     setEventForm(EMPTY_EVENT_FORM);
     setIsModalOpen(true);
   };
 
   const openEditModal = (ev: EventItem) => {
+    const refTime = getReferenceTimestamp();
+    const resolvedStatus =
+      ev.status ?? (isPublicEventCompleted(ev, refTime) ? 'completed' : 'upcoming');
+
     setEditingEvent(ev);
+    setValidationError(null);
     setEventForm({
       title: ev.title,
       creator: ev.creator || '',
       director: ev.director || '',
+      status: resolvedStatus,
       date: ev.date || '',
+      end_date: ev.end_date || '',
       description: ev.description || '',
       location: ev.location || '',
       gmaps_url: ev.gmaps_url || '',
@@ -225,10 +327,13 @@ export default function EventsPage() {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingEvent(null);
+    setValidationError(null);
   };
 
-  const withLocationCount = events.filter((ev) => Boolean(ev.location)).length;
-  const withRecordingCount = events.filter((ev) => Boolean(ev.youtube_url)).length;
+  const refNow = getReferenceTimestamp();
+  const completedCount = events.filter((ev) => isPublicEventCompleted(ev, refNow)).length;
+  const upcomingCount = Math.max(0, events.length - completedCount);
+
   const normalizedQuery = searchQuery.toLowerCase().trim();
   const filteredEvents = events.filter((ev) => {
     if (!normalizedQuery) return true;
@@ -246,8 +351,8 @@ export default function EventsPage() {
         ariaLabel="Statistik Pementasan"
         items={[
           { label: 'Total Pementasan', value: events.length, icon: CalendarDays },
-          { label: 'Lokasi Terisi', value: withLocationCount, icon: MapPin },
-          { label: 'Arsip Video', value: withRecordingCount, icon: Video },
+          { label: 'Akan Dimulai', value: upcomingCount, icon: CalendarClock },
+          { label: 'Sudah Selesai', value: completedCount, icon: CheckCircle2 },
         ]}
       />
 
@@ -271,9 +376,14 @@ export default function EventsPage() {
         isOpen={isModalOpen}
         onClose={closeModal}
         eventForm={eventForm}
-        setEventForm={setEventForm}
+        setEventForm={(nextForm) => {
+          setValidationError(null);
+          setEventForm(nextForm);
+        }}
         isEditing={!!editingEvent}
         onSave={handleSaveEvent}
+        saving={saving}
+        validationError={validationError}
       />
 
       <ConfirmAlertDialog
@@ -282,7 +392,7 @@ export default function EventsPage() {
         title={`Hapus pementasan "${
           events.find((ev) => ev.id === pendingDeleteEventId)?.title || 'ini'
         }"?`}
-        description="Aset visual yang terkait di storage juga akan dibersihkan secara permanen."
+        description="Aset visual di storage dan entri terkait di Linimasa Sejarah juga akan dibersihkan."
         confirmLabel="Hapus Pementasan"
         onConfirm={executeDeleteEvent}
       />

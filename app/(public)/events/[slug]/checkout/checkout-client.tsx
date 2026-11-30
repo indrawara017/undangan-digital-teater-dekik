@@ -4,13 +4,20 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Minus, Plus, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CreditCard, Minus, Plus, QrCode, Loader2, ShieldCheck, Smartphone } from 'lucide-react';
 import { getEventSlug } from '@/lib/assets';
+import type { GlobalConfig } from '@/lib/config';
+import {
+  getAvailablePaymentMethods,
+  resolveOrderExpiryHours,
+  type SelectablePaymentMethodId,
+} from '@/lib/payment';
 import type { EventItem, TicketTierItem } from '@/lib/types';
 
 interface CheckoutClientProps {
   event: EventItem;
   tiers: TicketTierItem[];
+  config?: GlobalConfig;
 }
 
 function formatPrice(price: number) {
@@ -18,8 +25,19 @@ function formatPrice(price: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price);
 }
 
-export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
+const METHOD_ICONS: Record<SelectablePaymentMethodId, typeof CreditCard> = {
+  qris: QrCode,
+  manual_transfer: CreditCard,
+  ewallet: Smartphone,
+};
+
+export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
   const router = useRouter();
+  const paymentOptions = getAvailablePaymentMethods(config);
+  const expiryHours = resolveOrderExpiryHours(config);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<SelectablePaymentMethodId>(
+    () => paymentOptions[0]?.id ?? 'manual_transfer'
+  );
   const [quantities, setQuantities] = useState<Record<string, number>>(() => {
     const init: Record<string, number> = {};
     tiers.forEach(t => { init[t.id] = 0; });
@@ -100,6 +118,7 @@ export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
           buyerName: buyerName.trim(),
           buyerPhone: buyerPhone.trim(),
           buyerEmail: buyerEmail.trim() || undefined,
+          paymentMethod: totalAmount === 0 ? 'free_ticket' : selectedPaymentMethod,
           items,
         }),
       });
@@ -177,6 +196,7 @@ export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
+                              aria-label={`Kurangi tiket ${tier.name}`}
                               onClick={() => updateQuantity(tier.id, -1)}
                               disabled={qty === 0}
                               className="w-8 h-8 rounded-compact mac-control-surface flex items-center justify-center text-content disabled:opacity-30 hover:bg-glass-hover transition-all cursor-pointer"
@@ -188,6 +208,7 @@ export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
                             </span>
                             <button
                               type="button"
+                              aria-label={`Tambah tiket ${tier.name}`}
                               onClick={() => updateQuantity(tier.id, 1)}
                               disabled={qty >= Math.min(tier.max_per_order, tier.available_quota)}
                               className="w-8 h-8 rounded-compact mac-control-surface flex items-center justify-center text-content disabled:opacity-30 hover:bg-glass-hover transition-all cursor-pointer"
@@ -266,6 +287,53 @@ export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
               </div>
             </div>
 
+            {/* Payment Method (Paid Orders) */}
+            {totalTickets > 0 && totalAmount > 0 && (
+              <div className="mac-glass rounded-panel p-5 sm:p-6">
+                <h2 className="text-xs font-semibold text-content-secondary uppercase tracking-widest mb-4">
+                  Metode Pembayaran
+                </h2>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {paymentOptions.map((option) => {
+                    const Icon = METHOD_ICONS[option.id];
+                    const isSelected = selectedPaymentMethod === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setSelectedPaymentMethod(option.id)}
+                        aria-pressed={isSelected}
+                        className={`flex items-start gap-3 p-3.5 rounded-control border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-line-strong bg-surface-elevated shadow-control'
+                            : 'border-line-subtle mac-glass-subtle hover:border-line-strong'
+                        }`}
+                      >
+                        <div className="mt-0.5 p-2 rounded-compact bg-surface text-content shrink-0">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-content">
+                              {option.label}
+                            </span>
+                            {option.badge && (
+                              <span className="text-nano px-2 py-0.5 rounded-full bg-surface text-content-muted border border-line-subtle">
+                                {option.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-content-subtle mt-0.5">
+                            {option.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Summary */}
             {totalTickets > 0 && (
               <div className="mac-glass rounded-panel p-5 sm:p-6">
@@ -287,6 +355,12 @@ export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
                     <span className="text-content font-semibold">Total</span>
                     <span className="text-content font-bold text-base">{formatPrice(totalAmount)}</span>
                   </div>
+                  {totalAmount === 0 && (
+                    <div className="mt-2 flex items-center gap-2 p-3 rounded-control bg-success-soft border border-success-border text-success text-xs font-medium">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      Tiket Gratis — E-Tiket QR langsung terbit setelah konfirmasi pesanan.
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -312,14 +386,18 @@ export function CheckoutClient({ event, tiers }: CheckoutClientProps) {
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  Konfirmasi Pesanan — {formatPrice(totalAmount)}
+                  {totalTickets > 0 && totalAmount === 0
+                    ? 'Terbitkan Tiket Gratis'
+                    : `Konfirmasi Pesanan — ${formatPrice(totalAmount)}`}
                 </>
               )}
             </button>
 
             <p className="text-nano text-content-subtle text-center leading-relaxed">
-              Dengan menekan tombol di atas, Anda menyetujui syarat dan ketentuan pembelian tiket. 
-              Pesanan akan kedaluwarsa dalam 24 jam jika belum melakukan pembayaran.
+              Dengan menekan tombol di atas, Anda menyetujui syarat dan ketentuan pembelian tiket.{' '}
+              {totalTickets > 0 && totalAmount === 0
+                ? 'Tiket gratis akan langsung aktif tanpa perlu unggah bukti transfer.'
+                : `Pesanan akan kedaluwarsa dalam ${expiryHours} jam jika belum melakukan pembayaran.`}
             </p>
           </form>
         </motion.div>

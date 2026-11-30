@@ -13,6 +13,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminEmptyState } from '@/app/admin/_components';
+import {
+  formatEventAdminDateTime,
+  getReferenceTimestamp,
+  isPublicEventCompleted,
+} from '@/lib/public-events';
 import type { EventItem } from '@/lib/types';
 
 interface EventsListProps {
@@ -30,26 +35,25 @@ export function EventsList({
   onDeleteEvent,
   onAddEvent,
 }: EventsListProps) {
-  const formatIndonesianDate = (dateString?: string | null) => {
-    if (!dateString) return '-';
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
-    ];
-    return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} WIB`;
+  const referenceTime = getReferenceTimestamp();
+
+  const renderStatusBadge = (ev: EventItem) => {
+    const completed = isPublicEventCompleted(ev, referenceTime);
+    return completed ? (
+      <Badge
+        variant="outline"
+        className="border-success-border bg-success-soft text-success"
+      >
+        Sudah Selesai
+      </Badge>
+    ) : (
+      <Badge
+        variant="outline"
+        className="border-primary-border bg-primary-soft text-primary-content"
+      >
+        Akan Dimulai
+      </Badge>
+    );
   };
 
   if (loading && events.length === 0) {
@@ -66,7 +70,7 @@ export function EventsList({
         <AdminEmptyState
           icon={CalendarDays}
           title="Belum Ada Jadwal Pementasan"
-          description="Tambahkan pementasan perdana atau jadwal pertunjukan terbaru untuk mulai mengatur tiket, visual, dan daftar tamu."
+          description="Tambahkan pementasan baru atau arsip pertunjukan untuk otomatis mencatat ke Linimasa Sejarah, tiket, dan daftar tamu."
           actionLabel={onAddEvent ? 'Tambah Pementasan' : undefined}
           onAction={onAddEvent}
         />
@@ -84,7 +88,7 @@ export function EventsList({
                 Nama Pementasan
               </TableHead>
               <TableHead className="px-6 w-1/4 text-micro uppercase tracking-wider">
-                Tanggal &amp; Waktu
+                Status &amp; Waktu
               </TableHead>
               <TableHead className="px-6 w-1/4 text-micro uppercase tracking-wider">
                 Lokasi &amp; Media
@@ -98,9 +102,12 @@ export function EventsList({
             {events.map((ev) => (
               <TableRow key={ev.id}>
                 <TableCell className="px-6 py-4 whitespace-normal">
-                  <p className="font-medium text-foreground text-base font-cormorant tracking-wide">
-                    {ev.title}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium text-foreground text-base font-cormorant tracking-wide">
+                      {ev.title}
+                    </p>
+                    {renderStatusBadge(ev)}
+                  </div>
                   {(ev.creator || ev.director) && (
                     <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
                       {ev.creator && (
@@ -113,11 +120,18 @@ export function EventsList({
                   )}
                 </TableCell>
                 <TableCell className="px-6 py-4">
-                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                    <CalendarDays className="w-4 h-4 shrink-0 text-primary-content" />
-                    <span className="tabular-nums text-foreground">
-                      {formatIndonesianDate(ev.date)}
-                    </span>
+                  <div className="flex items-start gap-2 text-muted-foreground text-xs sm:text-sm">
+                    <CalendarDays className="w-4 h-4 shrink-0 mt-0.5 text-primary-content" />
+                    <div className="space-y-0.5">
+                      <span className="tabular-nums text-foreground block">
+                        {formatEventAdminDateTime(ev.date, ev.status)}
+                      </span>
+                      {ev.end_date && ev.status !== 'completed' && (
+                        <span className="text-[11px] text-muted-foreground block tabular-nums">
+                          s.d. {formatEventAdminDateTime(ev.end_date, ev.status)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="px-6 py-4">
@@ -179,24 +193,34 @@ export function EventsList({
       <div className="md:hidden divide-y">
         {events.map((ev) => (
           <div key={ev.id} className="flex flex-col gap-3.5 p-4">
-            <div>
-              <p className="font-medium text-foreground text-lg font-cormorant tracking-wide leading-tight">
-                {ev.title}
-              </p>
-              {(ev.creator || ev.director) && (
-                <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
-                  {ev.creator && <p>Karya: {ev.creator}</p>}
-                  {ev.director && <p>Sutradara: {ev.director}</p>}
-                </div>
-              )}
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-medium text-foreground text-lg font-cormorant tracking-wide leading-tight">
+                  {ev.title}
+                </p>
+                {(ev.creator || ev.director) && (
+                  <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
+                    {ev.creator && <p>Karya: {ev.creator}</p>}
+                    {ev.director && <p>Sutradara: {ev.director}</p>}
+                  </div>
+                )}
+              </div>
+              {renderStatusBadge(ev)}
             </div>
 
             <div className="flex flex-col gap-2 text-muted-foreground text-xs">
               <div className="flex items-start gap-2.5">
                 <CalendarDays className="w-4 h-4 shrink-0 mt-0.5 text-primary-content" />
-                <span className="leading-snug tabular-nums text-foreground">
-                  {formatIndonesianDate(ev.date)}
-                </span>
+                <div className="space-y-0.5">
+                  <span className="leading-snug tabular-nums text-foreground block">
+                    {formatEventAdminDateTime(ev.date, ev.status)}
+                  </span>
+                  {ev.end_date && ev.status !== 'completed' && (
+                    <span className="text-[11px] text-muted-foreground block tabular-nums">
+                      s.d. {formatEventAdminDateTime(ev.end_date, ev.status)}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 shrink-0 mt-0.5" />

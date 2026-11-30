@@ -9,6 +9,9 @@ import {
   getMerchandiseImageUrl,
 } from "@/lib/assets";
 import {
+  formatEventDateId,
+  formatEventShortDateId,
+  formatEventTimeWib,
   isPublicEventReadyToOrder,
   isPublicEventUpcoming,
   orderPublicEvents,
@@ -35,46 +38,6 @@ interface HomeClientProps {
   memberCount?: number;
   foundingYear?: string;
   referenceTime: number;
-}
-
-function formatDate(dateStr?: string | null) {
-  if (!dateStr) return "Segera";
-  try {
-    return new Date(dateStr).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
-function formatShortDate(dateStr?: string | null) {
-  if (!dateStr) return "Segera";
-  try {
-    return new Date(dateStr).toLocaleDateString("id-ID", {
-      weekday: "short",
-      day: "numeric",
-      month: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
-function formatTime(dateStr?: string | null) {
-  if (!dateStr) return "19:30";
-  try {
-    const parsed = new Date(dateStr);
-    if (Number.isNaN(parsed.getTime())) return "19:30";
-    return parsed.toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "19:30";
-  }
 }
 
 function formatPrice(price: number) {
@@ -246,6 +209,30 @@ function syncHeroVideoPlayback(el: HTMLVideoElement | null, paused: boolean) {
   }
 }
 
+function selectHomeTimelinePreview(
+  activeTimeline: readonly TimelineEventItem[]
+): TimelineEventItem[] {
+  const firstFive = activeTimeline.slice(0, 5);
+  if (firstFive.some((item) => Boolean(item.eventId))) {
+    return firstFive;
+  }
+
+  const overflowLinkedEvents = activeTimeline
+    .slice(5)
+    .filter((item) => Boolean(item.eventId));
+  if (overflowLinkedEvents.length === 0) {
+    return firstFive;
+  }
+
+  const latestEvents = overflowLinkedEvents.slice(-3);
+  const remainingSlots = Math.max(0, 5 - latestEvents.length);
+  const leadingItems = activeTimeline
+    .filter((item) => !latestEvents.includes(item))
+    .slice(0, remainingSlots);
+
+  return [...leadingItems, ...latestEvents];
+}
+
 export function HomeClient({
   events,
   config,
@@ -264,7 +251,7 @@ export function HomeClient({
     events,
     referenceTime
   );
-  const previewTimeline = activeTimeline.slice(0, 5);
+  const previewTimeline = selectHomeTimelinePreview(activeTimeline);
   const timelineEventsById = buildTimelineEventMap(events);
 
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
@@ -601,7 +588,7 @@ export function HomeClient({
 
                     <div className="relative z-10 p-4 sm:p-5 text-center">
                       <p className="text-nano font-mono uppercase tracking-[0.14em] text-stage-noir-muted mb-1">
-                        {formatDate(ev.date)} · {statusLabel}
+                        {formatEventDateId(ev.date)} · {statusLabel}
                       </p>
                       {ev.creator && (
                         <p className="font-serif-editorial text-sm sm:text-base leading-snug text-stage-noir-ink line-clamp-1">
@@ -658,6 +645,7 @@ export function HomeClient({
               {orderedEvents.slice(0, 6).map((ev) => {
                 const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
                 const upcoming = isPublicEventUpcoming(ev, referenceTime);
+                const timeText = upcoming ? formatEventTimeWib(ev.date, false) : "";
                 const slug = getEventSlug(ev);
 
                 return (
@@ -667,10 +655,10 @@ export function HomeClient({
                   >
                     <div className="flex items-center gap-3 md:contents">
                       <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
-                        {formatShortDate(ev.date)}
+                        {formatEventShortDateId(ev.date)}
                       </span>
                       <span className="text-xs sm:text-sm text-cobalt/80 font-mono whitespace-nowrap md:hidden lg:inline">
-                        {formatTime(ev.date)}
+                        {timeText || (upcoming ? "Segera" : "Selesai")}
                       </span>
                     </div>
                     <div className="min-w-0">

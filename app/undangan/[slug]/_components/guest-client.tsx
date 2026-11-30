@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FloatingAudioPlayer } from '@/app/components/FloatingAudioPlayer';
 
 import type { GlobalConfig } from '@/lib/config';
+import { formatEventAdminDateTime } from '@/lib/public-events';
 import type { EventItem, GuestItem, InvitationItem, StorageFileItem } from '@/lib/types';
 
 interface AssignedCastItem {
@@ -87,14 +88,8 @@ export default function GuestClient({
     }
   };
 
-  const formatIndonesianDate = (dateString: string) => {
-    if (!dateString) return '-';
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} WIB`;
-  };
+  const formatIndonesianDate = (dateString: string) =>
+    formatEventAdminDateTime(dateString, eventData?.status);
 
   useEffect(() => {
     let active = true;

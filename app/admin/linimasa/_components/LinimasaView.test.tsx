@@ -24,16 +24,22 @@ vi.mock('@/lib/supabase', () => ({
                   {
                     id: 'ev-past-1',
                     title: 'Monolog Pesisir',
+                    slug: 'monolog-pesisir',
                     creator: 'Teater Dekik',
-                    date: '2024-08-17T19:00:00.000Z',
+                    status: 'completed',
+                    date: '2024-08-17',
+                    end_date: null,
                     description: 'Pementasan selesai tahun 2024.',
                   },
                   {
                     id: 'ev-future-1',
                     title: 'Pentas Mendatang 2029',
+                    slug: 'pentas-mendatang-2029',
                     creator: 'Teater Dekik',
-                    date: '2029-05-01T19:00:00.000Z',
-                    description: 'Belum terjadi.',
+                    status: 'upcoming',
+                    date: '2029-05-01T19:30:00',
+                    end_date: null,
+                    description: 'Akan dimulai pada 1 Mei 2029.',
                   },
                 ],
                 error: null,
@@ -61,7 +67,7 @@ vi.mock('@/lib/supabase', () => ({
                   eventId: 'ev-future-1',
                   year: '2029',
                   title: 'Pentas Mendatang 2029',
-                  desc: 'Seharusnya tidak tampil di sejarah.',
+                  desc: 'Versi lama.',
                   tag: 'Karya: Teater Dekik',
                 },
               ]),
@@ -91,8 +97,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('LinimasaView (completed performances as history)', () => {
-  it('hanya menampilkan pertunjukan selesai bersama momen manual dan mendukung sinkronisasi ke storage', async () => {
+describe('LinimasaView (unified performances & community history)', () => {
+  it('menampilkan momen manual serta seluruh pementasan (akan dimulai & selesai) dan mendukung sinkronisasi ke storage', async () => {
     render(<LinimasaView />);
 
     await waitFor(() =>
@@ -100,9 +106,10 @@ describe('LinimasaView (completed performances as history)', () => {
     );
 
     expect(screen.getAllByText('Monolog Pesisir').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Pentas Mendatang 2029')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Pentas Mendatang 2029').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Akan Dimulai · 19:30 WIB/i).length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('button', { name: /sinkron pentas selesai/i }));
+    fireEvent.click(screen.getByRole('button', { name: /sinkron pementasan/i }));
 
     await waitFor(() => {
       expect(uploadSpy).toHaveBeenCalledWith(

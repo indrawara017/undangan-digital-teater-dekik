@@ -1,8 +1,14 @@
-import type { EventItem } from '@/lib/types';
+import type { EventItem, EventLifecycleStatus } from '@/lib/types';
+import type { PaymentAccountItem } from '@/lib/payment';
+import { DEFAULT_ORDER_EXPIRY_HOURS } from '@/lib/payment';
 import { getEventSlug } from '@/lib/assets';
 import {
+  formatEventCompactDateId,
+  formatEventTimeWib,
+  getEventYear,
   getReferenceTimestamp,
   isPublicEventCompleted,
+  parseEventDate,
 } from '@/lib/public-events';
 import {
   createTimedCache,
@@ -26,6 +32,10 @@ export interface GlobalConfig {
   bankName: string;
   bankAccountNumber: string;
   bankAccountHolder: string;
+  qrisImageUrl?: string;
+  qrisLabel?: string;
+  paymentAccounts?: PaymentAccountItem[];
+  orderExpiryHours?: number;
 
   // Invitation Module Visibility Toggles
   showSynopsis?: boolean;
@@ -46,6 +56,7 @@ export interface TimelineEventItem {
   desc: string;
   tag: string;
   eventId?: string;
+  eventStatus?: EventLifecycleStatus;
 }
 
 export const DEFAULT_CONFIG: GlobalConfig = {
@@ -57,6 +68,10 @@ export const DEFAULT_CONFIG: GlobalConfig = {
   bankName: 'Bank BRI',
   bankAccountNumber: '1234 5678 9012 3456',
   bankAccountHolder: 'Teater Dekik',
+  qrisImageUrl: '',
+  qrisLabel: 'QRIS Teater Dekik',
+  paymentAccounts: [],
+  orderExpiryHours: DEFAULT_ORDER_EXPIRY_HOURS,
   showSynopsis: true,
   showTicketPamflet: true,
   showCast: true,
@@ -141,69 +156,102 @@ export async function getGlobalConfig(): Promise<GlobalConfig> {
 
 export type TimelineSourceEvent = Pick<
   EventItem,
-  'id' | 'title' | 'creator' | 'date' | 'description'
+  'id' | 'title' | 'slug' | 'creator' | 'date' | 'end_date' | 'status' | 'description'
 >;
 
-function mapCompletedEventsToTimeline(
-  events: readonly TimelineSourceEvent[],
+export function mapEventToTimelineEntry(
+  ev: TimelineSourceEvent,
   referenceTime: number = getReferenceTimestamp(),
-): TimelineEventItem[] {
-  const completed = events
-    .filter((ev) => isPublicEventCompleted(ev, referenceTime))
-    .sort((a, b) => new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime());
+): TimelineEventItem {
+  const completed = isPublicEventCompleted(ev, referenceTime);
+  const fallbackYear = new Date(referenceTime).getFullYear();
 
-  return completed.map((ev) => {
-    let year = new Date(referenceTime).getFullYear().toString();
-    if (ev.date) {
-      const d = new Date(ev.date);
-      if (!Number.isNaN(d.getTime())) year = d.getFullYear().toString();
-    }
+  if (completed) {
     return {
       id: ev.id,
-      year,
+      year: getEventYear(ev.date, fallbackYear),
       title: ev.title,
       desc: ev.description || `Pementasan karya ${ev.creator || 'Teater Dekik'}.`,
       tag: ev.creator ? `Karya: ${ev.creator}` : 'Pementasan Selesai',
       eventId: ev.id,
+      eventStatus: 'completed',
     };
+  }
+
+  const startDateLabel = ev.date ? formatEventCompactDateId(ev.date, 'Segera') : 'Segera';
+  const startTimeLabel = formatEventTimeWib(ev.date, true);
+  const tagParts = ['Akan Dimulai'];
+  if (startTimeLabel) tagParts.push(startTimeLabel);
+  if (ev.creator) tagParts.push(`Karya: ${ev.creator}`);
+
+  return {
+    id: ev.id,
+    year: startDateLabel,
+    title: ev.title,
+    desc: ev.description || `Pementasan terjadwal karya ${ev.creator || 'Teater Dekik'}.`,
+    tag: tagParts.join(' · '),
+    eventId: ev.id,
+    eventStatus: 'upcoming',
+  };
+}
+
+function mapEventsToTimeline(
+  events: readonly TimelineSourceEvent[],
+  referenceTime: number = getReferenceTimestamp(),
+): TimelineEventItem[] {
+  const sorted = [...events].sort((a, b) => {
+    const aTime = parseEventDate(a.date)?.getTime() ?? 0;
+    const bTime = parseEventDate(b.date)?.getTime() ?? 0;
+    return aTime - bTime;
   });
+
+  return sorted.map((ev) => mapEventToTimelineEntry(ev, referenceTime));
 }
 
 /**
- * Menggabungkan linimasa tersimpan dengan seluruh pementasan yang sudah selesai.
- * Momen komunitas manual tetap dipertahankan, entri pementasan yang belum selesai
- * dikeluarkan, dan pementasan baru yang telah selesai otomatis ditambahkan ke sejarah.
+ * Menggabungkan linimasa tersimpan dengan seluruh pementasan di database
+ * (baik pementasan yang akan dimulai maupun yang sudah selesai).
+ * Momen komunitas manual dipertahankan, entri bertaut event diselaraskan dengan
+ * data terbaru, dan entri event yang sudah dihapus dari DB dibersihkan.
  */
-export function mergeTimelineWithCompletedEvents(
+export function mergeTimelineWithEvents(
   savedTimeline: readonly TimelineEventItem[],
   events: readonly TimelineSourceEvent[],
   referenceTime: number = getReferenceTimestamp(),
 ): TimelineEventItem[] {
   const eventById = new Map(events.map((ev) => [ev.id, ev]));
 
-  const sanitizedSaved = savedTimeline.filter((item) => {
-    if (!item.eventId) return true;
-    const matchedEvent = eventById.get(item.eventId);
-    if (!matchedEvent) return true;
-    return isPublicEventCompleted(matchedEvent, referenceTime);
-  });
+  const syncedSaved: TimelineEventItem[] = [];
+  const seenEventIds = new Set<string>();
 
-  const existingEventIds = new Set<string>();
-  for (const item of sanitizedSaved) {
-    if (item.eventId) existingEventIds.add(item.eventId);
-    if (item.id && eventById.has(item.id)) existingEventIds.add(item.id);
+  for (const item of savedTimeline) {
+    const linkedId = item.eventId || (item.id && eventById.has(item.id) ? item.id : undefined);
+    if (!linkedId) {
+      syncedSaved.push(item);
+      continue;
+    }
+
+    const matchedEvent = eventById.get(linkedId);
+    if (!matchedEvent) {
+      // Hapus entri bertaut pementasan yang sudah dihapus dari tabel events
+      continue;
+    }
+
+    if (seenEventIds.has(matchedEvent.id)) continue;
+    seenEventIds.add(matchedEvent.id);
+    syncedSaved.push(mapEventToTimelineEntry(matchedEvent, referenceTime));
   }
 
-  const additions = mapCompletedEventsToTimeline(events, referenceTime).filter(
-    (item) => !item.eventId || !existingEventIds.has(item.eventId),
+  const additions = mapEventsToTimeline(events, referenceTime).filter(
+    (item) => !item.eventId || !seenEventIds.has(item.eventId),
   );
 
-  return [...sanitizedSaved, ...additions];
+  return [...syncedSaved, ...additions];
 }
 
 /**
  * Menyelesaikan daftar linimasa publik yang konsisten dengan fallback ke
- * DEFAULT_TIMELINE yang sudah digabungkan dengan pementasan selesai.
+ * DEFAULT_TIMELINE yang sudah digabungkan dengan data pementasan.
  */
 export function resolvePublicTimeline(
   timelineEvents: readonly TimelineEventItem[] | undefined,
@@ -214,7 +262,7 @@ export function resolvePublicTimeline(
     return [...timelineEvents];
   }
   if (events.length > 0) {
-    const merged = mergeTimelineWithCompletedEvents(DEFAULT_TIMELINE, events, referenceTime);
+    const merged = mergeTimelineWithEvents(DEFAULT_TIMELINE, events, referenceTime);
     if (merged.length > 0) return merged;
   }
   return DEFAULT_TIMELINE;
@@ -243,7 +291,7 @@ export function getTimelineEventHref(
 
 /**
  * Mengambil entri linimasa / sejarah dari Supabase Storage (global/history.json)
- * yang otomatis disinkronkan dengan pementasan yang telah selesai.
+ * yang otomatis disinkronkan dengan seluruh data pementasan.
  */
 export async function getGlobalHistory(
   preloadedEvents?: readonly TimelineSourceEvent[],
@@ -251,8 +299,7 @@ export async function getGlobalHistory(
 ): Promise<TimelineEventItem[]> {
   if (!getConfiguredSupabaseUrl()) {
     if (preloadedEvents && preloadedEvents.length > 0) {
-      const completed = mapCompletedEventsToTimeline(preloadedEvents, referenceTime);
-      return completed.length > 0 ? completed : DEFAULT_TIMELINE;
+      return mapEventsToTimeline(preloadedEvents, referenceTime);
     }
     return DEFAULT_TIMELINE;
   }
@@ -270,7 +317,7 @@ export async function getGlobalHistory(
       try {
         const { data: events, error } = await supabase
           .from('events')
-          .select('id, title, creator, date, description')
+          .select('id, title, slug, creator, date, end_date, status, description')
           .order('date', { ascending: true });
 
         if (error && isSupabaseTransportError(error)) {
@@ -284,18 +331,16 @@ export async function getGlobalHistory(
     }
 
     if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
-      const merged = mergeTimelineWithCompletedEvents(
-        res.data,
-        sourceEvents,
-        referenceTime,
-      );
+      const merged = eventsFetchFailed
+        ? res.data
+        : mergeTimelineWithEvents(res.data, sourceEvents, referenceTime);
       return { value: merged.length > 0 ? merged : DEFAULT_TIMELINE, ok: true };
     }
 
-    const completedFromEvents = mapCompletedEventsToTimeline(sourceEvents, referenceTime);
-    if (completedFromEvents.length > 0) {
+    const mappedFromEvents = mapEventsToTimeline(sourceEvents, referenceTime);
+    if (mappedFromEvents.length > 0) {
       return {
-        value: completedFromEvents,
+        value: mappedFromEvents,
         ok: preloadedEvents !== undefined ? res.ok : !eventsFetchFailed,
       };
     }

@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ConfirmAlertDialog } from '@/app/admin/_components';
+import { getPaymentMethodLabel } from '@/lib/payment';
 
 export interface OrderDetail {
   id: string;
@@ -211,7 +212,7 @@ export function OrdersModal({
                         Rp {order.total_amount.toLocaleString('id-ID')}
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        Transfer Manual Bank
+                        {getPaymentMethodLabel(order.payment_method)}
                       </div>
                     </div>
                     {order.paid_at && (

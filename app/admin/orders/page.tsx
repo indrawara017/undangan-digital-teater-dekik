@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import type { EventItem } from '@/lib/types';
+import { getPaymentMethodLabel } from '@/lib/payment';
 import {
   OrdersToolbar,
   OrdersList,
@@ -248,6 +249,7 @@ export default function OrdersPage() {
       'No WhatsApp',
       'Email',
       'Total Bayar (IDR)',
+      'Metode Pembayaran',
       'Status Pembayaran',
       'Bukti Transfer URL',
       'Jumlah Tiket',
@@ -269,6 +271,7 @@ export default function OrdersPage() {
         `"'${o.buyer_phone}"`,
         `"${o.buyer_email || '-'}"`,
         o.total_amount,
+        `"${getPaymentMethodLabel(o.payment_method)}"`,
         `"${o.payment_status}"`,
         `"${o.payment_proof_url || '-'}"`,
         o.tickets?.length || 0,

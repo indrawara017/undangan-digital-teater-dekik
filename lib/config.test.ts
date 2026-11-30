@@ -6,7 +6,8 @@ import {
   getGlobalConfig,
   getGlobalHistory,
   getTimelineEventHref,
-  mergeTimelineWithCompletedEvents,
+  mapEventToTimelineEntry,
+  mergeTimelineWithEvents,
   resetGlobalConfigCache,
   resolvePublicTimeline,
 } from './config';
@@ -98,6 +99,7 @@ describe('getGlobalConfig & getGlobalHistory', () => {
         desc: 'Pentas terbuka perdana.',
         tag: 'Karya: Teater Dekik',
         eventId: 'ev-1',
+        eventStatus: 'completed',
       },
     ]);
 
@@ -107,7 +109,7 @@ describe('getGlobalConfig & getGlobalHistory', () => {
     expect(defaultHist).toEqual(DEFAULT_TIMELINE);
   });
 
-  it('excludes upcoming shows and merges newly completed shows into existing history without duplicating manual milestones', async () => {
+  it('includes both upcoming (with start status) and completed shows in history while keeping manual milestones and pruning deleted events', async () => {
     const referenceTime = new Date('2026-11-28T12:00:00.000Z').getTime();
 
     const saved = [
@@ -119,12 +121,20 @@ describe('getGlobalConfig & getGlobalHistory', () => {
         tag: 'Kelahiran Komunitas',
       },
       {
+        id: 'ev-deleted',
+        eventId: 'ev-deleted',
+        year: '2024',
+        title: 'Pentas Dihapus',
+        desc: 'Harus dibersihkan karena event sudah dihapus.',
+        tag: 'Pementasan Selesai',
+      },
+      {
         id: 'ev-upcoming',
         eventId: 'ev-upcoming',
         year: '2027',
-        title: 'Pentas Masa Depan',
-        desc: 'Belum selesai.',
-        tag: 'Karya: Teater Dekik',
+        title: 'Judul Lama',
+        desc: 'Lama.',
+        tag: 'Lama',
       },
     ];
 
@@ -133,24 +143,43 @@ describe('getGlobalConfig & getGlobalHistory', () => {
         id: 'ev-finished',
         title: 'Sandyakala',
         creator: 'Rendra',
-        date: '2025-11-10T19:00:00.000Z',
+        status: 'completed' as const,
+        date: '2025-11-10',
         description: 'Pementasan selesai dan tercatat menjadi sejarah.',
       },
       {
         id: 'ev-upcoming',
         title: 'Pentas Masa Depan',
         creator: 'Teater Dekik',
-        date: '2027-02-01T19:00:00.000Z',
-        description: 'Belum dipentaskan.',
+        status: 'upcoming' as const,
+        date: '2027-02-01T19:30:00',
+        description: 'Akan dipentaskan.',
       },
     ];
 
-    const merged = mergeTimelineWithCompletedEvents(saved, events, referenceTime);
+    const merged = mergeTimelineWithEvents(saved, events, referenceTime);
     expect(merged.map((item) => item.title)).toEqual([
       'Awal Mula & Titik Temu',
+      'Pentas Masa Depan',
       'Sandyakala',
     ]);
-    expect(merged.some((item) => item.eventId === 'ev-upcoming')).toBe(false);
+    expect(merged.some((item) => item.eventId === 'ev-deleted')).toBe(false);
+
+    const upcomingEntry = merged.find((item) => item.eventId === 'ev-upcoming');
+    expect(upcomingEntry).toMatchObject({
+      year: '1 Feb 2027',
+      title: 'Pentas Masa Depan',
+      tag: 'Akan Dimulai · 19:30 WIB · Karya: Teater Dekik',
+      eventStatus: 'upcoming',
+    });
+
+    const completedEntry = merged.find((item) => item.eventId === 'ev-finished');
+    expect(completedEntry).toMatchObject({
+      year: '2025',
+      title: 'Sandyakala',
+      tag: 'Karya: Rendra',
+      eventStatus: 'completed',
+    });
 
     const fetchSpy = vi.fn().mockResolvedValue(
       new Response(JSON.stringify(saved), {
@@ -164,11 +193,12 @@ describe('getGlobalConfig & getGlobalHistory', () => {
     const loaded = await getGlobalHistory(events, referenceTime);
     expect(loaded.map((item) => item.title)).toEqual([
       'Awal Mula & Titik Temu',
+      'Pentas Masa Depan',
       'Sandyakala',
     ]);
   });
 
-  it('falls back to DEFAULT_TIMELINE when history.json is absent and only upcoming events exist', async () => {
+  it('maps newly created upcoming events into history even when history.json is absent', async () => {
     const referenceTime = new Date('2026-11-28T12:00:00.000Z').getTime();
     const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
     vi.stubGlobal('fetch', fetchSpy);
@@ -180,17 +210,30 @@ describe('getGlobalConfig & getGlobalHistory', () => {
           id: 'ev-future',
           title: 'Konser Tahun Depan',
           creator: 'Teater Dekik',
-          date: '2027-06-15T19:00:00.000Z',
+          status: 'upcoming',
+          date: '2027-06-15T19:30:00',
           description: 'Masih akan datang.',
         },
       ],
       referenceTime,
     );
 
-    expect(loaded).toEqual(DEFAULT_TIMELINE);
+    expect(loaded).toEqual([
+      mapEventToTimelineEntry(
+        {
+          id: 'ev-future',
+          title: 'Konser Tahun Depan',
+          creator: 'Teater Dekik',
+          status: 'upcoming',
+          date: '2027-06-15T19:30:00',
+          description: 'Masih akan datang.',
+        },
+        referenceTime,
+      ),
+    ]);
   });
 
-  it('resolvePublicTimeline & getTimelineEventHref unify fallback and event detail links', () => {
+  it('resolvePublicTimeline & getTimelineEventHref unify fallback and event detail links for both completed and upcoming events', () => {
     const referenceTime = new Date('2026-11-28T12:00:00.000Z').getTime();
     const events = [
       {
@@ -198,7 +241,8 @@ describe('getGlobalConfig & getGlobalHistory', () => {
         title: 'Lakon Senja',
         slug: 'lakon-senja',
         creator: 'Teater Dekik',
-        date: '2026-05-10T19:00:00.000Z',
+        status: 'completed' as const,
+        date: '2026-05-10',
         description: 'Pentas selesai.',
       },
       {
@@ -206,14 +250,15 @@ describe('getGlobalConfig & getGlobalHistory', () => {
         title: 'Lakon Mendatang',
         slug: 'lakon-mendatang',
         creator: 'Teater Dekik',
-        date: '2027-05-10T19:00:00.000Z',
+        status: 'upcoming' as const,
+        date: '2027-05-10T19:30:00',
         description: 'Pentas mendatang.',
       },
     ];
 
     const resolvedFromEvents = resolvePublicTimeline(undefined, events, referenceTime);
     expect(resolvedFromEvents.some((item) => item.eventId === 'ev-past')).toBe(true);
-    expect(resolvedFromEvents.some((item) => item.eventId === 'ev-future')).toBe(false);
+    expect(resolvedFromEvents.some((item) => item.eventId === 'ev-future')).toBe(true);
     expect(resolvePublicTimeline(undefined, [], referenceTime)).toEqual(DEFAULT_TIMELINE);
 
     const custom = [{ id: 'c1', year: '2026', title: 'Custom', desc: 'Desc', tag: 'Pentas', eventId: 'ev-past' }];

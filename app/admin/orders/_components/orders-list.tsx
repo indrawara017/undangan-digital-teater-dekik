@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminEmptyState, ConfirmAlertDialog } from '@/app/admin/_components';
+import { getPaymentMethodLabel } from '@/lib/payment';
 import type { OrderDetail } from './orders-modal';
 
 interface OrdersListProps {
@@ -174,9 +175,12 @@ export function OrdersList({
                 </TableCell>
 
                 <TableCell className="text-right">
-                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                  <div className="font-mono font-semibold text-foreground tabular-nums">
                     Rp {order.total_amount.toLocaleString('id-ID')}
-                  </span>
+                  </div>
+                  <div className="text-micro text-muted-foreground">
+                    {getPaymentMethodLabel(order.payment_method)}
+                  </div>
                 </TableCell>
 
                 <TableCell className="text-center">
@@ -261,9 +265,14 @@ export function OrdersList({
                   {order.tickets?.length || 0} E-Tiket
                 </p>
               </div>
-              <span className="font-mono font-semibold text-foreground tabular-nums">
-                Rp {order.total_amount.toLocaleString('id-ID')}
-              </span>
+              <div className="text-right shrink-0">
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  Rp {order.total_amount.toLocaleString('id-ID')}
+                </span>
+                <p className="text-micro text-muted-foreground">
+                  {getPaymentMethodLabel(order.payment_method)}
+                </p>
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">

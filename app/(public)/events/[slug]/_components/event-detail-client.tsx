@@ -17,6 +17,11 @@ import {
   getSpotifyEmbedUrl,
 } from '@/lib/assets';
 import type { GlobalConfig } from '@/lib/config';
+import {
+  formatEventDateRangeId,
+  formatEventTimeWib,
+  isPublicEventUpcoming,
+} from '@/lib/public-events';
 import type {
   EventItem,
   MemberItem,
@@ -38,34 +43,7 @@ interface EventDetailClientProps {
   sponsors?: SponsorItem[];
   merchandise?: MerchandiseItem[];
   config?: GlobalConfig;
-}
-
-function formatDate(dateStr?: string | null) {
-  if (!dateStr) return 'Segera';
-  try {
-    return new Date(dateStr).toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
-function formatTime(dateStr?: string | null) {
-  if (!dateStr) return '';
-  try {
-    return (
-      new Date(dateStr).toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }) + ' WIB'
-    );
-  } catch {
-    return '';
-  }
+  referenceTime?: number;
 }
 
 function formatPrice(price: number) {
@@ -75,15 +53,6 @@ function formatPrice(price: number) {
     currency: 'IDR',
     minimumFractionDigits: 0,
   }).format(price);
-}
-
-function isUpcoming(dateStr?: string | null) {
-  if (!dateStr) return true;
-  try {
-    return new Date(dateStr).getTime() > Date.now() - 86400000;
-  } catch {
-    return true;
-  }
 }
 
 function getYouTubeEmbedUrl(url: string | null | undefined): string | null {
@@ -105,12 +74,13 @@ export function EventDetailClient({
   sponsors = [],
   merchandise = [],
   config,
+  referenceTime = 0,
 }: EventDetailClientProps) {
   const [imgError, setImgError] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
 
-  const upcoming = isUpcoming(event.date);
+  const upcoming = isPublicEventUpcoming(event, referenceTime);
   const embedUrl = getYouTubeEmbedUrl(event.youtube_url);
   const spotifyEmbed = getSpotifyEmbedUrl(event.spotify_url);
   const [activeMediaTab, setActiveMediaTab] = useState<'video' | 'audio'>(() =>
@@ -118,7 +88,8 @@ export function EventDetailClient({
   );
   const hasTiers = tiers.length > 0;
   const hasBothMedia = Boolean(embedUrl && spotifyEmbed);
-  const timeLabel = formatTime(event.date);
+  const dateLabel = formatEventDateRangeId(event.date, event.end_date);
+  const timeLabel = upcoming ? formatEventTimeWib(event.date, true) : '';
   const hasLongSynopsis = (event.description?.length || 0) > 320;
   const eventSlug = getEventSlug(event);
 
@@ -241,7 +212,7 @@ export function EventDetailClient({
                 <dt className="text-micro font-mono uppercase tracking-[0.16em] text-stage-noir-muted shrink-0">
                   Tanggal
                 </dt>
-                <dd className="text-right font-medium break-words">{formatDate(event.date)}</dd>
+                <dd className="text-right font-medium break-words">{dateLabel}</dd>
               </div>
               {timeLabel && (
                 <div className="py-3 flex flex-wrap sm:flex-nowrap justify-between gap-2 sm:gap-4">

@@ -5,6 +5,7 @@ import '@testing-library/jest-dom';
 import { EventsAdd, type EventFormState } from './events-add';
 
 const originalResizeObserver = globalThis.ResizeObserver;
+const originalScrollIntoView = Element.prototype.scrollIntoView;
 
 beforeAll(() => {
   globalThis.ResizeObserver = class MockResizeObserver {
@@ -12,10 +13,12 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   };
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterAll(() => {
   globalThis.ResizeObserver = originalResizeObserver;
+  Element.prototype.scrollIntoView = originalScrollIntoView;
 });
 
 function EventsAddHarness({
@@ -41,7 +44,7 @@ function EventsAddHarness({
 }
 
 describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
-  it('merender seluruh field wajib dengan placeholder langsung tanpa kata contoh dan desain modal terpusat tanpa X', () => {
+  it('merender seluruh field wajib termasuk dropdown Status Pementasan dan dropdown langsung jam/menit 24 jam', () => {
     render(
       <EventsAddHarness
         isEditing={false}
@@ -49,7 +52,9 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
           title: '',
           creator: '',
           director: '',
+          status: 'upcoming',
           date: '',
+          end_date: '',
           description: '',
           location: '',
           gmaps_url: '',
@@ -61,6 +66,10 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
     expect(screen.getByText('Tambah Pementasan')).toBeInTheDocument();
     expect(document.body.querySelector('[data-slot="dialog-header"]')).toHaveClass('text-center');
     expect(document.body.querySelectorAll('[data-slot="dialog-close"]')).toHaveLength(0);
+
+    expect(screen.getByText('Status Pementasan')).toBeInTheDocument();
+    const statusTrigger = screen.getByRole('combobox', { name: /status pementasan/i });
+    expect(statusTrigger).toHaveTextContent('Akan Dimulai');
 
     expect(screen.getByLabelText('Nama Pementasan')).toHaveAttribute(
       'placeholder',
@@ -74,8 +83,11 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
       'placeholder',
       'Masukkan nama sutradara'
     );
-    expect(screen.getByLabelText('Tanggal Pementasan')).toBeInTheDocument();
-    expect(screen.getByLabelText('Waktu')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tanggal Mulai')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Pilih jam' })).toHaveTextContent('19');
+    expect(screen.getByRole('combobox', { name: 'Pilih menit' })).toHaveTextContent('30');
+    expect(screen.getByLabelText('Tanggal Selesai (Opsional)')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/jam selesai/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Sinopsis Cerita')).toHaveAttribute(
       'placeholder',
       'Masukkan sinopsis cerita'
@@ -99,7 +111,44 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
     });
   });
 
-  it('menggunakan layout seragam di mode Edit dan mendukung pemilihan tanggal Calendar Popover + input time serta iframe Google Maps', () => {
+  it('mengubah form lewat dropdown Status Pementasan (menyembunyikan dropdown jam & menit saat Sudah Selesai)', () => {
+    render(
+      <EventsAddHarness
+        isEditing={false}
+        initialForm={{
+          title: 'Panen Anak',
+          creator: 'Manik Sukadana',
+          director: 'Rendra',
+          status: 'upcoming',
+          date: '2026-08-03T19:30:00',
+          end_date: '2026-08-04',
+          description: '',
+          location: '',
+          gmaps_url: '',
+          youtube_url: '',
+        }}
+      />
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Pilih jam' })).toHaveTextContent('19');
+    expect(screen.getByRole('combobox', { name: 'Pilih menit' })).toHaveTextContent('30');
+
+    const statusTrigger = screen.getByRole('combobox', { name: /status pementasan/i });
+    fireEvent.click(statusTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Sudah Selesai' }));
+
+    expect(statusTrigger).toHaveTextContent('Sudah Selesai');
+    expect(screen.queryByRole('combobox', { name: 'Pilih jam' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Pilih menit' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Tanggal Pementasan')).toBeInTheDocument();
+
+    fireEvent.click(statusTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Akan Dimulai' }));
+    expect(screen.getByRole('combobox', { name: 'Pilih jam' })).toHaveTextContent('19');
+    expect(screen.getByRole('combobox', { name: 'Pilih menit' })).toHaveTextContent('30');
+  });
+
+  it('mengubah jam dan menit secara langsung lewat dropdown 24 jam di mode Edit', () => {
     const onSave = vi.fn((e: React.FormEvent) => e.preventDefault());
 
     render(
@@ -110,7 +159,9 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
           title: 'Sandyakala',
           creator: 'Pratiwi',
           director: 'Rendra',
+          status: 'upcoming',
           date: '2026-12-10T19:30:00',
+          end_date: '',
           description: 'Lakon panggung utama.',
           location: 'Gedung Kesenian',
           gmaps_url: 'https://maps.google.com/?q=1',
@@ -122,17 +173,24 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
     expect(screen.getByText('Edit Pementasan')).toBeInTheDocument();
     expect(screen.getByLabelText('Karya')).toHaveValue('Pratiwi');
     expect(screen.getByLabelText('Sutradara')).toHaveValue('Rendra');
-    expect(screen.getByLabelText('Waktu')).toHaveValue('19:30:00');
+
+    const hourTrigger = screen.getByRole('combobox', { name: 'Pilih jam' });
+    const minuteTrigger = screen.getByRole('combobox', { name: 'Pilih menit' });
+    expect(hourTrigger).toHaveTextContent('19');
+    expect(minuteTrigger).toHaveTextContent('30');
 
     // Ubah tanggal lewat Popover + Calendar
-    fireEvent.click(screen.getByLabelText('Tanggal Pementasan'));
-    const dayButton = screen.getByRole('button', { name: /15/i });
-    fireEvent.click(dayButton);
+    fireEvent.click(screen.getByLabelText('Tanggal Mulai'));
+    fireEvent.click(screen.getByRole('button', { name: /15/i }));
 
-    // Ubah jam
-    const timeInput = screen.getByLabelText('Waktu');
-    fireEvent.change(timeInput, { target: { value: '20:15:00' } });
-    expect(timeInput).toHaveValue('20:15:00');
+    // Ubah jam & menit lewat dropdown langsung (24 jam: 20:15)
+    fireEvent.click(hourTrigger);
+    fireEvent.click(screen.getByRole('option', { name: '20' }));
+    expect(hourTrigger).toHaveTextContent('20');
+
+    fireEvent.click(minuteTrigger);
+    fireEvent.click(screen.getByRole('option', { name: '15' }));
+    expect(minuteTrigger).toHaveTextContent('15');
 
     // Ekstraksi iframe Google Maps otomatis
     const gmapsInput = screen.getByLabelText('Google Maps');

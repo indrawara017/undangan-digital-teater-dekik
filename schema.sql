@@ -30,7 +30,9 @@ CREATE TABLE IF NOT EXISTS public.events (
   slug TEXT,
   creator TEXT,
   director TEXT,
+  status TEXT NOT NULL DEFAULT 'upcoming' CONSTRAINT events_status_check CHECK (status IN ('upcoming', 'completed')),
   date TEXT,
+  end_date TEXT,
   location TEXT,
   gmaps_url TEXT,
   description TEXT,
@@ -44,11 +46,30 @@ CREATE TABLE IF NOT EXISTS public.events (
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS slug TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS creator TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS director TEXT;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'upcoming';
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS end_date TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS gmaps_url TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS is_audio_enabled BOOLEAN DEFAULT true;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS audio_url TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS youtube_url TEXT;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS spotify_url TEXT;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.events'::regclass
+      AND contype = 'c'
+      AND (
+        conname = 'events_status_check'
+        OR pg_get_constraintdef(oid) ILIKE '%status%'
+      )
+  ) THEN
+    ALTER TABLE public.events
+      ADD CONSTRAINT events_status_check
+      CHECK (status IN ('upcoming', 'completed'));
+  END IF;
+END $$;
 
 
 -- ==============================================================================
@@ -537,6 +558,7 @@ CREATE POLICY "Admin full scan_logs" ON public.scan_logs FOR ALL USING (public.i
 -- 11. INDEXES (Optimasi Kinerja Query Database)
 -- ==============================================================================
 CREATE UNIQUE INDEX IF NOT EXISTS idx_events_slug ON public.events (slug) WHERE slug IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_events_status ON public.events (status);
 CREATE INDEX IF NOT EXISTS idx_guests_slug ON public.guests(slug);
 CREATE INDEX IF NOT EXISTS idx_invitations_guest ON public.invitations(guest_id);
 CREATE INDEX IF NOT EXISTS idx_invitations_event ON public.invitations(event_id);

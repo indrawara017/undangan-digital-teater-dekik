@@ -18,12 +18,17 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import {
   DEFAULT_TIMELINE,
-  mergeTimelineWithCompletedEvents,
+  mergeTimelineWithEvents,
   type TimelineEventItem,
   type TimelineSourceEvent,
 } from '@/lib/config';
 import { getReferenceTimestamp, isPublicEventCompleted } from '@/lib/public-events';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
+import {
+  readStoredTimeline,
+  syncGlobalHistoryWithEvents,
+  writeStoredTimeline,
+} from '@/lib/timeline-sync';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -85,27 +90,18 @@ export function LinimasaView() {
 
     const loadHistory = async () => {
       try {
-        const [historyRes, eventsRes] = await Promise.all([
-          supabase.storage.from('assets').download('global/history.json'),
+        const [baseTimeline, eventsRes] = await Promise.all([
+          readStoredTimeline(),
           supabase
             .from('events')
-            .select('id, title, creator, date, description')
+            .select('id, title, slug, creator, date, end_date, status, description')
             .order('date', { ascending: true }),
         ]);
 
         if (!active) return;
 
-        let baseTimeline: TimelineEventItem[] = DEFAULT_TIMELINE;
-        if (historyRes.data) {
-          const text = await historyRes.data.text();
-          const parsed = JSON.parse(text) as TimelineEventItem[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            baseTimeline = parsed;
-          }
-        }
-
         const dbEvents = (eventsRes.data as TimelineSourceEvent[] | null) ?? [];
-        const merged = mergeTimelineWithCompletedEvents(
+        const merged = mergeTimelineWithEvents(
           baseTimeline,
           dbEvents,
           getReferenceTimestamp(),
@@ -130,17 +126,7 @@ export function LinimasaView() {
   ): Promise<boolean> => {
     setSaving(true);
     try {
-      const file = new Blob([JSON.stringify(nextList, null, 2)], {
-        type: 'application/json',
-      });
-      const { error } = await supabase.storage
-        .from('assets')
-        .upload('global/history.json', file, {
-          upsert: true,
-          cacheControl: '300',
-        });
-
-      if (error) throw error;
+      await writeStoredTimeline(nextList);
       setTimeline(nextList);
       void revalidatePublicContent();
       toast.success(successMessage);
@@ -161,7 +147,7 @@ export function LinimasaView() {
     try {
       const { data: events, error } = await supabase
         .from('events')
-        .select('id, title, creator, date, description')
+        .select('id, title, slug, creator, date, end_date, status, description')
         .order('date', { ascending: true });
 
       if (error) throw error;
@@ -176,18 +162,13 @@ export function LinimasaView() {
       const completedCount = sourceEvents.filter((ev) =>
         isPublicEventCompleted(ev, now)
       ).length;
+      const upcomingCount = sourceEvents.length - completedCount;
 
-      const finalList = mergeTimelineWithCompletedEvents(
-        timeline,
-        sourceEvents,
-        now,
-      );
-
-      await persistTimeline(
-        finalList,
-        completedCount > 0
-          ? `Linimasa disinkronkan dengan ${completedCount} pementasan yang sudah selesai.`
-          : 'Belum ada pementasan selesai; jadwal mendatang tetap dikecualikan.',
+      const finalList = await syncGlobalHistoryWithEvents(sourceEvents, now);
+      setTimeline(finalList);
+      void revalidatePublicContent();
+      toast.success(
+        `Linimasa disinkronkan dengan ${sourceEvents.length} pementasan (${upcomingCount} akan dimulai, ${completedCount} selesai).`
       );
     } catch (err: unknown) {
       toast.error(
@@ -329,11 +310,11 @@ export function LinimasaView() {
             variant="outline"
             onClick={handleSyncFromEvents}
             disabled={syncingEvents || saving}
-            title="Tarik dan sinkronkan pementasan yang sudah selesai ke linimasa"
+            title="Tarik dan sinkronkan seluruh pementasan (akan dimulai & selesai) ke linimasa"
             className="shrink-0 cursor-pointer"
           >
             <RefreshCw className={syncingEvents ? 'animate-spin' : ''} />
-            <span>{syncingEvents ? 'Menyinkronkan...' : 'Sinkron Pentas Selesai'}</span>
+            <span>{syncingEvents ? 'Menyinkronkan...' : 'Sinkron Pementasan'}</span>
           </Button>
 
           <Button
@@ -357,7 +338,7 @@ export function LinimasaView() {
             <AdminEmptyState
               icon={History}
               title="Belum Ada Momen Linimasa"
-              description="Tambahkan momen penting secara manual atau sinkronkan pementasan yang sudah selesai."
+              description="Tambahkan momen penting secara manual atau sinkronkan data pementasan Teater Dekik."
               actionLabel="Tambah Momen"
               onAction={openAddModal}
             />
@@ -386,13 +367,13 @@ export function LinimasaView() {
                 <TableHeader className="bg-muted/50">
                   <TableRow>
                     <TableHead className="px-5 w-36 text-micro uppercase tracking-wider">
-                      Tahun
+                      Waktu / Tahun
                     </TableHead>
                     <TableHead className="px-5 text-micro uppercase tracking-wider">
                       Momen &amp; Deskripsi
                     </TableHead>
-                    <TableHead className="px-5 w-48 text-micro uppercase tracking-wider">
-                      Kategori
+                    <TableHead className="px-5 w-56 text-micro uppercase tracking-wider">
+                      Kategori &amp; Status
                     </TableHead>
                     <TableHead className="px-5 w-44 text-right text-micro uppercase tracking-wider">
                       Aksi
@@ -416,8 +397,15 @@ export function LinimasaView() {
                         )}
                       </TableCell>
                       <TableCell className="px-5 py-3.5">
-                        <Badge variant={item.eventId ? 'secondary' : 'outline'}>
-                          {item.tag || (item.eventId ? 'Pementasan Selesai' : 'Komunitas')}
+                        <Badge
+                          variant={item.eventId ? 'secondary' : 'outline'}
+                          className={
+                            item.eventStatus === 'upcoming'
+                              ? 'border-primary-border bg-primary-soft text-primary-content'
+                              : undefined
+                          }
+                        >
+                          {item.tag || (item.eventId ? 'Pementasan' : 'Komunitas')}
                         </Badge>
                       </TableCell>
                       <TableCell className="px-5 py-3.5 text-right">
@@ -489,7 +477,14 @@ export function LinimasaView() {
                           {item.year}
                         </Badge>
                         {item.tag && (
-                          <Badge variant="secondary" className="text-[11px]">
+                          <Badge
+                            variant="secondary"
+                            className={`text-[11px] ${
+                              item.eventStatus === 'upcoming'
+                                ? 'border-primary-border bg-primary-soft text-primary-content'
+                                : ''
+                            }`}
+                          >
                             {item.tag}
                           </Badge>
                         )}

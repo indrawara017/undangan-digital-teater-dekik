@@ -5,13 +5,17 @@ export interface TicketTierSummary {
   available_quota?: number | null;
 }
 
+export type EventLifecycleStatus = 'upcoming' | 'completed';
+
 export interface EventItem {
   id: string;
   title: string;
   slug?: string | null;
   creator?: string | null;
   director?: string | null;
+  status?: EventLifecycleStatus | null;
   date?: string | null;
+  end_date?: string | null;
   location?: string | null;
   gmaps_url?: string | null;
   description?: string | null;
