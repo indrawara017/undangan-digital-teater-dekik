@@ -247,7 +247,7 @@ export function PublicNavbar({
               {/* Desktop Spotlight Visual (Silo Oval Showcase Motif) */}
               <div className="hidden lg:flex lg:col-span-5 flex-col items-center justify-center gap-4">
                 {highlightImage && !highlightImgError ? (
-                  <div className="w-72 xl:w-80 aspect-[3/4] rounded-pill overflow-hidden bg-stage-noir ring-1 ring-drawer-line">
+                  <div className="w-60 xl:w-64 aspect-[9/16] rounded-pill overflow-hidden bg-stage-noir ring-1 ring-drawer-line">
                     <img
                       src={highlightImage}
                       alt={highlightTitle || 'Sorotan Pementasan Teater Dekik'}
@@ -256,7 +256,7 @@ export function PublicNavbar({
                     />
                   </div>
                 ) : (
-                  <div className="w-72 aspect-[3/4] rounded-pill bg-stage-noir text-stage-noir-ink flex flex-col items-center justify-center p-8 text-center">
+                  <div className="w-60 xl:w-64 aspect-[9/16] rounded-pill bg-stage-noir text-stage-noir-ink flex flex-col items-center justify-center p-8 text-center">
                     <span className="font-serif-editorial italic text-3xl">
                       {highlightTitle || 'Teater Dekik'}
                     </span>

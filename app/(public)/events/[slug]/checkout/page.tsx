@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { CheckoutClient } from '@/app/(public)/events/[slug]/checkout/checkout-client';
+import { CheckoutClient } from './_components';
 import { getGlobalConfig } from '@/lib/config';
 import { findActiveTiersByEventId, findEventBySlug } from '@/lib/events-server';
 import { getReferenceTimestamp, isPublicEventUpcoming } from '@/lib/public-events';

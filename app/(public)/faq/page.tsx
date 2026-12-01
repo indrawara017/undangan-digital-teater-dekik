@@ -1,4 +1,4 @@
-import { FAQClient } from '@/app/(public)/faq/faq-client';
+import { FAQClient } from './_components';
 import { getGlobalConfig } from '@/lib/config';
 
 export const revalidate = 60;

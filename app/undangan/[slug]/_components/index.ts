@@ -6,3 +6,4 @@ export * from './cast-section';
 export * from './location-section';
 export * from './rsvp-section';
 export * from './footer-section';
+export * from './missing-invitation-view';

@@ -1,4 +1,4 @@
-import { TentangClient } from '@/app/(public)/tentang/tentang-client';
+import { TentangClient } from './_components';
 import { getGlobalHistory } from '@/lib/config';
 import { getCachedPublicEvents, getPublicMembersDirectory } from '@/lib/public-data';
 

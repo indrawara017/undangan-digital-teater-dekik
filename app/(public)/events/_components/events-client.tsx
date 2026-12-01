@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, MapPin } from 'lucide-react';
 import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
 import {
-  formatEventCompactDateId,
+  formatEventDateId,
+  formatEventTimeWib,
   isPublicEventReadyToOrder,
   isPublicEventUpcoming,
   orderPublicEvents,
@@ -21,10 +22,6 @@ interface EventItem extends PublicEvent {
   youtube_url?: string | null;
 }
 
-function formatDate(dateStr?: string | null) {
-  return formatEventCompactDateId(dateStr, 'Segera');
-}
-
 export function EventsClient({
   events,
   referenceTime,
@@ -36,11 +33,6 @@ export function EventsClient({
   const activeEvents = orderedEvents.filter((ev) =>
     isPublicEventUpcoming(ev, referenceTime)
   );
-  const pastEvents = orderedEvents.filter(
-    (ev) => !isPublicEventUpcoming(ev, referenceTime)
-  );
-
-  const showcaseEvents = activeEvents.length > 0 ? activeEvents : orderedEvents;
 
   return (
     <div className="min-h-screen">
@@ -73,31 +65,41 @@ export function EventsClient({
         </div>
       </section>
 
-      {/* Main Clean Editorial 2-Column Playbill Grid */}
+      {/* Upcoming Productions Detail List */}
       <section className="bg-paper text-paper-ink py-14 sm:py-20 px-4 sm:px-8">
-        <div className="max-w-6xl mx-auto">
-          {orderedEvents.length === 0 ? (
-            <div className="py-20 text-center border-y border-paper-line text-paper-muted text-sm">
-              Belum ada pementasan yang dipublikasikan.
+        <div className="max-w-5xl mx-auto">
+          {activeEvents.length === 0 ? (
+            <div className="py-20 text-center border-y border-paper-line space-y-3">
+              <p className="text-paper-muted text-sm">
+                Belum ada pementasan yang akan dimulai saat ini.
+              </p>
+              <Link
+                href="/tentang#linimasa"
+                className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-cobalt hover:underline"
+              >
+                <span>Lihat Arsip &amp; Linimasa</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 md:gap-x-8 gap-y-10 sm:gap-y-14">
-              {showcaseEvents.map((event) => {
+            <div className="divide-y divide-paper-line border-y border-paper-line">
+              {activeEvents.map((event) => {
                 const readyToOrder = isPublicEventReadyToOrder(event, referenceTime);
-                const upcoming = isPublicEventUpcoming(event, referenceTime);
-                const status = readyToOrder
-                  ? 'Tiket Tersedia'
-                  : upcoming
-                    ? 'Segera Hadir'
-                    : 'Arsip';
+                const status = readyToOrder ? 'Tiket Tersedia' : 'Segera Hadir';
+                const slug = getEventSlug(event);
+                const dateText = formatEventDateId(event.date, 'Jadwal Segera');
+                const timeText = formatEventTimeWib(event.date, false);
 
                 return (
-                  <Link
+                  <article
                     key={event.id}
-                    href={`/events/${getEventSlug(event)}`}
-                    className="group flex flex-col focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
+                    className="py-8 sm:py-10 flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-8"
                   >
-                    <div className="relative aspect-[3/4] w-full bg-stage-noir overflow-hidden">
+                    <Link
+                      href={`/events/${slug}`}
+                      aria-label={`Poster ${event.title}`}
+                      className="group relative aspect-[9/16] w-[200px] sm:w-[220px] shrink-0 bg-stage-noir overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
+                    >
                       <div className="absolute inset-0 flex items-center justify-center px-6 text-center pointer-events-none">
                         <span className="font-serif-editorial italic text-2xl text-stage-noir-muted/45">
                           {event.title}
@@ -113,82 +115,112 @@ export function EventsClient({
                           error.currentTarget.style.display = 'none';
                         }}
                       />
-                    </div>
+                    </Link>
 
-                    <div className="pt-4 sm:pt-5 text-center space-y-1.5">
-                      <div className="flex items-center justify-center gap-2 text-micro font-mono uppercase tracking-[0.18em] text-cobalt">
-                        <span>• {status}</span>
-                        <span>· {formatDate(event.date)}</span>
+                    <div className="flex-1 min-w-0 w-full space-y-4 text-center sm:text-left">
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-micro font-mono uppercase tracking-[0.16em]">
+                        <span
+                          className={`px-2.5 py-0.5 font-semibold ${
+                            readyToOrder
+                              ? 'bg-cobalt text-paper'
+                              : 'border border-cobalt/40 text-cobalt'
+                          }`}
+                        >
+                          {status}
+                        </span>
                       </div>
-                      {event.creator && (
-                        <p className="font-serif-editorial text-xl sm:text-2xl text-paper-muted leading-none">
-                          {event.creator}
+
+                      <div>
+                        {event.creator && (
+                          <p className="font-serif-editorial text-xl sm:text-2xl text-paper-muted leading-tight">
+                            {event.creator}
+                          </p>
+                        )}
+                        <h2 className="font-sans italic text-2xl sm:text-4xl font-semibold text-paper-ink leading-tight mt-0.5">
+                          <Link
+                            href={`/events/${slug}`}
+                            className="hover:text-cobalt transition-colors"
+                          >
+                            {event.title}
+                          </Link>
+                        </h2>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-2 text-xs sm:text-sm text-paper-muted font-mono">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-cobalt" />
+                          <span>{dateText}</span>
+                        </span>
+                        {timeText && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-cobalt" />
+                            <span>{timeText}</span>
+                          </span>
+                        )}
+                        {event.location && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-cobalt" />
+                            <span>{event.location}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {event.description && (
+                        <p className="whitespace-pre-line text-sm text-paper-muted leading-relaxed">
+                          {event.description}
                         </p>
                       )}
-                      <h2 className="font-sans italic text-2xl sm:text-3xl font-semibold text-paper-ink group-hover:text-cobalt transition-colors leading-tight">
-                        {event.title}
-                      </h2>
-                      {(event.location || event.spotify_url || event.youtube_url) && (
-                        <div className="pt-1 flex items-center justify-center gap-3 text-xs text-paper-muted">
-                          {event.location && <span>{event.location}</span>}
-                          {event.spotify_url && (
-                            <span title="Soundtrack Spotify" className="text-success-solid">
-                              <Spotify className="w-3.5 h-3.5" />
-                            </span>
-                          )}
-                          {event.youtube_url && (
-                            <span title="Rekaman YouTube" className="text-danger-solid">
-                              <Youtube className="w-3.5 h-3.5" />
-                            </span>
-                          )}
-                        </div>
-                      )}
+
+                      <div className="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                        {readyToOrder && (
+                          <Link
+                            href={`/events/${slug}/checkout`}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-pill bg-cobalt text-paper text-xs font-semibold uppercase tracking-[0.14em] hover:bg-cobalt-hover transition-colors"
+                          >
+                            <span>Pesan Tiket</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                        <Link
+                          href={`/events/${slug}`}
+                          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-pill border border-paper-line text-xs font-semibold uppercase tracking-[0.14em] text-paper-ink hover:border-cobalt hover:text-cobalt transition-colors"
+                        >
+                          <span>Detail Lengkap</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                        {event.spotify_url && (
+                          <a
+                            href={event.spotify_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Soundtrack Spotify"
+                            className="inline-flex items-center gap-1.5 text-xs font-mono text-success-solid hover:underline"
+                          >
+                            <Spotify className="w-4 h-4" />
+                            <span>Spotify</span>
+                          </a>
+                        )}
+                        {event.youtube_url && (
+                          <a
+                            href={event.youtube_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Rekaman YouTube"
+                            className="inline-flex items-center gap-1.5 text-xs font-mono text-danger-solid hover:underline"
+                          >
+                            <Youtube className="w-4 h-4" />
+                            <span>YouTube</span>
+                          </a>
+                        )}
+                      </div>
                     </div>
-                  </Link>
+                  </article>
                 );
               })}
             </div>
           )}
         </div>
       </section>
-
-      {/* Past Productions Archive Ledger (Gorki Style) */}
-      {activeEvents.length > 0 && pastEvents.length > 0 && (
-        <section
-          aria-label="Arsip Pementasan Lampau"
-          className="bg-paper text-cobalt border-t border-cobalt-line py-14 sm:py-20 px-4 sm:px-8"
-        >
-          <div className="max-w-6xl mx-auto">
-            <h2 className="text-micro font-mono uppercase tracking-[0.24em] mb-6">
-              Arsip Repertoar Lampau
-            </h2>
-            <div className="divide-y divide-cobalt-line border-y border-cobalt-line">
-              {pastEvents.map((event) => (
-                <Link
-                  key={event.id}
-                  href={`/events/${getEventSlug(event)}`}
-                  className="py-4 grid grid-cols-1 md:grid-cols-[130px_minmax(0,1.5fr)_minmax(0,1fr)_auto] items-start md:items-center gap-2 md:gap-4 hover:opacity-80 transition-opacity"
-                >
-                  <span className="text-sm font-mono">{formatDate(event.date)}</span>
-                  <span className="text-lg sm:text-xl font-sans italic">
-                    {event.creator ? (
-                      <span className="font-serif-editorial not-italic mr-2">
-                        {event.creator}
-                      </span>
-                    ) : null}
-                    {event.title}
-                  </span>
-                  <span className="text-sm truncate">{event.location || '-'}</span>
-                  <span className="text-sm md:text-right inline-flex items-center md:justify-end gap-1 underline underline-offset-4">
-                    <span>Detail</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

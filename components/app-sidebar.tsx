@@ -7,10 +7,8 @@ import {
   ClipboardCheckIcon,
   ExternalLinkIcon,
   HandshakeIcon,
-  HistoryIcon,
   LayoutDashboardIcon,
   MailIcon,
-  PaletteIcon,
   SendIcon,
   SettingsIcon,
   ShoppingBagIcon,
@@ -78,17 +76,12 @@ export function AppSidebar({
         ],
       },
       {
-        label: "Pementasan & Studio",
+        label: "Pementasan",
         items: [
           {
             title: "Kelola Pementasan",
             url: "/admin/events",
             icon: <TheaterIcon />,
-          },
-          {
-            title: "Studio Visual",
-            url: "/admin/design",
-            icon: <PaletteIcon />,
           },
         ],
       },
@@ -140,11 +133,6 @@ export function AppSidebar({
             title: "Keturunan Dekik",
             url: "/admin/anggota",
             icon: <UsersIcon />,
-          },
-          {
-            title: "Linimasa Sejarah",
-            url: "/admin/linimasa",
-            icon: <HistoryIcon />,
           },
           {
             title: "Sponsor & Mitra",

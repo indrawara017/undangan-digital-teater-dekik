@@ -11,20 +11,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AdminSearchInput } from '@/app/admin/_components';
+import { DEFAULT_MERCH_CATEGORIES } from '@/lib/merchandise';
 import type { EventItem } from '@/lib/types';
 
-export const MERCH_CATEGORIES = [
-  'Semua Kategori',
-  'Kaos & Pakaian',
-  'Totebag & Tas',
-  'Buku & Naskah',
-  'Aksesoris & Pin',
-  'Paket Bundling',
-  'Lainnya',
-];
+export const MERCH_CATEGORIES = ['Semua Kategori', ...DEFAULT_MERCH_CATEGORIES];
 
 interface MerchandiseToolbarProps {
   events: EventItem[];
+  categories?: string[];
   selectedEventId: string;
   setSelectedEventId: (id: string) => void;
   selectedCategory: string;
@@ -36,6 +30,7 @@ interface MerchandiseToolbarProps {
 
 export function MerchandiseToolbar({
   events,
+  categories,
   selectedEventId,
   setSelectedEventId,
   selectedCategory,
@@ -44,6 +39,7 @@ export function MerchandiseToolbar({
   setSearchQuery,
   onAddProduct,
 }: MerchandiseToolbarProps) {
+  const categoryItems = ['Semua Kategori', ...(categories ?? DEFAULT_MERCH_CATEGORIES)];
   return (
     <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
       <AdminSearchInput
@@ -64,7 +60,7 @@ export function MerchandiseToolbar({
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              {MERCH_CATEGORIES.map((cat) => (
+              {categoryItems.map((cat) => (
                 <SelectItem key={cat} value={cat}>
                   {cat}
                 </SelectItem>

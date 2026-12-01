@@ -19,7 +19,6 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 
 const ROUTE_META: Array<{ prefix: string; title: string; group?: string }> = [
   { prefix: "/admin/events", title: "Kelola Pementasan", group: "Pementasan" },
-  { prefix: "/admin/design", title: "Studio Visual", group: "Pementasan" },
   { prefix: "/admin/tickets", title: "Kategori Tiket", group: "Penjualan" },
   { prefix: "/admin/orders", title: "Pesanan Tiket", group: "Penjualan" },
   { prefix: "/admin/merchandise", title: "Merchandise", group: "Penjualan" },
@@ -27,7 +26,6 @@ const ROUTE_META: Array<{ prefix: string; title: string; group?: string }> = [
   { prefix: "/admin/distribution", title: "Kirim Undangan", group: "Undangan Digital" },
   { prefix: "/admin/rsvp", title: "RSVP & Check-In", group: "Undangan Digital" },
   { prefix: "/admin/anggota", title: "Keturunan Dekik", group: "Komunitas" },
-  { prefix: "/admin/linimasa", title: "Linimasa Sejarah", group: "Komunitas" },
   { prefix: "/admin/sponsors", title: "Sponsor & Mitra", group: "Komunitas" },
   { prefix: "/admin/system", title: "Pengaturan Sistem", group: "Sistem" },
 ]

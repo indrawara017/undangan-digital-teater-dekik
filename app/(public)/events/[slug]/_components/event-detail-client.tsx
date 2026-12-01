@@ -180,7 +180,7 @@ export function EventDetailClient({
           <div className="lg:col-span-5 space-y-6">
             <div
               onClick={() => posterUrl && !imgError && setZoomedImage(posterUrl)}
-              className={`relative aspect-[3/4] w-full max-w-sm mx-auto lg:max-w-none bg-stage-noir-surface border border-stage-noir-line overflow-hidden ${
+              className={`relative aspect-[9/16] w-full max-w-[260px] sm:max-w-[290px] lg:max-w-[310px] mx-auto bg-stage-noir-surface border border-stage-noir-line overflow-hidden ${
                 posterUrl && !imgError ? 'cursor-zoom-in' : ''
               }`}
             >

@@ -8,7 +8,6 @@ import AnggotaPage from '@/app/admin/anggota/page';
 import TicketsPage from '@/app/admin/tickets/page';
 import OrdersPage from '@/app/admin/orders/page';
 import DistributionPage from '@/app/admin/distribution/page';
-import AdminLinimasaPage from '@/app/admin/linimasa/page';
 import AdminSponsorsPage from '@/app/admin/sponsors/page';
 import SystemPage from '@/app/admin/system/page';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -244,17 +243,6 @@ describe('Admin pages consistent minimalist hierarchy (Stats -> Toolbar -> Table
     );
   });
 
-  it('/admin/linimasa menampilkan statistik, pencarian & filter, lalu tabel linimasa', async () => {
-    render(<AdminLinimasaPage />);
-    await waitFor(() => expect(screen.getAllByText(/Awal Mula/i).length).toBeGreaterThan(0));
-
-    expectTopToBottomOrder(
-      screen.getByLabelText('Statistik Linimasa'),
-      screen.getByLabelText('Cari momen linimasa'),
-      screen.getByRole('table')
-    );
-  });
-
   it('/admin menampilkan statistik, pencarian & filter dropdown, lalu tabel transaksi', async () => {
     render(<AdminPage />);
     await waitFor(() => expect(screen.getAllByText('TD-001').length).toBeGreaterThan(0));
@@ -288,6 +276,12 @@ describe('Admin pages consistent minimalist hierarchy (Stats -> Toolbar -> Table
       'href',
       '/admin/sponsors'
     );
+    expect(screen.getByRole('link', { name: /kelola pementasan/i })).toHaveAttribute(
+      'href',
+      '/admin/events'
+    );
+    expect(screen.queryByRole('link', { name: /studio visual/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /linimasa sejarah/i })).not.toBeInTheDocument();
   });
 
   it('/admin/sponsors menampilkan statistik, pencarian & cakupan sponsor, lalu tabel sponsor', async () => {

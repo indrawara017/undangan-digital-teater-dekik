@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { compressImageFile } from '@/lib/image-crop';
 import type { StorageFileItem } from '@/lib/types';
 
 export const GLOBAL_SPONSORS_PREFIX = 'global/sponsors';
@@ -47,6 +48,33 @@ export type SaveSponsorAssetResult =
   | { ok: true; action: 'created' | 'updated' | 'renamed' | 'unchanged' }
   | { ok: false; message: string };
 
+async function prepareSponsorUpload(file: File): Promise<{
+  body: File | Blob;
+  ext: string;
+  contentType?: string;
+}> {
+  let body: File | Blob = file;
+  let ext = file.name.split('.').pop() || 'png';
+  let contentType: string | undefined = file.type || undefined;
+
+  if (file.type !== 'image/svg+xml' && file.type !== 'image/gif') {
+    try {
+      const compressed = await compressImageFile(file, {
+        maxDimension: 1200,
+        quality: 0.9,
+        preferredFormat: 'webp',
+      });
+      body = compressed.blob;
+      ext = compressed.extension;
+      contentType = compressed.contentType;
+    } catch (err) {
+      console.warn('Sponsor compression fallback:', err);
+    }
+  }
+
+  return { body, ext, contentType };
+}
+
 export async function saveSponsorAsset({
   storagePrefix,
   name,
@@ -68,12 +96,13 @@ export async function saveSponsorAsset({
     const currentDisplayName = editingFileName.split('---')[0];
 
     if (file) {
-      const newExt = file.name.split('.').pop() || 'png';
-      const fileWithNewExt = `${safeName}---${Date.now()}.${newExt}`;
+      const prepared = await prepareSponsorUpload(file);
+      const fileWithNewExt = `${safeName}---${Date.now()}.${prepared.ext}`;
       const { error: uploadErr } = await supabase.storage
         .from('assets')
-        .upload(`${storagePrefix}/${fileWithNewExt}`, file, {
+        .upload(`${storagePrefix}/${fileWithNewExt}`, prepared.body, {
           cacheControl: '3600',
+          contentType: prepared.contentType,
         });
 
       if (uploadErr) {
@@ -112,11 +141,14 @@ export async function saveSponsorAsset({
     return { ok: false, message: 'Silakan pilih file logo sponsor.' };
   }
 
-  const ext = file.name.split('.').pop() || 'png';
-  const filePath = `${storagePrefix}/${safeName}---${Date.now()}.${ext}`;
+  const prepared = await prepareSponsorUpload(file);
+  const filePath = `${storagePrefix}/${safeName}---${Date.now()}.${prepared.ext}`;
   const { error } = await supabase.storage
     .from('assets')
-    .upload(filePath, file, { cacheControl: '3600' });
+    .upload(filePath, prepared.body, {
+      cacheControl: '3600',
+      contentType: prepared.contentType,
+    });
 
   if (error) {
     return { ok: false, message: `Gagal menambahkan sponsor: ${error.message}` };

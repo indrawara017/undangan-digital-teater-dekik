@@ -246,6 +246,9 @@ export function HomeClient({
 }: HomeClientProps) {
   const runwayRef = useRef<HTMLDivElement>(null);
   const orderedEvents = orderPublicEvents(events, referenceTime);
+  const upcomingEvents = orderedEvents.filter((ev) =>
+    isPublicEventUpcoming(ev, referenceTime)
+  );
   const activeTimeline = resolvePublicTimeline(
     timelineEvents,
     events,
@@ -564,7 +567,7 @@ export function HomeClient({
                   <Link
                     key={ev.id}
                     href={`/events/${getEventSlug(ev)}`}
-                    className="group relative aspect-[3/4] w-[210px] sm:w-[230px] md:w-[245px] lg:w-[255px] xl:w-[265px] shrink-0 snap-center bg-stage-noir-surface overflow-hidden border border-stage-noir-line hover:border-stage-noir-ink/45 flex flex-col justify-end transition-colors"
+                    className="group relative aspect-[9/16] w-[210px] sm:w-[230px] md:w-[245px] lg:w-[255px] xl:w-[265px] shrink-0 snap-center bg-stage-noir-surface overflow-hidden border border-stage-noir-line hover:border-stage-noir-ink/45 flex flex-col justify-end transition-colors"
                   >
                     <div className="absolute inset-0 flex items-center justify-center px-4 text-center pointer-events-none">
                       <span className="font-serif-editorial italic text-base sm:text-lg text-stage-noir-muted/40">
@@ -636,16 +639,15 @@ export function HomeClient({
             </Link>
           </div>
 
-          {orderedEvents.length === 0 ? (
+          {upcomingEvents.length === 0 ? (
             <div className="border-y border-cobalt-line py-10 text-center text-cobalt text-sm">
               Belum ada jadwal pementasan aktif saat ini.
             </div>
           ) : (
             <div className="border-y border-cobalt-line divide-y divide-cobalt-line">
-              {orderedEvents.slice(0, 6).map((ev) => {
+              {upcomingEvents.slice(0, 6).map((ev) => {
                 const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
-                const upcoming = isPublicEventUpcoming(ev, referenceTime);
-                const timeText = upcoming ? formatEventTimeWib(ev.date, false) : "";
+                const timeText = formatEventTimeWib(ev.date, false);
                 const slug = getEventSlug(ev);
 
                 return (
@@ -658,7 +660,7 @@ export function HomeClient({
                         {formatEventShortDateId(ev.date)}
                       </span>
                       <span className="text-xs sm:text-sm text-cobalt/80 font-mono whitespace-nowrap md:hidden lg:inline">
-                        {timeText || (upcoming ? "Segera" : "Selesai")}
+                        {timeText || "Segera"}
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -691,7 +693,7 @@ export function HomeClient({
                           href={`/events/${slug}`}
                           className="inline-flex items-center gap-1 text-xs sm:text-sm text-cobalt/75 hover:text-cobalt underline underline-offset-4"
                         >
-                          <span>{upcoming ? "Segera Hadir" : "Arsip"}</span>
+                          <span>Segera Hadir</span>
                         </Link>
                       )}
                     </div>
@@ -877,6 +879,11 @@ export function HomeClient({
                         decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
+                      {item.is_featured && (
+                        <span className="absolute top-2 left-2 px-2 py-0.5 bg-primary text-primary-foreground text-nano font-mono uppercase font-bold tracking-wider">
+                          Terbaik
+                        </span>
+                      )}
                       {item.stock <= 0 && (
                         <span className="absolute top-2 right-2 px-2 py-0.5 bg-stage-noir text-stage-noir-ink text-nano font-mono uppercase tracking-wider">
                           Habis

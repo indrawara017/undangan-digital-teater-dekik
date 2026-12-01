@@ -9,6 +9,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getMerchandiseImageUrl } from '@/lib/assets';
+import { normalizeMerchandiseVariants } from '@/lib/merchandise';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -139,17 +140,38 @@ export function MerchandiseList({
                 </TableCell>
 
                 <TableCell>
-                  {item.variants && item.variants.length > 0 ? (
-                    <div className="flex flex-wrap gap-1 max-w-[180px]">
-                      {item.variants.map((v) => (
-                        <Badge key={v} variant="outline" className="text-nano px-1.5 py-0">
-                          {v}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-micro text-muted-foreground">-</span>
-                  )}
+                  {(() => {
+                    const groups = normalizeMerchandiseVariants(item.variants);
+                    if (groups.length === 0) {
+                      return <span className="text-micro text-muted-foreground">-</span>;
+                    }
+                    return (
+                      <div className="flex flex-col gap-1 max-w-[210px]">
+                        {groups.map((group) => (
+                          <div key={group.name} className="flex flex-wrap items-center gap-1">
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              {group.name}:
+                            </span>
+                            {group.options.map((opt) => {
+                              const linkedImg = group.optionImages?.[opt];
+                              return (
+                                <Badge key={opt} variant="outline" className="text-nano px-1.5 py-0 gap-1">
+                                  {linkedImg && (
+                                    <img
+                                      src={getMerchandiseImageUrl(linkedImg)}
+                                      alt=""
+                                      className="size-3 rounded-xs object-cover shrink-0"
+                                    />
+                                  )}
+                                  <span>{opt}</span>
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </TableCell>
 
                 <TableCell className="text-right">

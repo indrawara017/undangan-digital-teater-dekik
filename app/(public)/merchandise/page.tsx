@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { getGlobalConfig } from '@/lib/config';
 import { getCachedActiveMerchandise, getCachedPublicEvents } from '@/lib/public-data';
-import { MerchandiseClient } from '@/app/(public)/merchandise/merchandise-client';
+import { MerchandiseClient } from './_components';
 
 export const revalidate = 60;
 

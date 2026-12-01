@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { AuthForm } from '../../(auth)/login/AuthForm';
+import { AuthForm } from '../../(auth)/login/_components';
 import { supabase } from '@/lib/supabase';
 import React from 'react';
 import '@testing-library/jest-dom';

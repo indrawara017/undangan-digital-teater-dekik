@@ -197,9 +197,9 @@ describe('Shadcn UI CRUD Modals & ConfirmAlertDialog', () => {
       />
     );
 
-    const customInput = screen.getByPlaceholderText(/tambah varian kustom/i);
+    const customInput = screen.getByLabelText('Tambah opsi untuk Varian');
     fireEvent.change(customInput, { target: { value: 'Edisi Khusus' } });
-    fireEvent.click(screen.getByRole('button', { name: /tambahkan varian/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tambah$/i }));
 
     rerender(
       <MerchandiseModal

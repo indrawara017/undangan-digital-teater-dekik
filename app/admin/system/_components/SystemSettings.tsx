@@ -43,6 +43,7 @@ import {
   AdminStatStrip,
 } from '@/app/admin/_components';
 import { DEFAULT_CONFIG, type GlobalConfig } from '@/lib/config';
+import { compressImageFile } from '@/lib/image-crop';
 import {
   ORDER_EXPIRY_HOUR_OPTIONS,
   resolveOrderExpiryHours,
@@ -161,11 +162,27 @@ export function SystemSettings() {
     }
     setUploadingQris(true);
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+      let uploadBody: File | Blob = file;
+      let ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+      let contentType: string | undefined = file.type || undefined;
+
+      try {
+        const compressed = await compressImageFile(file, {
+          maxDimension: 1200,
+          quality: 0.95,
+          preferredFormat: file.type === 'image/png' ? 'png' : 'webp',
+        });
+        uploadBody = compressed.blob;
+        ext = compressed.extension;
+        contentType = compressed.contentType;
+      } catch (err) {
+        console.warn('QRIS compression fallback:', err);
+      }
+
       const path = `global/qris-${Date.now()}.${ext}`;
       const { error } = await supabase.storage
         .from('assets')
-        .upload(path, file, { upsert: true, cacheControl: '3600' });
+        .upload(path, uploadBody, { upsert: true, cacheControl: '3600', contentType });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from('assets').getPublicUrl(path);
       setConfig((prev) => ({

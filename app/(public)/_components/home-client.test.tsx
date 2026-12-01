@@ -431,7 +431,7 @@ describe('HomeClient Repertoar & Lakon runway', () => {
     expect(within(section).queryByRole('button', { name: /geser poster ke kanan/i })).not.toBeInTheDocument();
 
     const posterLink = within(section).getByRole('link', { name: /panen anak/i });
-    expect(posterLink).toHaveClass('w-[210px]', 'lg:w-[255px]', 'xl:w-[265px]', 'aspect-[3/4]');
+    expect(posterLink).toHaveClass('w-[210px]', 'lg:w-[255px]', 'xl:w-[265px]', 'aspect-[9/16]');
     expect(posterLink).not.toHaveClass('xl:w-[450px]');
 
     const track = posterLink.parentElement as HTMLElement;
@@ -481,7 +481,7 @@ describe('HomeClient Repertoar & Lakon runway', () => {
     expect(scrollByMock).toHaveBeenCalledWith({ left: -285, behavior: 'smooth' });
   });
 
-  it('tidak menampilkan jam palsu untuk pementasan berstatus Sudah Selesai dan tetap memasukkannya ke Linimasa', () => {
+  it('tidak menampilkan pementasan berstatus Sudah Selesai di Jadwal Pementasan dan tetap memasukkannya ke Linimasa', () => {
     render(
       <HomeClient
         events={[
@@ -494,6 +494,15 @@ describe('HomeClient Repertoar & Lakon runway', () => {
             date: '2024-08-17',
             location: 'Auditorium',
           },
+          {
+            id: 'ev-upcoming-only',
+            title: 'Pentas Berikutnya',
+            slug: 'pentas-berikutnya',
+            creator: 'Teater Dekik',
+            status: 'upcoming',
+            date: '2026-12-20T19:30:00+07:00',
+            location: 'Gedung Kesenian',
+          },
         ]}
         merchandise={[]}
         sponsors={[]}
@@ -505,8 +514,9 @@ describe('HomeClient Repertoar & Lakon runway', () => {
     expect(within(repertoire).getByText(/17 Agustus 2024 · Arsip/i)).toBeInTheDocument();
 
     const calendar = screen.getByRole('region', { name: /jadwal pementasan/i });
-    expect(within(calendar).getByText('Selesai')).toBeInTheDocument();
-    expect(within(calendar).queryByText(/19:30|07:00/)).not.toBeInTheDocument();
+    expect(within(calendar).getByText('Pentas Berikutnya')).toBeInTheDocument();
+    expect(within(calendar).queryByText('Panen Anak')).not.toBeInTheDocument();
+    expect(within(calendar).queryByText('Selesai')).not.toBeInTheDocument();
 
     const timelineList = screen.getByLabelText('Daftar Jejak Karya Pementasan');
     expect(timelineList).toHaveTextContent('Panen Anak');

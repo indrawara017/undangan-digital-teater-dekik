@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import {
+  extractStorageTimestamp,
+  findEventAssetFile,
   getEventAssetUrl,
   getEventPosterUrl,
   getEventSponsorUrl,
@@ -121,7 +123,7 @@ export async function getCachedActiveMerchandise(): Promise<PublicMerchandiseRec
       supabase
         .from('merchandise')
         .select(
-          'id, name, slug, description, price, stock, category, image_url, image_urls, variants, event_id, is_active, is_featured, created_at, events ( id, title )'
+          'id, name, slug, description, price, stock, category, image_url, image_urls, variants, event_id, is_active, is_featured, sort_order, created_at, events ( id, title )'
         )
         .eq('is_active', true)
         .order('is_featured', { ascending: false })
@@ -477,11 +479,9 @@ export async function getCachedEventDetailExtras(eventId: string): Promise<Event
       }));
     }
 
-    const posterFile = eventFilesRes.data?.find(
-      (f) => f.name === 'design.jpg' || f.name.startsWith('design.') || f.name.startsWith('poster.')
-    );
+    const posterFile = findEventAssetFile(eventFilesRes.data, 'design.jpg');
     const posterUrl = posterFile
-      ? getEventAssetUrl(eventId, posterFile.name)
+      ? getEventAssetUrl(eventId, posterFile.name, extractStorageTimestamp(posterFile))
       : getEventPosterUrl(eventId);
 
     const sponsors: SponsorItem[] = (sponsorFilesRes.data || [])

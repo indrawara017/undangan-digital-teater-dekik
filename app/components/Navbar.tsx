@@ -45,12 +45,7 @@ const MENU_GROUPS: AdminMenuGroup[] = [
       {
         href: '/admin/events',
         label: 'Kelola Pementasan',
-        desc: 'Jadwal, lokasi & informasi lakon',
-      },
-      {
-        href: '/admin/design',
-        label: 'Studio Visual',
-        desc: 'Poster, audio, logo, sponsor & cast',
+        desc: 'Jadwal, aset visual, audio, pemeran & galeri',
       },
     ],
   },
@@ -105,11 +100,6 @@ const MENU_GROUPS: AdminMenuGroup[] = [
         href: '/admin/anggota',
         label: 'Keturunan Dekik',
         desc: 'Direktori anggota & kru teater',
-      },
-      {
-        href: '/admin/linimasa',
-        label: 'Linimasa Sejarah',
-        desc: 'Tonggak sejarah & histori pementasan',
       },
       {
         href: '/admin/sponsors',

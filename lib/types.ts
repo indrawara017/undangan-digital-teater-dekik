@@ -142,6 +142,7 @@ export interface MerchandiseVariant {
   label?: string;
   name?: string;
   options?: string[];
+  optionImages?: Record<string, string>;
 }
 
 export interface MerchandiseItem {

@@ -142,6 +142,41 @@ export function getSpotifyEmbedUrl(url?: string | null): string | null {
   return null;
 }
 
+export interface StorageObjectSummary {
+  name: string;
+  updated_at?: string | null;
+  created_at?: string | null;
+}
+
+/**
+ * Mengekstrak timestamp (ms) dari metadata file Storage untuk cache-busting URL.
+ */
+export function extractStorageTimestamp(file?: StorageObjectSummary | null): number | undefined {
+  const raw = file?.updated_at || file?.created_at;
+  if (!raw) return undefined;
+  const ms = new Date(raw).getTime();
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+/**
+ * Mencari file aset visual event dari daftar objek Storage berdasarkan nama kanonik (mendukung fallback ekstensi & legacy poster.*).
+ */
+export function findEventAssetFile(
+  files: StorageObjectSummary[] | null | undefined,
+  canonicalFileName: string,
+): StorageObjectSummary | undefined {
+  if (!files || files.length === 0) return undefined;
+  const baseName = canonicalFileName.replace(/\.[^.]+$/, '');
+  const exact = files.find((f) => f.name === canonicalFileName);
+  if (exact) return exact;
+  const prefixed = files.find((f) => f.name.startsWith(`${baseName}.`));
+  if (prefixed) return prefixed;
+  if (baseName === 'design') {
+    return files.find((f) => f.name.startsWith('poster.'));
+  }
+  return undefined;
+}
+
 /**
  * Mendapatkan URL publik foto merchandise dari path storage atau URL langsung.
  */

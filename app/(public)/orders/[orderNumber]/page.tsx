@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { OrderStatusClient } from '@/app/(public)/orders/[orderNumber]/order-status-client';
+import { OrderStatusClient } from './_components';
 import { getGlobalConfig } from '@/lib/config';
 import { getQrSecret, signTicketPayload } from '@/lib/ticket-crypto';
 import { getServerDbClient } from '@/lib/supabase-server';

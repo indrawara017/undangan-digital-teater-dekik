@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { MerchandiseDetailClient } from './merchandise-detail-client';
+import { MerchandiseDetailClient } from './_components';
 import { getMerchandiseImageUrl } from '@/lib/assets';
 import { getGlobalConfig } from '@/lib/config';
 import { findMerchandiseBySlug } from '@/lib/events-server';

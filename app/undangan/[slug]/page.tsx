@@ -1,6 +1,5 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import { getEventSlug } from '@/lib/assets';
@@ -8,6 +7,7 @@ import { getQrSecret, signTicketPayload } from '@/lib/ticket-crypto';
 import { getServerDbClient } from '@/lib/supabase-server';
 import type { EventItem, GuestItem } from '@/lib/types';
 import GuestClient from './_components/guest-client';
+import { MissingInvitationView } from './_components';
 
 export const revalidate = 0;
 
@@ -195,23 +195,7 @@ export default async function GuestPage({ params, searchParams }: Props) {
   const targetInvitation = invitations?.[0];
 
   if (!targetInvitation) {
-    return (
-      <div className="min-h-screen bg-page text-content flex items-center justify-center p-6 text-center font-sans relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-primary-soft rounded-pill blur-[100px] pointer-events-none" />
-        <div className="relative z-10 max-w-md w-full p-8 rounded-panel mac-glass-elevated shadow-elevated">
-          <h1 className="text-2xl font-bold font-cormorant mb-3 text-content">Halo, {guest.name}</h1>
-          <p className="text-content-muted text-sm leading-relaxed mb-6">
-            Undangan pementasan ini tidak ditemukan atau belum tersedia.
-          </p>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-control bg-primary hover:bg-primary-strong text-primary-foreground text-sm font-semibold transition-all duration-200 shadow-primary"
-          >
-            Kembali ke Beranda
-          </Link>
-        </div>
-      </div>
-    );
+    return <MissingInvitationView guestName={guest.name} />;
   }
 
   const bucketUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${targetInvitation.event_id}`;

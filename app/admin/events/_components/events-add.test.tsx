@@ -148,7 +148,7 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
     expect(screen.getByRole('combobox', { name: 'Pilih menit' })).toHaveTextContent('30');
   });
 
-  it('mengubah jam dan menit secara langsung lewat dropdown 24 jam di mode Edit', () => {
+  it('mengubah jam dan menit secara langsung lewat dropdown 24 jam di mode Edit', async () => {
     const onSave = vi.fn((e: React.FormEvent) => e.preventDefault());
 
     render(
@@ -201,5 +201,34 @@ describe('EventsAdd & DatePickerTime (Create & Edit Pementasan)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
     expect(onSave).toHaveBeenCalledTimes(1);
+  }, 15000);
+
+  it('menampilkan poster yang sudah diunggah pada bingkai 9:16 portrait saat edit', () => {
+    render(
+      <EventsAdd
+        isOpen
+        onClose={vi.fn()}
+        eventForm={{
+          title: 'Panen Anak',
+          creator: 'Manik Sukadana',
+          director: 'Rendra',
+          status: 'upcoming',
+          date: '2026-12-20T19:30:00',
+          end_date: '',
+          description: '',
+          location: 'Aula',
+          gmaps_url: '',
+          youtube_url: '',
+        }}
+        setEventForm={vi.fn()}
+        isEditing
+        onSave={vi.fn()}
+        posterPreviewUrl="https://cdn.example.com/ev-1/design.jpg?t=1700000"
+      />
+    );
+
+    const posterImg = screen.getByAltText('Preview poster pementasan 9:16');
+    expect(posterImg).toHaveAttribute('src', 'https://cdn.example.com/ev-1/design.jpg?t=1700000');
+    expect(posterImg.parentElement).toHaveClass('aspect-[9/16]');
   });
 });

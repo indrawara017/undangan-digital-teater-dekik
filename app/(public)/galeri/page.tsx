@@ -1,4 +1,4 @@
-import { GaleriClient } from '@/app/(public)/galeri/galeri-client';
+import { GaleriClient } from './_components';
 import { getCachedGalleries } from '@/lib/public-data';
 
 export const revalidate = 60;
