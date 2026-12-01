@@ -5,6 +5,9 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import type { EventItem } from '@/lib/types';
 import { getPaymentMethodLabel } from '@/lib/payment';
+import { PAGINATION_LIMITS } from '@/lib/config/limits';
+import { applyQueryRange } from '@/lib/pagination';
+import { AdminPagination } from '@/app/admin/_components';
 import { OrdersToolbar } from './orders-toolbar';
 import { OrdersList } from './orders-list';
 import { OrdersModal, type OrderDetail } from './orders-modal';
@@ -13,9 +16,24 @@ export function OrdersView() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('all');
   const [orders, setOrders] = useState<OrderDetail[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+
+  const handleSelectEvent = (val: string) => {
+    setSelectedEventId(val);
+    setPage(1);
+  };
+  const handleSearchChange = (val: string) => {
+    setSearchQuery(val);
+    setPage(1);
+  };
+  const handleFilterStatus = (val: string) => {
+    setFilterStatus(val);
+    setPage(1);
+  };
 
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -35,10 +53,11 @@ export function OrdersView() {
     void fetchEvents();
   }, []);
 
-  const queryOrders = useCallback(async (): Promise<OrderDetail[]> => {
+  const queryOrders = useCallback(async (): Promise<{ rows: OrderDetail[]; count: number }> => {
     let query = supabase
       .from('orders')
-      .select(`
+      .select(
+        `
         id,
         order_number,
         event_id,
@@ -71,22 +90,41 @@ export function OrdersView() {
             price
           )
         )
-      `)
+      `,
+        { count: 'exact' },
+      )
       .order('created_at', { ascending: false });
 
-    if (selectedEventId !== 'all') {
+    if (selectedEventId !== 'all' && typeof query.eq === 'function') {
       query = query.eq('event_id', selectedEventId);
     }
 
-    const { data, error } = await query;
+    if (filterStatus !== 'all' && typeof query.eq === 'function') {
+      query = query.eq('payment_status', filterStatus);
+    }
+
+    const trimmedSearch = searchQuery.trim().replace(/[,%()]/g, '');
+    if (trimmedSearch && typeof query.or === 'function') {
+      query = query.or(
+        `order_number.ilike.%${trimmedSearch}%,buyer_name.ilike.%${trimmedSearch}%,buyer_phone.ilike.%${trimmedSearch}%,buyer_email.ilike.%${trimmedSearch}%`,
+      );
+    }
+
+    const rangedQuery = applyQueryRange(query, page, PAGINATION_LIMITS.adminPageSize);
+    const { data, error, count } = await rangedQuery;
     if (error) throw error;
-    return (data as unknown as OrderDetail[]) || [];
-  }, [selectedEventId]);
+    const rows = (data as unknown as OrderDetail[]) || [];
+    return {
+      rows,
+      count: typeof count === 'number' ? count : rows.length,
+    };
+  }, [selectedEventId, filterStatus, searchQuery, page]);
 
   const fetchOrders = useCallback(async () => {
     try {
-      const list = await queryOrders();
-      setOrders(list);
+      const { rows, count } = await queryOrders();
+      setOrders(rows);
+      setTotalCount(count);
     } catch (err: unknown) {
       console.error('Error fetching orders:', err);
       toast.error(
@@ -101,9 +139,10 @@ export function OrdersView() {
   useEffect(() => {
     let active = true;
     queryOrders()
-      .then((list) => {
+      .then(({ rows, count }) => {
         if (!active) return;
-        setOrders(list);
+        setOrders(rows);
+        setTotalCount(count);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -293,13 +332,13 @@ export function OrdersView() {
       <OrdersToolbar
         events={events}
         selectedEventId={selectedEventId}
-        setSelectedEventId={setSelectedEventId}
+        setSelectedEventId={handleSelectEvent}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={handleSearchChange}
         filterStatus={filterStatus}
-        setFilterStatus={setFilterStatus}
+        setFilterStatus={handleFilterStatus}
         onExportCSV={handleExportCSV}
-        totalOrders={filteredOrders.length}
+        totalOrders={totalCount || filteredOrders.length}
         totalRevenue={totalRevenue}
         pendingCount={pendingCount}
       />
@@ -314,6 +353,16 @@ export function OrdersView() {
         loading={loading}
         showEventColumn={selectedEventId === 'all'}
       />
+
+      <div className="overflow-hidden rounded-xl border border-border/70">
+        <AdminPagination
+          page={page}
+          totalCount={totalCount || filteredOrders.length}
+          onPageChange={setPage}
+          itemLabel="pesanan"
+          loading={loading}
+        />
+      </div>
 
       <OrdersModal
         isOpen={isModalOpen}

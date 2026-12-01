@@ -39,6 +39,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { submitTicketCheckIn } from '@/lib/checkin-client';
 import type { EventItem, InvitationItem } from '@/lib/types';
+import { ScanLogsPanel } from './scan-logs-panel';
 
 export function RSVPView({
   events,
@@ -54,6 +55,7 @@ export function RSVPView({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [scanRefreshKey, setScanRefreshKey] = useState(0);
   const [invitationOverrides, setInvitationOverrides] = useState<
     Record<string, Partial<InvitationItem>>
   >({});
@@ -90,6 +92,7 @@ export function RSVPView({
   const handleCheckIn = async (scannedCode: string) => {
     const trimmed = (scannedCode || '').trim();
     const result = await submitTicketCheckIn(trimmed, selectedEventId);
+    setScanRefreshKey((prev) => prev + 1);
 
     if (result.success && !result.alreadyCheckedIn) {
       const nowIso = new Date().toISOString();
@@ -377,6 +380,14 @@ export function RSVPView({
           icon={ClipboardCheck}
           title="Pilih Jadwal Pementasan"
           description="Silakan tentukan pementasan terlebih dahulu untuk melihat daftar konfirmasi kehadiran tamu."
+        />
+      )}
+
+      {selectedEventId && (
+        <ScanLogsPanel
+          key={selectedEventId}
+          selectedEventId={selectedEventId}
+          refreshKey={scanRefreshKey}
         />
       )}
 

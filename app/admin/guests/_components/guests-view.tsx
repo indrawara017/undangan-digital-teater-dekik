@@ -5,7 +5,9 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { Users, GraduationCap, Theater } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
+import { AdminPagination, AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
+import { PAGINATION_LIMITS } from '@/lib/config/limits';
+import { applyQueryRange } from '@/lib/pagination';
 import { GuestToolbar } from './guest-toolbar';
 import { GuestList } from './guest-list';
 import { GuestAdd, type GuestFormState } from './guest-add';
@@ -53,10 +55,22 @@ export function validateGuest(input: Partial<GuestFormState>): ValidationErrors 
 
 export function GuestsView() {
   const [guests, setGuests] = useState<GuestItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
 
   const [filterCategory, setFilterCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleCategoryChange = (cat: string | null) => {
+    setFilterCategory(cat);
+    setPage(1);
+  };
+
+  const handleSearchChange = (q: string) => {
+    setSearchQuery(q);
+    setPage(1);
+  };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGuest, setEditingGuest] = useState<GuestItem | null>(null);
@@ -70,24 +84,44 @@ export function GuestsView() {
   const [pendingDeleteGuest, setPendingDeleteGuest] = useState<GuestItem | null>(null);
 
   const queryGuests = useCallback(async () => {
-    const { data } = await supabase
+    let query = supabase
       .from('guests')
-      .select('id, name, slug, category, gender, whatsapp, ai_message, created_at')
+      .select('id, name, slug, category, gender, whatsapp, ai_message, created_at', {
+        count: 'exact',
+      })
       .order('created_at', { ascending: false });
-    return (data as GuestItem[] | null) ?? [];
-  }, []);
+
+    if (filterCategory && typeof query.eq === 'function') {
+      query = query.eq('category', filterCategory);
+    }
+
+    const trimmed = searchQuery.trim();
+    if (trimmed && typeof query.ilike === 'function') {
+      query = query.ilike('name', `%${trimmed}%`);
+    }
+
+    const rangedQuery = applyQueryRange(query, page, PAGINATION_LIMITS.adminPageSize);
+    const { data, count } = await rangedQuery;
+    const rows = (data as GuestItem[] | null) ?? [];
+    return {
+      rows,
+      count: typeof count === 'number' ? count : rows.length,
+    };
+  }, [filterCategory, searchQuery, page]);
 
   const fetchData = useCallback(async () => {
-    const rows = await queryGuests();
+    const { rows, count } = await queryGuests();
     setGuests(rows);
+    setTotalCount(count);
     setLoading(false);
   }, [queryGuests]);
 
   useEffect(() => {
     let active = true;
-    queryGuests().then((rows) => {
+    queryGuests().then(({ rows, count }) => {
       if (!active) return;
       setGuests(rows);
+      setTotalCount(count);
       setLoading(false);
     });
     return () => {
@@ -211,7 +245,7 @@ export function GuestsView() {
   const teaterCount = guests.filter((g) => g.category === 'Teater').length;
 
   const guestStats = [
-    { label: 'Total Tamu', value: guests.length, icon: Users },
+    { label: 'Total Tamu', value: totalCount || guests.length, icon: Users },
     { label: 'Alumni', value: alumniCount, icon: GraduationCap },
     { label: 'Teater', value: teaterCount, icon: Theater },
   ];
@@ -222,9 +256,9 @@ export function GuestsView() {
 
       <GuestToolbar
         filterCategory={filterCategory}
-        setFilterCategory={setFilterCategory}
+        setFilterCategory={handleCategoryChange}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={handleSearchChange}
         onAddGuest={openAddModal}
       />
 
@@ -235,6 +269,13 @@ export function GuestsView() {
           onEditGuest={openEditModal}
           onDeleteGuest={handleDeleteGuest}
           onAddGuest={openAddModal}
+        />
+        <AdminPagination
+          page={page}
+          totalCount={totalCount || filteredGuests.length}
+          onPageChange={setPage}
+          itemLabel="tamu"
+          loading={loading}
         />
       </Card>
 
