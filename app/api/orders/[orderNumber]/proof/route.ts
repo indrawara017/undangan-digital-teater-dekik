@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { apiError, withRateLimit } from '@/lib/api';
 import { getGlobalAssetUrl } from '@/lib/assets';
-import { checkRateLimit, extractClientIp, getServerDbClient } from '@/lib/supabase-server';
+import { RATE_LIMITS, UPLOAD_LIMITS } from '@/lib/config/limits';
+import { getServerDbClient } from '@/lib/supabase-server';
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ORDER_NUMBER_REGEX = /^[A-Za-z0-9_-]{4,64}$/;
 
 /**
@@ -47,142 +48,134 @@ function detectImageExtension(buf: Uint8Array): 'jpg' | 'png' | 'webp' | null {
   return null;
 }
 
-export async function POST(
-  req: Request | NextRequest,
-  context: { params: Promise<{ orderNumber: string }> }
-) {
-  try {
-    const ip = extractClientIp(req.headers);
-    if (!checkRateLimit('upload-proof', ip, 12, 60000)) {
-      return NextResponse.json(
-        { success: false, error: 'Terlalu banyak percobaan unggah. Mohon tunggu sejenak.' },
-        { status: 429 }
+export const POST = withRateLimit(
+  RATE_LIMITS.uploadProof,
+  async (req, context: { params: Promise<{ orderNumber: string }> }) => {
+    try {
+      const { orderNumber } = await context.params;
+      const cleanOrderNumber = (orderNumber || '').trim();
+      if (!ORDER_NUMBER_REGEX.test(cleanOrderNumber)) {
+        return apiError('INVALID_ORDER_NUMBER', 'Nomor pesanan tidak valid.', 400);
+      }
+
+      const formData = await req.formData().catch(() => null);
+      if (!formData) {
+        return apiError('INVALID_FORM_DATA', 'Payload form-data tidak valid.', 400);
+      }
+
+      const fileEntry = formData.get('file');
+      if (
+        !fileEntry ||
+        typeof fileEntry !== 'object' ||
+        typeof fileEntry.arrayBuffer !== 'function' ||
+        fileEntry.size === 0
+      ) {
+        return apiError(
+          'FILE_REQUIRED',
+          'File bukti pembayaran wajib dilampirkan.',
+          400,
+        );
+      }
+
+      if (fileEntry.size > UPLOAD_LIMITS.proofMaxBytes) {
+        return apiError(
+          'FILE_TOO_LARGE',
+          'Ukuran file bukti pembayaran maksimal 5 MB.',
+          400,
+        );
+      }
+
+      const arrayBuffer = await fileEntry.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
+      const detectedExt = detectImageExtension(bytes);
+
+      if (!detectedExt) {
+        return apiError(
+          'INVALID_FILE_TYPE',
+          'Format file harus berupa gambar JPG, PNG, atau WebP yang valid.',
+          400,
+        );
+      }
+
+      const db = getServerDbClient();
+
+      const { data: order, error: orderErr } = await db
+        .from('orders')
+        .select('id, order_number, payment_status, expires_at')
+        .eq('order_number', cleanOrderNumber)
+        .maybeSingle();
+
+      if (orderErr || !order) {
+        return apiError('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.', 404);
+      }
+
+      if (order.payment_status !== 'pending') {
+        return apiError(
+          'ORDER_NOT_PENDING',
+          `Bukti pembayaran hanya dapat diunggah untuk pesanan berstatus pending (status saat ini: ${order.payment_status}).`,
+          400,
+        );
+      }
+
+      if (order.expires_at && new Date(order.expires_at).getTime() <= Date.now()) {
+        return apiError(
+          'ORDER_EXPIRED',
+          'Batas waktu pembayaran untuk pesanan ini telah kedaluwarsa.',
+          400,
+        );
+      }
+
+      const mimeType =
+        detectedExt === 'jpg'
+          ? 'image/jpeg'
+          : detectedExt === 'png'
+            ? 'image/png'
+            : 'image/webp';
+      const path = `payment-proofs/${order.id}/bukti-${Date.now()}.${detectedExt}`;
+
+      const { error: uploadErr } = await db.storage.from('assets').upload(path, bytes, {
+        contentType: mimeType,
+        upsert: true,
+        cacheControl: '3600',
+      });
+
+      if (uploadErr) {
+        console.error('[Proof Upload Storage Error]:', uploadErr);
+        return apiError(
+          'UPLOAD_FAILED',
+          'Gagal menyimpan file bukti pembayaran ke penyimpanan.',
+          500,
+        );
+      }
+
+      const proofUrl = getGlobalAssetUrl(path);
+      const { data: updated, error: updateErr } = await db
+        .from('orders')
+        .update({ payment_proof_url: proofUrl })
+        .eq('id', order.id)
+        .eq('payment_status', 'pending')
+        .select('id, payment_proof_url')
+        .maybeSingle();
+
+      if (updateErr || !updated) {
+        return apiError(
+          'ORDER_UPDATE_FAILED',
+          'Gagal memperbarui status bukti pembayaran pesanan.',
+          500,
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        payment_proof_url: proofUrl,
+      });
+    } catch (err) {
+      console.error('[Proof Upload API Error]:', err);
+      return apiError(
+        'INTERNAL_ERROR',
+        'Terjadi kesalahan saat mengunggah bukti pembayaran.',
+        500,
       );
     }
-
-    const { orderNumber } = await context.params;
-    const cleanOrderNumber = (orderNumber || '').trim();
-    if (!ORDER_NUMBER_REGEX.test(cleanOrderNumber)) {
-      return NextResponse.json(
-        { success: false, error: 'Nomor pesanan tidak valid.' },
-        { status: 400 }
-      );
-    }
-
-    const formData = await req.formData().catch(() => null);
-    if (!formData) {
-      return NextResponse.json(
-        { success: false, error: 'Payload form-data tidak valid.' },
-        { status: 400 }
-      );
-    }
-
-    const fileEntry = formData.get('file');
-    if (
-      !fileEntry ||
-      typeof fileEntry !== 'object' ||
-      typeof fileEntry.arrayBuffer !== 'function' ||
-      fileEntry.size === 0
-    ) {
-      return NextResponse.json(
-        { success: false, error: 'File bukti pembayaran wajib dilampirkan.' },
-        { status: 400 }
-      );
-    }
-
-    if (fileEntry.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json(
-        { success: false, error: 'Ukuran file bukti pembayaran maksimal 5 MB.' },
-        { status: 400 }
-      );
-    }
-
-    const arrayBuffer = await fileEntry.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
-    const detectedExt = detectImageExtension(bytes);
-
-    if (!detectedExt) {
-      return NextResponse.json(
-        { success: false, error: 'Format file harus berupa gambar JPG, PNG, atau WebP yang valid.' },
-        { status: 400 }
-      );
-    }
-
-    const db = getServerDbClient();
-
-    const { data: order, error: orderErr } = await db
-      .from('orders')
-      .select('id, order_number, payment_status, expires_at')
-      .eq('order_number', cleanOrderNumber)
-      .maybeSingle();
-
-    if (orderErr || !order) {
-      return NextResponse.json(
-        { success: false, error: 'Pesanan tidak ditemukan.' },
-        { status: 404 }
-      );
-    }
-
-    if (order.payment_status !== 'pending') {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Bukti pembayaran hanya dapat diunggah untuk pesanan berstatus pending (status saat ini: ${order.payment_status}).`,
-        },
-        { status: 400 }
-      );
-    }
-
-    if (order.expires_at && new Date(order.expires_at).getTime() <= Date.now()) {
-      return NextResponse.json(
-        { success: false, error: 'Batas waktu pembayaran untuk pesanan ini telah kedaluwarsa.' },
-        { status: 400 }
-      );
-    }
-
-    const mimeType =
-      detectedExt === 'jpg' ? 'image/jpeg' : detectedExt === 'png' ? 'image/png' : 'image/webp';
-    const path = `payment-proofs/${order.id}/bukti-${Date.now()}.${detectedExt}`;
-
-    const { error: uploadErr } = await db.storage.from('assets').upload(path, bytes, {
-      contentType: mimeType,
-      upsert: true,
-      cacheControl: '3600',
-    });
-
-    if (uploadErr) {
-      console.error('[Proof Upload Storage Error]:', uploadErr);
-      return NextResponse.json(
-        { success: false, error: 'Gagal menyimpan file bukti pembayaran ke penyimpanan.' },
-        { status: 500 }
-      );
-    }
-
-    const proofUrl = getGlobalAssetUrl(path);
-    const { data: updated, error: updateErr } = await db
-      .from('orders')
-      .update({ payment_proof_url: proofUrl })
-      .eq('id', order.id)
-      .eq('payment_status', 'pending')
-      .select('id, payment_proof_url')
-      .maybeSingle();
-
-    if (updateErr || !updated) {
-      return NextResponse.json(
-        { success: false, error: 'Gagal memperbarui status bukti pembayaran pesanan.' },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      payment_proof_url: proofUrl,
-    });
-  } catch (err) {
-    console.error('[Proof Upload API Error]:', err);
-    return NextResponse.json(
-      { success: false, error: 'Terjadi kesalahan saat mengunggah bukti pembayaran.' },
-      { status: 500 }
-    );
-  }
-}
+  },
+);
