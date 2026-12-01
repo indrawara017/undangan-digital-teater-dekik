@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -18,7 +19,8 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { getStatusConfig, StatusBadge } from '@/components/ui/status-badge';
 import type { GlobalConfig } from '@/lib/config';
-import { UPLOAD_LIMITS } from '@/lib/config/limits';
+import { POLLING_LIMITS, UPLOAD_LIMITS } from '@/lib/config/limits';
+import { saveLastOrderNumber } from '@/lib/client-storage';
 import { compressImageFile } from '@/lib/image-crop';
 import {
   buildOrderPaymentWhatsAppUrl,
@@ -69,12 +71,59 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function OrderStatusClient({ order, tickets, config }: OrderStatusClientProps) {
+  const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(
+    order.payment_proof_url ?? null,
+  );
   const [copied, setCopied] = useState(false);
   const [copiedAccountId, setCopiedAccountId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Simpan HANYA nomor pesanan di perangkat agar /orders dapat menampilkannya langsung
+  useEffect(() => {
+    saveLastOrderNumber(order.order_number);
+  }, [order.order_number]);
+
+  // Bersihkan blob URL pratinjau lokal saat unmount atau diganti
+  useEffect(() => {
+    return () => {
+      if (proofPreviewUrl && proofPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(proofPreviewUrl);
+      }
+    };
+  }, [proofPreviewUrl]);
+
+  // Polling status ringan setiap 20 detik hanya saat tab terlihat dan pesanan masih pending
+  useEffect(() => {
+    if (order.payment_status !== 'pending') return;
+
+    const refreshWhenVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+      router.refresh();
+    };
+
+    const intervalId = window.setInterval(
+      refreshWhenVisible,
+      POLLING_LIMITS.orderStatusIntervalMs,
+    );
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        router.refresh();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [order.payment_status, router]);
 
   const status = getStatusConfig(order.payment_status);
   const isPending = order.payment_status === 'pending';
@@ -117,6 +166,9 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
   const handleUploadProof = async (file: File) => {
     setUploading(true);
     setUploadError(null);
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      setProofPreviewUrl(URL.createObjectURL(file));
+    }
     try {
       let fileToUpload = file;
       try {
@@ -358,6 +410,31 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
                 {uploadError && (
                   <div className="p-3 rounded-control bg-danger-soft border border-danger-border text-danger text-xs">
                     {uploadError}
+                  </div>
+                )}
+
+                {proofPreviewUrl && (
+                  <div className="rounded-control border border-line-subtle bg-surface/60 p-3 flex items-center gap-3">
+                    <Image
+                      src={proofPreviewUrl}
+                      alt="Pratinjau bukti pembayaran"
+                      width={64}
+                      height={64}
+                      unoptimized
+                      className="size-16 rounded-compact object-cover border border-line-subtle shrink-0"
+                    />
+                    <div className="min-w-0 text-xs">
+                      <p className="font-medium text-content">
+                        {uploading
+                          ? 'Mengunggah bukti transfer...'
+                          : 'Pratinjau Bukti Transfer'}
+                      </p>
+                      <p className="text-content-subtle mt-0.5">
+                        {uploading
+                          ? 'Mohon tunggu sebentar, gambar sedang dikompres & dikirim.'
+                          : 'Bukti pembayaran tersimpan dan siap diverifikasi panitia.'}
+                      </p>
+                    </div>
                   </div>
                 )}
 

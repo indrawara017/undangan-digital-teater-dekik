@@ -1,10 +1,23 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useSyncExternalStore, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, Ticket, ArrowRight, Loader2, HelpCircle } from 'lucide-react';
+import { Search, Ticket, ArrowRight, Loader2, HelpCircle, History, X } from 'lucide-react';
+import {
+  clearLastOrderNumber,
+  getLastOrderNumber,
+} from '@/lib/client-storage';
 import { Button, Input, Label } from '@/app/components/ui';
+
+function subscribeLastOrder(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange);
+  window.addEventListener('teater-dekik:last-order-change', onStoreChange);
+  return () => {
+    window.removeEventListener('storage', onStoreChange);
+    window.removeEventListener('teater-dekik:last-order-change', onStoreChange);
+  };
+}
 
 interface OrderLookupFormProps {
   initialQuery?: string;
@@ -19,6 +32,16 @@ export function OrderLookupForm({
   const [orderCode, setOrderCode] = useState(initialQuery);
   const [clientError, setClientError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const lastOrderNumber = useSyncExternalStore(
+    subscribeLastOrder,
+    getLastOrderNumber,
+    () => null,
+  );
+
+  const handleDismissLastOrder = () => {
+    clearLastOrderNumber();
+    window.dispatchEvent(new Event('teater-dekik:last-order-change'));
+  };
 
   const displayedError = clientError || errorMessage;
 
@@ -51,6 +74,41 @@ export function OrderLookupForm({
             Masukkan nomor pesanan untuk mengunggah bukti transfer atau menampilkan kode QR E-Tiket Anda saat masuk venue.
           </p>
         </header>
+
+        {lastOrderNumber && (
+          <div className="mb-5 mac-glass rounded-panel p-4 flex items-center justify-between gap-3 border border-primary-border">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-10 rounded-compact bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                <History className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase tracking-wider text-content-muted">
+                  Pesanan Terakhir di Perangkat Ini
+                </p>
+                <p className="font-mono text-sm font-semibold text-content truncate">
+                  {lastOrderNumber}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Link
+                href={`/orders/${encodeURIComponent(lastOrderNumber)}`}
+                className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-control bg-inverse text-inverse-foreground text-xs font-semibold hover:bg-inverse-hover transition-colors"
+              >
+                <span>Buka</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={handleDismissLastOrder}
+                aria-label="Hapus riwayat nomor pesanan terakhir"
+                className="inline-flex items-center justify-center size-11 rounded-control text-content-subtle hover:text-content hover:bg-glass-hover transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="mac-glass-elevated rounded-window p-5 sm:p-8 shadow-elevated">
           <form onSubmit={handleSubmit} className="space-y-5">

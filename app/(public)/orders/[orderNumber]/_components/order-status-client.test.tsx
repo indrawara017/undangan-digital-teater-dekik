@@ -6,6 +6,12 @@ import { OrderStatusClient } from './order-status-client';
 import { DEFAULT_CONFIG, type GlobalConfig } from '@/lib/config';
 import type { OrderItem, TicketItem } from '@/lib/types';
 
+const refreshMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: refreshMock }),
+}));
+
 vi.mock('next/link', () => ({
   default: ({
     href,
@@ -25,6 +31,8 @@ vi.mock('next/image', () => ({
 
 afterEach(() => {
   vi.restoreAllMocks();
+  refreshMock.mockReset();
+  window.localStorage.clear();
 });
 
 const pendingQrisOrder: OrderItem = {
@@ -100,6 +108,8 @@ describe('OrderStatusClient payment display', () => {
     expect(screen.getByText('Tiket Gratis Terbit')).toBeInTheDocument();
     expect(screen.getByText('Tiket Gratis')).toBeInTheDocument();
     expect(screen.getByText('TIK-FREE01')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Simpan Gambar QR/i })).toBeInTheDocument();
+    expect(window.localStorage.getItem('teater_dekik_last_order_number')).toBe('ORD-2611-FR01');
     expect(screen.queryByText('Instruksi Pembayaran')).not.toBeInTheDocument();
   });
 });

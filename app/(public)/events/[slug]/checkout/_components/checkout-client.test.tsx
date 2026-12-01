@@ -27,6 +27,8 @@ vi.mock('next/link', () => ({
 afterEach(() => {
   vi.restoreAllMocks();
   pushMock.mockReset();
+  window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 const baseEvent: EventItem = {
@@ -111,6 +113,20 @@ describe('CheckoutClient payment flow', () => {
     const parsedBody = JSON.parse(String(init?.body));
     expect(parsedBody.paymentMethod).toBe('ewallet');
     expect(pushMock).toHaveBeenCalledWith('/orders/ORD-2611-TEST01');
+  });
+
+  it('menyalin nama pemesan ke peserta tiket pertama saat centang Sama dengan data pemesan aktif', () => {
+    render(<CheckoutClient event={baseEvent} tiers={[paidTier]} config={DEFAULT_CONFIG} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Tambah tiket Reguler/i }));
+    fireEvent.change(screen.getByPlaceholderText('Masukkan nama lengkap'), {
+      target: { value: 'Dewi Kirana' },
+    });
+
+    const checkbox = screen.getByRole('checkbox', { name: /Sama dengan data pemesan/i });
+    fireEvent.click(checkbox);
+
+    expect(screen.getByPlaceholderText('Nama pemegang tiket #1')).toHaveValue('Dewi Kirana');
   });
 
   it('menyembunyikan pemilih metode bayar dan menampilkan info tiket gratis saat total 0', () => {

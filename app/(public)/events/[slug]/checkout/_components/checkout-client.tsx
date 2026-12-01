@@ -1,11 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2, CreditCard, Minus, Plus, QrCode, Loader2, ShieldCheck, Smartphone } from 'lucide-react';
 import { getEventSlug } from '@/lib/assets';
+import {
+  clearCheckoutDraft,
+  loadCheckoutDraft,
+  saveCheckoutDraft,
+  saveLastOrderNumber,
+} from '@/lib/client-storage';
 import type { GlobalConfig } from '@/lib/config';
 import {
   getAvailablePaymentMethods,
@@ -46,6 +52,7 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
+  const [sameAsBuyer, setSameAsBuyer] = useState(false);
   const [attendeeNames, setAttendeeNames] = useState<Record<string, string[]>>(() => {
     const init: Record<string, string[]> = {};
     tiers.forEach(t => { init[t.id] = []; });
@@ -53,6 +60,106 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const draftHydratedRef = useRef(false);
+
+  const firstSelectedTierId = tiers.find((t) => (quantities[t.id] || 0) > 0)?.id ?? null;
+
+  // Pulihkan draf form sementara dari sessionStorage bila tersedia
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const draft = loadCheckoutDraft(event.id);
+      if (draft) {
+        if (draft.quantities && typeof draft.quantities === 'object') {
+          const restoredQty: Record<string, number> = {};
+          const restoredNames: Record<string, string[]> = {};
+          for (const tier of tiers) {
+            const rawQty = Number(draft.quantities[tier.id] ?? 0);
+            const maxAllowed = Math.min(tier.max_per_order, tier.available_quota);
+            const clampedQty = Number.isFinite(rawQty)
+              ? Math.max(0, Math.min(Math.floor(rawQty), maxAllowed))
+              : 0;
+            restoredQty[tier.id] = clampedQty;
+            const savedList = Array.isArray(draft.attendeeNames?.[tier.id])
+              ? draft.attendeeNames[tier.id]
+              : [];
+            restoredNames[tier.id] = Array.from({ length: clampedQty }, (_, idx) =>
+              typeof savedList[idx] === 'string' ? savedList[idx] : '',
+            );
+          }
+          setQuantities(restoredQty);
+          setAttendeeNames(restoredNames);
+        }
+        if (typeof draft.buyerName === 'string') setBuyerName(draft.buyerName);
+        if (typeof draft.buyerPhone === 'string') setBuyerPhone(draft.buyerPhone);
+        if (typeof draft.buyerEmail === 'string') setBuyerEmail(draft.buyerEmail);
+        if (typeof draft.sameAsBuyer === 'boolean') setSameAsBuyer(draft.sameAsBuyer);
+        if (
+          typeof draft.selectedPaymentMethod === 'string' &&
+          paymentOptions.some((opt) => opt.id === draft.selectedPaymentMethod)
+        ) {
+          setSelectedPaymentMethod(draft.selectedPaymentMethod as SelectablePaymentMethodId);
+        }
+      }
+      draftHydratedRef.current = true;
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event.id]);
+
+  // Simpan draf form sementara di sessionStorage setiap kali input berubah
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    saveCheckoutDraft(event.id, {
+      quantities,
+      buyerName,
+      buyerPhone,
+      buyerEmail,
+      attendeeNames,
+      selectedPaymentMethod,
+      sameAsBuyer,
+    });
+  }, [
+    event.id,
+    quantities,
+    buyerName,
+    buyerPhone,
+    buyerEmail,
+    attendeeNames,
+    selectedPaymentMethod,
+    sameAsBuyer,
+  ]);
+
+  const handleBuyerNameChange = (nextName: string) => {
+    setBuyerName(nextName);
+    if (sameAsBuyer && firstSelectedTierId) {
+      setAttendeeNames((prev) => {
+        const names = [...(prev[firstSelectedTierId] || [])];
+        if (names.length > 0) {
+          names[0] = nextName;
+          return { ...prev, [firstSelectedTierId]: names };
+        }
+        return prev;
+      });
+    }
+  };
+
+  const handleToggleSameAsBuyer = (checked: boolean) => {
+    setSameAsBuyer(checked);
+    if (checked && firstSelectedTierId) {
+      setAttendeeNames((prev) => {
+        const names = [...(prev[firstSelectedTierId] || [])];
+        if (names.length > 0) {
+          names[0] = buyerName;
+          return { ...prev, [firstSelectedTierId]: names };
+        }
+        return prev;
+      });
+    }
+  };
 
   const totalTickets = Object.values(quantities).reduce((a, b) => a + b, 0);
   const totalAmount = tiers.reduce((sum, tier) => sum + (quantities[tier.id] || 0) * tier.price, 0);
@@ -68,7 +175,13 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
     setAttendeeNames(prev => {
       const names = [...(prev[tierId] || [])];
       if (next > names.length) {
-        while (names.length < next) names.push('');
+        const shouldPrefillFirst =
+          sameAsBuyer &&
+          names.length === 0 &&
+          (!firstSelectedTierId || firstSelectedTierId === tierId);
+        while (names.length < next) {
+          names.push(shouldPrefillFirst && names.length === 0 ? buyerName : '');
+        }
       } else {
         names.length = next;
       }
@@ -133,6 +246,8 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
         throw new Error(json.error || 'Gagal memproses pesanan.');
       }
 
+      clearCheckoutDraft(event.id);
+      saveLastOrderNumber(json.orderNumber);
       router.push(`/orders/${json.orderNumber}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Terjadi kesalahan. Coba lagi.');
@@ -157,11 +272,47 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
         >
-          <div className="text-center lg:text-left mb-6 sm:mb-8">
-            <h1 className="font-cinzel text-2xl sm:text-3xl font-bold text-content tracking-tight">
-              Pesan Tiket
-            </h1>
-            <p className="text-content-subtle text-sm mt-1">{event.title}</p>
+          <div className="text-center lg:text-left mb-6 sm:mb-8 space-y-4">
+            <div>
+              <h1 className="font-cinzel text-2xl sm:text-3xl font-bold text-content tracking-tight">
+                Pesan Tiket
+              </h1>
+              <p className="text-content-subtle text-sm mt-1">{event.title}</p>
+            </div>
+
+            {/* Indikator Alur Bertahap Satu Halaman */}
+            <ol
+              aria-label="Tahapan pemesanan tiket"
+              className="grid grid-cols-3 gap-2 text-xs"
+            >
+              {[
+                { num: 1, label: 'Pilih Tiket', done: totalTickets > 0 },
+                {
+                  num: 2,
+                  label: 'Data Pembeli',
+                  done: Boolean(buyerName.trim() && buyerPhone.trim()),
+                },
+                {
+                  num: 3,
+                  label: totalAmount === 0 && totalTickets > 0 ? 'Konfirmasi' : 'Pembayaran',
+                  done: totalTickets > 0 && Boolean(buyerName.trim() && buyerPhone.trim()),
+                },
+              ].map((step) => (
+                <li
+                  key={step.num}
+                  className={`flex items-center justify-center lg:justify-start gap-2 rounded-compact border px-2.5 py-2 transition-colors ${
+                    step.done
+                      ? 'border-success-border bg-success-soft text-success'
+                      : 'border-line-subtle bg-glass-subtle text-content-muted'
+                  }`}
+                >
+                  <span className="inline-flex size-5 items-center justify-center rounded-full border border-current text-[11px] font-bold shrink-0">
+                    {step.num}
+                  </span>
+                  <span className="truncate font-medium">{step.label}</span>
+                </li>
+              ))}
+            </ol>
           </div>
 
           <form
@@ -262,11 +413,22 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
                   <input
                     type="text"
                     value={buyerName}
-                    onChange={e => setBuyerName(e.target.value)}
+                    onChange={e => handleBuyerNameChange(e.target.value)}
                     placeholder="Masukkan nama lengkap"
                     className="w-full px-3.5 py-2.5 rounded-compact mac-control-surface text-sm text-content placeholder:text-content-subtle focus:outline-none focus:border-line-strong transition-colors"
                     required
                   />
+                  {totalTickets > 0 && (
+                    <label className="mt-2.5 inline-flex items-center gap-2 text-xs text-content-secondary cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={sameAsBuyer}
+                        onChange={(e) => handleToggleSameAsBuyer(e.target.checked)}
+                        className="size-4 rounded border-line-strong accent-primary cursor-pointer"
+                      />
+                      <span>Sama dengan data pemesan (salin ke peserta tiket pertama)</span>
+                    </label>
+                  )}
                 </div>
                 <div>
                   <label className="text-xs text-content-subtle mb-1 block">Nomor WhatsApp *</label>

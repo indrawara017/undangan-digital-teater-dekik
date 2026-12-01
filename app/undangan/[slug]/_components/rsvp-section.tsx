@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import { ScriptTypewriterHeader } from '@/app/components/ScriptTypewriterHeader';
 import { QRCodeSVG } from 'qrcode.react';
@@ -42,6 +43,22 @@ export function RsvpSection({
   isPreview, rsvpStatus, isChangingRsvp, setIsChangingRsvp, 
   isCheckedIn, guest, eventData, invitation, handleRSVP, isUpdating 
 }: RsvpSectionProps) {
+  const qrCardRef = useRef<HTMLDivElement>(null);
+  const justConfirmedRef = useRef(false);
+
+  const handleQuickRsvp = (status: 'attending' | 'declined') => {
+    if (status === 'attending') {
+      justConfirmedRef.current = true;
+    }
+    handleRSVP(status);
+  };
+
+  useEffect(() => {
+    if (rsvpStatus === 'attending' && !isChangingRsvp && justConfirmedRef.current) {
+      justConfirmedRef.current = false;
+      qrCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [rsvpStatus, isChangingRsvp]);
 
   // PREVIEW MODE
   if (isPreview) {
@@ -97,14 +114,13 @@ export function RsvpSection({
         <AnimatePresence mode="wait">
           {rsvpStatus === 'attending' && !isChangingRsvp ? (
             /* ULTRA MINIMALIST DIGITAL PASS CARD */
-            <motion.div 
+            <motion.div
+              ref={qrCardRef}
               key="e-ticket-card"
-              initial={{ opacity: 0, y: 24, scale: 0.93 }}
-              whileInView={{ opacity: 1, y: 0, scale: [0.93, 1.03, 1] }}
-              viewport={{ once: false, amount: 0.3 }}
-              exit={{ opacity: 0, y: -20, scale: 0.96 }}
-              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -3, transition: { duration: 0.3 } }}
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
               className="mac-glass-elevated rounded-window p-5 sm:p-7 space-y-4 shadow-elevated relative overflow-hidden text-center max-w-sm mx-auto"
             >
               <div className="absolute -top-12 -right-12 w-40 h-40 rounded-pill bg-success-soft blur-3xl pointer-events-none" />
@@ -127,12 +143,11 @@ export function RsvpSection({
                 </h3>
               </div>
 
-              <motion.div 
-                initial={{ scale: 0.9, opacity: 0 }}
-                whileInView={{ scale: [0.9, 1.05, 1], opacity: 1 }}
-                viewport={{ once: false, amount: 0.4 }}
-                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
-                className="aspect-square w-full max-w-[240px] sm:max-w-[260px] mx-auto p-4 bg-[var(--app-qr-bg)] rounded-panel shadow-elevated my-3 flex flex-col items-center justify-center"
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className="aspect-square w-full max-w-[260px] mx-auto p-4 bg-[var(--app-qr-bg)] rounded-panel shadow-elevated my-3 flex flex-col items-center justify-center"
               >
                 <QRCodeSVG 
                   value={invitation.signed_qr_token || JSON.stringify({ invId: invitation.id, guestId: guest.id })} 
@@ -207,22 +222,24 @@ export function RsvpSection({
               transition={{ duration: 0.4 }}
               className="p-8 mac-glass rounded-control space-y-6"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
-                  onClick={() => handleRSVP('attending')}
+                  type="button"
+                  onClick={() => handleQuickRsvp('attending')}
                   disabled={isUpdating}
-                  className="px-6 py-4 border border-success-border text-success hover:bg-success-soft disabled:opacity-50 transition-colors rounded-compact uppercase tracking-wider text-xs font-medium relative group overflow-hidden"
+                  className="min-h-11 px-6 py-3.5 border border-success-border text-success hover:bg-success-soft disabled:opacity-50 transition-colors rounded-compact uppercase tracking-wider text-xs font-semibold relative group overflow-hidden cursor-pointer"
                 >
-                  <div className="absolute inset-0 bg-success-soft translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-                  <span className="relative z-10">{isUpdating ? 'Memproses...' : 'Saya Akan Hadir'}</span>
+                  <div className="absolute inset-0 bg-success-soft translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out" />
+                  <span className="relative z-10">{isUpdating ? 'Menyimpan...' : 'Saya Akan Hadir'}</span>
                 </button>
                 <button
-                  onClick={() => handleRSVP('declined')}
+                  type="button"
+                  onClick={() => handleQuickRsvp('declined')}
                   disabled={isUpdating}
-                  className="px-6 py-4 border border-danger-border text-danger hover:bg-danger-soft disabled:opacity-50 transition-colors rounded-compact uppercase tracking-wider text-xs font-medium relative group overflow-hidden"
+                  className="min-h-11 px-6 py-3.5 border border-danger-border text-danger hover:bg-danger-soft disabled:opacity-50 transition-colors rounded-compact uppercase tracking-wider text-xs font-semibold relative group overflow-hidden cursor-pointer"
                 >
-                  <div className="absolute inset-0 bg-danger-soft translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-                  <span className="relative z-10">{isUpdating ? 'Memproses...' : 'Maaf, Tidak Hadir'}</span>
+                  <div className="absolute inset-0 bg-danger-soft translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out" />
+                  <span className="relative z-10">{isUpdating ? 'Menyimpan...' : 'Maaf, Tidak Hadir'}</span>
                 </button>
               </div>
               {rsvpStatus && (
