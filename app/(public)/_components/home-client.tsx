@@ -808,7 +808,7 @@ export function HomeClient({
                 Panggung adalah <span className="font-sans italic">Rumah Kami</span>
               </h2>
               <p className="mt-5 text-sm sm:text-base text-stage-sand/85 leading-relaxed max-w-md">
-                Laboratorium kreatif Seni Drama SMA Negeri 1 Kraksaan yang menumbuhkan seni peran,
+                Laboratorium kreatif Teater Dekik SMA Negeri 1 Kraksaan yang menumbuhkan seni peran,
                 sastra, tata panggung, dan kepekaan sosial — merawat budaya lewat riset masyarakat
                 serta pementasan naskah.
               </p>

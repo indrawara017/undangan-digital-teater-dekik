@@ -124,7 +124,7 @@ export function TentangClient({
       <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-14 sm:pb-20 px-4 sm:px-8 border-b border-stage-noir-line">
         <div className="max-w-5xl mx-auto">
           <p className="text-micro font-mono tracking-[0.24em] text-primary uppercase mb-4">
-            Seni Drama · SMA Negeri 1 Kraksaan · Berdiri 18 Juli 2010
+            Teater Dekik · SMA Negeri 1 Kraksaan · Berdiri 18 Juli 2010
           </p>
           <h1 className="text-[clamp(2rem,5.5vw,3.75rem)] font-extrabold uppercase tracking-tight leading-[0.95]">
             Teater{' '}

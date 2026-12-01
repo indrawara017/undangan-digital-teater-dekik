@@ -2,10 +2,10 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Teater Dekik — SMA Negeri 1 Kraksaan',
+    name: 'Teater Dekik',
     short_name: 'Teater Dekik',
     description:
-      'Portal resmi Seni Drama Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): laboratorium kreatif seni peran, sastra, tata panggung, jadwal pementasan, dan e-tiket.',
+      'Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 18 Juli 2010. Lihat jadwal pementasan, pesan tiket, galeri, merchandise, dan arsip naskah.',
     start_url: '/',
     display: 'standalone',
     background_color: '#000000',

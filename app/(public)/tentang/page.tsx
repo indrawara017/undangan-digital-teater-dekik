@@ -11,7 +11,7 @@ export const revalidate = 60;
 export const metadata = {
   title: 'Tentang Kami — Teater Dekik',
   description:
-    'Profil resmi Teater Dekik (Seni Drama SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): semboyan Bersatu, Bersama dan Terus Berkarya, visi & misi, bidang pembelajaran, kegiatan utama, linimasa sejarah, serta keturunan anggota.',
+    'Teater Dekik SMA Negeri 1 Kraksaan sejak 18 Juli 2010: semboyan Bersatu, Bersama dan Terus Berkarya, visi & misi, ruang latihan, kegiatan utama, babak perjalanan, serta keturunan anggota.',
   alternates: { canonical: '/tentang' },
 };
 

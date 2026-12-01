@@ -59,16 +59,16 @@ const googleSiteVerification = getGoogleSiteVerification();
 const author = "Indra Wardana";
 const siteName = "Teater Dekik";
 
-// Judul ≤ ~55 karakter agar tidak terpotong di Google
-const title = "Teater Dekik — Seni Drama SMA Negeri 1 Kraksaan";
+// Judul langsung "Teater Dekik" agar bersih dan tidak terpotong di Google
+const title = "Teater Dekik";
 
-// Deskripsi ≤ ~155 karakter, kata kunci utama di depan
+// Deskripsi ≤ ~155 karakter, langsung menjelaskan Teater Dekik
 const description =
-  "Teater Dekik SMA Negeri 1 Kraksaan (sejak 2010): jadwal pementasan, tiket, galeri, dan arsip naskah. Bersatu, Bersama dan Terus Berkarya.";
+  "Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 2010. Lihat jadwal pementasan, pesan tiket, galeri, merchandise, dan arsip naskah.";
 
-// Versi lebih panjang khusus untuk kartu share (OG/Twitter)
+// Versi kartu share (OG/Twitter)
 const socialDescription =
-  "Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): laboratorium kreatif seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise.";
+  "Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 2010 — wadah seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -77,7 +77,6 @@ export const metadata: Metadata = {
   applicationName: siteName,
   keywords: [
     "Teater Dekik",
-    "Seni Drama Teater Dekik",
     "teaterdekik.studio",
     "Teater Dekik SMA Negeri 1 Kraksaan",
     "Ekstrakurikuler Teater SMAN 1 Kraksaan",
