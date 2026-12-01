@@ -1,21 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import Image from 'next/image';
-import { Loader2, UploadCloud } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { parseSponsorDisplayName } from '@/lib/assets';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import { getSponsorPublicUrl, saveSponsorAsset } from '@/lib/sponsor-storage';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { AdminFormModal, ImageCropField } from '@/app/admin/_components';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -42,16 +32,15 @@ function SponsorFormInner({
   onSaved,
 }: Omit<SponsorFormModalProps, 'open'>) {
   const [sponsorNameInput, setSponsorNameInput] = useState(() =>
-    editingFileName ? parseSponsorDisplayName(editingFileName) : ''
+    editingFileName ? parseSponsorDisplayName(editingFileName) : '',
   );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(() =>
     editingFileName
       ? getSponsorPublicUrl(storagePrefix, editingFileName, cacheBust)
-      : null
+      : null,
   );
   const [saving, setSaving] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleClose = () => {
     if (saving) return;
@@ -90,98 +79,48 @@ function SponsorFormInner({
   };
 
   return (
-    <Dialog open onOpenChange={(nextOpen) => !nextOpen && handleClose()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-sm">
-        <DialogHeader centered>
-          <DialogTitle>
-            {editingFileName ? 'Edit Sponsor' : 'Tambah Sponsor'}
-          </DialogTitle>
-        </DialogHeader>
+    <AdminFormModal
+      open
+      onClose={handleClose}
+      title={editingFileName ? 'Edit Sponsor' : 'Tambah Sponsor'}
+      onSubmit={handleSubmit}
+      saving={saving}
+      submitDisabled={!sponsorNameInput.trim() || (!editingFileName && !selectedFile)}
+      contentClassName="sm:max-w-sm"
+    >
+      <ImageCropField
+        id="sponsor-file"
+        label="Logo Sponsor"
+        ariaLabel="Unggah logo sponsor"
+        ratio="1:1"
+        accept="image/png, image/jpeg, image/svg+xml, image/webp"
+        previewUrl={previewUrl}
+        previewAlt="Preview logo sponsor"
+        previewFit="contain"
+        helperText={selectedFile ? selectedFile.name : 'Ketuk bingkai untuk unggah'}
+        onFileChange={(e) => {
+          const file = e.target.files?.[0] || null;
+          if (file) {
+            revokePreviewBlob(previewUrl);
+            setSelectedFile(file);
+            setPreviewUrl(URL.createObjectURL(file));
+          }
+        }}
+      />
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
-          <DialogBody className="space-y-4">
-            <div className="flex flex-col items-center gap-2">
-              <Label htmlFor="sponsor-file">Logo Sponsor</Label>
-              <div className="relative size-24 aspect-square overflow-hidden rounded-xl border border-dashed border-border bg-muted/30 flex items-center justify-center transition-colors hover:border-primary/60 group">
-                <input
-                  ref={fileInputRef}
-                  id="sponsor-file"
-                  type="file"
-                  accept="image/png, image/jpeg, image/svg+xml, image/webp"
-                  aria-label="Unggah logo sponsor"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    if (file) {
-                      revokePreviewBlob(previewUrl);
-                      setSelectedFile(file);
-                      setPreviewUrl(URL.createObjectURL(file));
-                    }
-                  }}
-                  className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
-                />
-                {previewUrl ? (
-                  <Image
-                    src={previewUrl}
-                    alt="Preview logo sponsor"
-                    width={96}
-                    height={96}
-                    unoptimized
-                    className="h-full w-full object-contain p-2"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center gap-1 p-2 text-center">
-                    <UploadCloud className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
-                  </div>
-                )}
-              </div>
-              <span className="text-xs text-muted-foreground text-center truncate max-w-full">
-                {selectedFile ? selectedFile.name : 'Ketuk bingkai untuk unggah'}
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sponsor-name">Nama Instansi / Mitra</Label>
-              <Input
-                id="sponsor-name"
-                type="text"
-                placeholder="Masukkan nama sponsor"
-                value={sponsorNameInput}
-                onChange={(e) => setSponsorNameInput(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-          </DialogBody>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={saving}
-              className="cursor-pointer"
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                saving ||
-                !sponsorNameInput.trim() ||
-                (!editingFileName && !selectedFile)
-              }
-              className="cursor-pointer"
-            >
-              {saving && <Loader2 className="animate-spin" />}
-              <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <div className="space-y-1.5">
+        <Label htmlFor="sponsor-name">Nama Instansi / Mitra</Label>
+        <Input
+          id="sponsor-name"
+          type="text"
+          placeholder="Masukkan nama sponsor"
+          value={sponsorNameInput}
+          onChange={(e) => setSponsorNameInput(e.target.value)}
+          required
+          autoFocus
+        />
+      </div>
+    </AdminFormModal>
   );
 }
 
@@ -194,9 +133,10 @@ export function SponsorFormModal({
   onSaved,
 }: SponsorFormModalProps) {
   if (!open) return null;
+
   return (
     <SponsorFormInner
-      key={`${storagePrefix}:${editingFileName ?? 'new'}:${cacheBust}`}
+      key={`${storagePrefix}::${editingFileName ?? 'new'}`}
       storagePrefix={storagePrefix}
       editingFileName={editingFileName}
       cacheBust={cacheBust}

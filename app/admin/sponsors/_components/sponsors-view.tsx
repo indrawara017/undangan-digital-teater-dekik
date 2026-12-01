@@ -34,18 +34,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
+  AdminDataTable,
   AdminEmptyState,
   AdminSearchInput,
   AdminStatStrip,
   ConfirmAlertDialog,
+  type AdminDataColumn,
 } from '@/app/admin/_components';
 import { SponsorFormModal } from '@/app/admin/_components/sponsor-form-modal';
 
@@ -206,155 +200,86 @@ export function SponsorsAdminView() {
       </div>
 
       <Card className="overflow-hidden py-0">
-        {loading ? (
-          <p className="p-8 text-xs text-muted-foreground text-center">
-            Memuat daftar sponsor...
-          </p>
-        ) : filteredItems.length === 0 ? (
-          <div className="p-4 sm:p-6">
-            <AdminEmptyState
-              icon={searchQuery ? Search : Handshake}
-              title={searchQuery ? 'Sponsor Tidak Ditemukan' : 'Belum Ada Sponsor'}
-              description={
-                searchQuery
-                  ? `Tidak ada sponsor yang cocok dengan "${searchQuery}".`
-                  : scope === 'global'
-                    ? 'Tambahkan logo sponsor utama untuk ditampilkan pada sponsor berjalan di beranda.'
-                    : `Tambahkan logo sponsor untuk pementasan ${selectedEventTitle}.`
-              }
-              actionLabel={searchQuery ? 'Reset Pencarian' : 'Tambah Sponsor'}
-              onAction={searchQuery ? () => setSearchQuery('') : openAddModal}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="hidden md:block">
-              <Table>
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead className="px-5 w-20 text-micro uppercase tracking-wider">
-                      Logo
-                    </TableHead>
-                    <TableHead className="px-5 text-micro uppercase tracking-wider">
-                      Nama Sponsor / Mitra
-                    </TableHead>
-                    <TableHead className="px-5 w-52 text-micro uppercase tracking-wider">
-                      Cakupan
-                    </TableHead>
-                    <TableHead className="px-5 w-32 text-right text-micro uppercase tracking-wider">
-                      Aksi
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredItems.map((item) => {
-                    const displayName = parseSponsorDisplayName(item.name);
-                    const publicUrl = getSponsorPublicUrl(
-                      storagePrefix,
-                      item.name,
-                      cacheBust
-                    );
-
-                    return (
-                      <TableRow key={item.name}>
-                        <TableCell className="px-5 py-3.5">
-                          <div className="size-10 rounded-md bg-background border p-1 flex items-center justify-center">
-                            <Image
-                              src={publicUrl}
-                              alt={displayName}
-                              width={40}
-                              height={40}
-                              unoptimized
-                              className="h-full w-full object-contain"
-                            />
-                          </div>
-                        </TableCell>
-                        <TableCell className="px-5 py-3.5 font-medium text-foreground">
-                          {displayName}
-                        </TableCell>
-                        <TableCell className="px-5 py-3.5">
-                          <Badge variant={scope === 'global' ? 'secondary' : 'outline'}>
-                            {selectedEventTitle}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="px-5 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon-sm"
-                              onClick={() => openEditModal(item.name)}
-                              aria-label={`Ubah sponsor ${displayName}`}
-                              title="Ubah Sponsor"
-                              className="cursor-pointer"
-                            >
-                              <Edit2 />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="icon-sm"
-                              onClick={() => setPendingDeleteName(item.name)}
-                              aria-label={`Hapus sponsor ${displayName}`}
-                              title="Hapus Sponsor"
-                              className="cursor-pointer"
-                            >
-                              <Trash2 />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+        <AdminDataTable
+          data={filteredItems}
+          loading={loading}
+          loadingText="Memuat daftar sponsor..."
+          keyExtractor={(item) => item.name}
+          emptyState={
+            <div className="p-4 sm:p-6">
+              <AdminEmptyState
+                icon={searchQuery ? Search : Handshake}
+                title={searchQuery ? 'Sponsor Tidak Ditemukan' : 'Belum Ada Sponsor'}
+                description={
+                  searchQuery
+                    ? `Tidak ada sponsor yang cocok dengan "${searchQuery}".`
+                    : scope === 'global'
+                      ? 'Tambahkan logo sponsor utama untuk ditampilkan pada sponsor berjalan di beranda.'
+                      : `Tambahkan logo sponsor untuk pementasan ${selectedEventTitle}.`
+                }
+                actionLabel={searchQuery ? 'Reset Pencarian' : 'Tambah Sponsor'}
+                onAction={searchQuery ? () => setSearchQuery('') : openAddModal}
+              />
             </div>
-
-            <div className="md:hidden divide-y">
-              {filteredItems.map((item) => {
-                const displayName = parseSponsorDisplayName(item.name);
-                const publicUrl = getSponsorPublicUrl(
-                  storagePrefix,
-                  item.name,
-                  cacheBust
-                );
-
-                return (
-                  <div
-                    key={item.name}
-                    className="p-4 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="size-10 rounded-md bg-background border p-1 flex items-center justify-center shrink-0">
-                        <Image
-                          src={publicUrl}
-                          alt={displayName}
-                          width={40}
-                          height={40}
-                          unoptimized
-                          className="h-full w-full object-contain"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground truncate">
-                          {displayName}
-                        </p>
-                        <Badge
-                          variant={scope === 'global' ? 'secondary' : 'outline'}
-                          className="mt-1 text-[11px]"
-                        >
-                          {selectedEventTitle}
-                        </Badge>
-                      </div>
+          }
+          columns={
+            [
+              {
+                id: 'logo',
+                header: 'Logo',
+                headClassName: 'px-5 w-20',
+                cellClassName: 'px-5 py-3.5',
+                cell: (item) => {
+                  const displayName = parseSponsorDisplayName(item.name);
+                  const publicUrl = getSponsorPublicUrl(storagePrefix, item.name, cacheBust);
+                  return (
+                    <div className="size-10 rounded-md bg-background border p-1 flex items-center justify-center">
+                      <Image
+                        src={publicUrl}
+                        alt={displayName}
+                        width={40}
+                        height={40}
+                        unoptimized
+                        className="h-full w-full object-contain"
+                      />
                     </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
+                  );
+                },
+              },
+              {
+                id: 'name',
+                header: 'Nama Sponsor / Mitra',
+                headClassName: 'px-5',
+                cellClassName: 'px-5 py-3.5 font-medium text-foreground',
+                cell: (item) => parseSponsorDisplayName(item.name),
+              },
+              {
+                id: 'scope',
+                header: 'Cakupan',
+                headClassName: 'px-5 w-52',
+                cellClassName: 'px-5 py-3.5',
+                cell: () => (
+                  <Badge variant={scope === 'global' ? 'secondary' : 'outline'}>
+                    {selectedEventTitle}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'actions',
+                header: 'Aksi',
+                headClassName: 'px-5 w-32 text-right',
+                cellClassName: 'px-5 py-3.5 text-right',
+                cell: (item) => {
+                  const displayName = parseSponsorDisplayName(item.name);
+                  return (
+                    <div className="flex items-center justify-end gap-1.5">
                       <Button
                         type="button"
                         variant="outline"
                         size="icon-sm"
                         onClick={() => openEditModal(item.name)}
                         aria-label={`Ubah sponsor ${displayName}`}
+                        title="Ubah Sponsor"
                         className="cursor-pointer"
                       >
                         <Edit2 />
@@ -365,17 +290,72 @@ export function SponsorsAdminView() {
                         size="icon-sm"
                         onClick={() => setPendingDeleteName(item.name)}
                         aria-label={`Hapus sponsor ${displayName}`}
+                        title="Hapus Sponsor"
                         className="cursor-pointer"
                       >
                         <Trash2 />
                       </Button>
                     </div>
+                  );
+                },
+              },
+            ] satisfies AdminDataColumn<StorageFileItem>[]
+          }
+          renderMobileCard={(item) => {
+            const displayName = parseSponsorDisplayName(item.name);
+            const publicUrl = getSponsorPublicUrl(storagePrefix, item.name, cacheBust);
+            return (
+              <div className="p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-10 rounded-md bg-background border p-1 flex items-center justify-center shrink-0">
+                    <Image
+                      src={publicUrl}
+                      alt={displayName}
+                      width={40}
+                      height={40}
+                      unoptimized
+                      className="h-full w-full object-contain"
+                    />
                   </div>
-                );
-              })}
-            </div>
-          </>
-        )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {displayName}
+                    </p>
+                    <Badge
+                      variant={scope === 'global' ? 'secondary' : 'outline'}
+                      className="mt-1 text-[11px]"
+                    >
+                      {selectedEventTitle}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => openEditModal(item.name)}
+                    aria-label={`Ubah sponsor ${displayName}`}
+                    className="cursor-pointer"
+                  >
+                    <Edit2 />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon-sm"
+                    onClick={() => setPendingDeleteName(item.name)}
+                    aria-label={`Hapus sponsor ${displayName}`}
+                    className="cursor-pointer"
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </div>
+            );
+          }}
+        />
       </Card>
 
       <SponsorFormModal
