@@ -18,7 +18,7 @@ export default function GlobalError({
 
   return (
     <html lang="id" className="dark">
-      <body className="min-h-screen bg-page text-content flex items-center justify-center p-6 font-sans antialiased">
+      <body className="min-h-dvh bg-page text-content flex items-center justify-center p-6 font-sans antialiased">
         <div className="mac-glass-elevated max-w-md w-full rounded-window p-7 sm:p-8 text-center space-y-5 shadow-elevated">
           <div className="w-12 h-12 rounded-panel bg-danger-soft border border-danger-border text-danger flex items-center justify-center mx-auto">
             <AlertTriangle className="w-6 h-6" />

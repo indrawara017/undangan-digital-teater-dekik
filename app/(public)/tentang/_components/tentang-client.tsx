@@ -117,7 +117,7 @@ export function TentangClient({
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       {/* Noir Hero Statement */}
       <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-14 sm:pb-20 px-4 sm:px-8 border-b border-stage-noir-line">
         <div className="max-w-5xl mx-auto">
@@ -285,12 +285,12 @@ export function TentangClient({
                   >
                     {item.year}
                   </span>
-                  <div className="flex items-start gap-4 min-w-0">
+                  <div className="flex flex-col sm:flex-row items-start gap-4 min-w-0">
                     {posterUrl && (
                       <Link
                         href={eventHref || '/events'}
                         aria-label={`Poster ${item.title}`}
-                        className="relative w-16 sm:w-20 aspect-[9/16] shrink-0 overflow-hidden border border-paper-line bg-stage-noir/10 hover:opacity-90 transition-opacity"
+                        className="relative w-24 sm:w-20 aspect-[9/16] shrink-0 overflow-hidden border border-paper-line bg-stage-noir/10 hover:opacity-90 transition-opacity"
                       >
                         <OptimizedImage
                           src={posterUrl}

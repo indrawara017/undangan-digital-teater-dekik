@@ -9,7 +9,7 @@ export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-page text-content flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans selection:bg-primary-soft selection:text-primary-content">
+    <div className="min-h-dvh bg-page text-content flex flex-col items-center justify-center p-6 relative overflow-x-clip overflow-y-hidden font-sans selection:bg-primary-soft selection:text-primary-content">
       {/* Background Theater Spotlight & Glow Effects */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary-soft rounded-pill blur-[120px] pointer-events-none" />
       <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-[350px] h-[350px] bg-danger-soft rounded-pill blur-[100px] pointer-events-none" />

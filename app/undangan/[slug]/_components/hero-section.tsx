@@ -44,7 +44,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, formatIndonesianDate }: HeroSectionProps) {
   return (
-    <main className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center">
+    <main className="relative min-h-dvh w-full overflow-hidden flex flex-col items-center justify-center">
       {/* HERO BACKGROUND IMAGE */}
       <div className="absolute inset-0 z-0">
         <motion.div 

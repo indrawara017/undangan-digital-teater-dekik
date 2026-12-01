@@ -37,7 +37,7 @@ export function OrderLookupForm({
   };
 
   return (
-    <div className="min-h-screen pt-24 sm:pt-28 pb-16">
+    <div className="min-h-dvh pt-24 sm:pt-28 pb-16">
       <div className="max-w-lg mx-auto px-4 sm:px-6">
         <header className="text-center mb-8 sm:mb-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill border border-primary-border bg-primary-soft text-primary-content text-micro font-medium uppercase tracking-widest mb-4">

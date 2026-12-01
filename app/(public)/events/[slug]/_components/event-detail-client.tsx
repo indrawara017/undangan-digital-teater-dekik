@@ -107,7 +107,7 @@ export function EventDetailClient({
   const marqueeText = `${event.title.toUpperCase()} · ${event.location ? event.location.toUpperCase() : 'TEATER DEKIK'} · `;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       {/* Silo /show Top Hero Banner */}
       <section className="relative bg-stage-noir text-stage-noir-ink pt-24 sm:pt-32 pb-12 sm:pb-16 px-4 sm:px-8 overflow-hidden border-b border-stage-noir-line">
         {posterUrl && !imgError && (

@@ -93,7 +93,7 @@ export default async function GuestPage({ params, searchParams }: Props) {
   if (slug === 'preview') {
     if (!eventIdParam) {
       return (
-        <div className="min-h-screen bg-page text-content flex items-center justify-center p-6">
+        <div className="min-h-dvh bg-page text-content flex items-center justify-center p-6">
           <p className="text-danger font-cormorant text-2xl tracking-widest">
             PARAMETER EVENT TIDAK DITEMUKAN
           </p>
@@ -111,7 +111,7 @@ export default async function GuestPage({ params, searchParams }: Props) {
 
     if (!eventData) {
       return (
-        <div className="min-h-screen bg-page text-content flex items-center justify-center p-6">
+        <div className="min-h-dvh bg-page text-content flex items-center justify-center p-6">
           <p className="text-danger font-cormorant text-2xl tracking-widest">
             EVENT TIDAK DITEMUKAN
           </p>

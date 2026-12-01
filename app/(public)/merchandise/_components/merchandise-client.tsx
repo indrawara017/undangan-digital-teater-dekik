@@ -79,7 +79,7 @@ export function MerchandiseClient({
     selectedCategory === 'Semua' && selectedEventId === 'all' && bestProducts.length > 0;
 
   return (
-    <div className="min-h-screen overflow-x-hidden">
+    <div className="min-h-dvh overflow-x-clip">
       {/* Dark Anchor Header */}
       <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-12 sm:pb-16 px-4 sm:px-8 border-b border-stage-noir-line">
         <div className="max-w-6xl mx-auto">

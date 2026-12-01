@@ -89,7 +89,7 @@ export function FAQClient({ config }: FAQClientProps) {
   const emailAddr = config?.email || 'teaterdekik@gmail.com';
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-12 sm:pb-16 px-4 sm:px-8 border-b border-stage-noir-line">
         <div className="max-w-4xl mx-auto">
           <p className="text-micro font-mono tracking-[0.24em] text-primary uppercase mb-3">

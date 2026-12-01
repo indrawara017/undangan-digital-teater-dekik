@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { OptimizedImage } from '@/components/ui/optimized-image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronLeft, ExternalLink, MessageCircle, Minus, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { getMerchandiseImageUrl } from '@/lib/assets';
 import {
@@ -64,6 +64,25 @@ export function MerchandiseDetailClient({
   };
   const [quantity, setQuantity] = useState(1);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
+  const totalEstimatedPrice = product.price * quantity;
+
+  const handleGalleryTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleGalleryTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null || images.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) < 40) return;
+    if (delta < 0) {
+      setSelectedImage((prev) => (prev + 1) % images.length);
+    } else {
+      setSelectedImage((prev) => (prev - 1 + images.length) % images.length);
+    }
+  };
 
   const trimmedDescription = product.description?.trim() ?? '';
   const shouldCollapseDescription =
@@ -100,7 +119,7 @@ export function MerchandiseDetailClient({
   const orderUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-24 lg:pb-16">
+    <div className="min-h-dvh max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-32 lg:pb-16">
       <Link
         href="/merchandise"
         className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-content-muted hover:text-primary mb-6 sm:mb-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -109,12 +128,16 @@ export function MerchandiseDetailClient({
         Kembali ke katalog
       </Link>
 
-      <div className="grid lg:grid-cols-[minmax(0,540px)_minmax(340px,420px)] justify-center gap-7 sm:gap-8 lg:gap-10">
+      <div className="grid lg:grid-cols-[minmax(0,560px)_minmax(340px,420px)] justify-center gap-7 sm:gap-8 lg:gap-10">
         <section
           aria-label="Galeri produk"
-          className="w-full max-w-md sm:max-w-lg lg:max-w-[540px] mx-auto lg:mx-0"
+          className="w-full max-w-md sm:max-w-lg lg:max-w-[560px] mx-auto lg:mx-0 flex flex-col lg:flex-row-reverse lg:items-start gap-3 sm:gap-4"
         >
-          <div className="relative aspect-square rounded-sharp overflow-hidden bg-stage-noir border border-stage-noir-line">
+          <div
+            onTouchStart={handleGalleryTouchStart}
+            onTouchEnd={handleGalleryTouchEnd}
+            className="relative flex-1 w-full aspect-square rounded-sharp overflow-hidden bg-stage-noir border border-stage-noir-line touch-pan-y"
+          >
             <OptimizedImage
               src={getMerchandiseImageUrl(images[selectedImage])}
               alt={product.name}
@@ -123,11 +146,24 @@ export function MerchandiseDetailClient({
               sizes="(max-width: 640px) 100vw, 540px"
               className="object-cover"
             />
+            {images.length > 1 && (
+              <div className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-1.5 lg:hidden">
+                {images.map((_, index) => (
+                  <span
+                    key={index}
+                    aria-hidden="true"
+                    className={`h-1.5 rounded-full transition-all ${
+                      selectedImage === index ? 'w-5 bg-primary' : 'w-1.5 bg-white/50'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           {images.length > 1 && (
             <div
-              className="flex gap-2 sm:gap-3 mt-3 sm:mt-4 overflow-x-auto pb-1"
+              className="flex lg:flex-col gap-2 sm:gap-2.5 overflow-x-auto lg:overflow-y-auto lg:max-h-[460px] pb-1 lg:pb-0 lg:w-20 shrink-0"
               aria-label="Pilih foto produk"
             >
               {images.map((image, index) => (
@@ -290,7 +326,13 @@ export function MerchandiseDetailClient({
             </div>
           </div>
 
-          <div className="mt-4 sm:mt-5">
+          <div className="mt-4 sm:mt-5 space-y-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-content-muted">Total Estimasi</span>
+              <span className="font-mono font-bold text-base text-content tabular-nums">
+                {formatMerchandisePrice(totalEstimatedPrice)}
+              </span>
+            </div>
             {product.stock <= 0 ? (
               <p className="w-full py-3 sm:py-3.5 rounded-control bg-surface-raised border border-line text-content-subtle text-sm font-bold text-center">
                 Stok habis
@@ -300,7 +342,7 @@ export function MerchandiseDetailClient({
                 href={orderUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex justify-center items-center gap-2 w-full py-3 sm:py-3.5 rounded-control bg-success-solid hover:opacity-90 text-content text-sm font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-success-border"
+                className="flex justify-center items-center gap-2 w-full min-h-11 py-3 sm:py-3.5 rounded-control bg-success-solid hover:opacity-90 text-content text-sm font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-success-border"
               >
                 <MessageCircle className="w-5 h-5" />
                 Pesan via WhatsApp
@@ -313,6 +355,34 @@ export function MerchandiseDetailClient({
             </p>
           </div>
         </section>
+      </div>
+
+      {/* Sticky Bottom WhatsApp Bar on Mobile */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 backdrop-blur-md px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+        <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] text-content-subtle">Total ({quantity} pcs)</p>
+            <p className="text-base font-bold font-mono text-content truncate tabular-nums">
+              {formatMerchandisePrice(totalEstimatedPrice)}
+            </p>
+          </div>
+          {product.stock <= 0 ? (
+            <span className="min-h-11 inline-flex items-center px-4 rounded-control bg-surface-raised border border-line text-content-subtle text-xs font-semibold shrink-0">
+              Stok habis
+            </span>
+          ) : (
+            <a
+              href={orderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Pesan WhatsApp sekarang"
+              className="min-h-11 inline-flex items-center justify-center gap-2 px-5 rounded-control bg-success-solid hover:opacity-90 text-content text-xs sm:text-sm font-bold shrink-0"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Pesan WhatsApp
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );

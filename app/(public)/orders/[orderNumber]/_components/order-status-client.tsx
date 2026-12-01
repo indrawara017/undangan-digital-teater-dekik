@@ -11,6 +11,7 @@ import {
   Loader2,
   Copy,
   Check,
+  Download,
   MessageCircle,
   ExternalLink,
 } from 'lucide-react';
@@ -161,8 +162,37 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleDownloadTicketQr = (ticketCode: string) => {
+    const svgEl = document.getElementById(`ticket-qr-${ticketCode}`);
+    if (!svgEl) return;
+    const svgData = new XMLSerializer().serializeToString(svgEl);
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new window.Image();
+    img.onload = () => {
+      const padding = 24;
+      const size = 280 + padding * 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, padding, padding, 280, 280);
+        const link = document.createElement('a');
+        link.download = `e-tiket-${ticketCode}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
+
   return (
-    <div className="min-h-screen pt-24 sm:pt-28 pb-16">
+    <div className="min-h-dvh pt-24 sm:pt-28 pb-16">
       <div className="max-w-2xl mx-auto px-4 sm:px-6">
         <Link
           href="/orders"
@@ -390,35 +420,54 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
               <h2 className="text-xs font-semibold text-content-secondary uppercase tracking-widest mb-4">
                 E-Tiket Anda
               </h2>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-5">
                 {tickets.map((ticket) => (
                   <div
                     key={ticket.id}
-                    className="mac-glass-subtle rounded-control p-4"
+                    className="mac-glass-subtle rounded-control p-5 flex flex-col items-center text-center gap-4"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="text-sm text-content font-medium">{ticket.attendee_name}</p>
-                        <p className="text-xs text-content-subtle mt-0.5">{ticket.ticket_tiers?.name}</p>
-                        <p className="text-nano text-content-subtle font-mono mt-1">{ticket.ticket_code}</p>
+                    <div className="w-full flex items-center justify-between gap-3 border-b border-line-subtle pb-3 text-left">
+                      <div className="min-w-0">
+                        <p className="text-sm text-content font-semibold truncate">
+                          {ticket.attendee_name}
+                        </p>
+                        <p className="text-xs text-content-subtle mt-0.5">
+                          {ticket.ticket_tiers?.name}
+                        </p>
                       </div>
-                      <div className="shrink-0 p-1.5 bg-[var(--app-qr-bg)] rounded-compact flex items-center justify-center shadow-control">
-                        <QRCodeSVG 
-                          value={ticket.signed_qr_token || JSON.stringify({
-                            ticket_code: ticket.ticket_code,
-                            qr_hash: ticket.qr_code_hash,
-                            id: ticket.id,
-                          })}
-                          size={64}
-                          bgColor="var(--app-qr-bg)"
-                          fgColor="var(--app-qr-fg)"
-                          level="M"
-                        />
-                      </div>
+                      <span className="text-nano text-content-subtle font-mono shrink-0">
+                        {ticket.ticket_code}
+                      </span>
                     </div>
+
+                    <div className="p-4 bg-white rounded-panel shadow-elevated inline-flex items-center justify-center">
+                      <QRCodeSVG
+                        id={`ticket-qr-${ticket.ticket_code}`}
+                        value={ticket.signed_qr_token || JSON.stringify({
+                          ticket_code: ticket.ticket_code,
+                          qr_hash: ticket.qr_code_hash,
+                          id: ticket.id,
+                        })}
+                        size={240}
+                        bgColor="#ffffff"
+                        fgColor="#000000"
+                        level="M"
+                        className="w-[240px] h-[240px] max-w-full"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadTicketQr(ticket.ticket_code)}
+                      className="inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-control mac-control-surface text-xs font-semibold text-content hover:border-line-strong transition-colors cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      Simpan Gambar QR
+                    </button>
+
                     {ticket.is_checked_in && (
-                      <div className="mt-2 text-xs text-success flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
+                      <div className="text-xs text-success flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                         Sudah check-in
                       </div>
                     )}

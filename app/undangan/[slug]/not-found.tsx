@@ -3,7 +3,7 @@ import { Home, Ticket } from 'lucide-react';
 
 export default function InvitationNotFound() {
   return (
-    <div className="min-h-screen bg-page text-content flex items-center justify-center p-6">
+    <div className="min-h-dvh bg-page text-content flex items-center justify-center p-6">
       <div className="w-full max-w-md mac-glass-elevated rounded-window p-6 sm:p-8 text-center border border-line">
         <p className="text-nano uppercase tracking-[0.25em] text-content-subtle mb-2">
           Teater Dekik

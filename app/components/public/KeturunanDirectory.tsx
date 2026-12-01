@@ -121,7 +121,7 @@ export function KeturunanDirectory({
 
         {availableGenerations.length > 0 && (
           <div
-            className="flex flex-wrap items-center gap-2 mb-8"
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 mb-8 sm:flex-wrap sm:overflow-visible sm:pb-0"
             role="group"
             aria-label="Pilih angkatan keturunan"
           >
@@ -137,7 +137,7 @@ export function KeturunanDirectory({
                   onClick={() => setUserSelectedGen(gen)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono uppercase tracking-[0.14em] border transition-colors cursor-pointer tabular-nums',
+                    'inline-flex items-center gap-1.5 min-h-11 sm:min-h-0 px-3.5 py-2 sm:py-1.5 text-xs font-mono uppercase tracking-[0.14em] border transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0',
                     isSelected
                       ? 'bg-stage-sand text-stage-forest border-stage-sand font-semibold'
                       : 'bg-transparent text-stage-sand/85 border-stage-sand/30 hover:border-stage-sand hover:text-stage-sand',

@@ -57,7 +57,7 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-stage-noir text-stage-noir-ink w-full max-w-full overflow-x-clip">
+    <div className="min-h-dvh flex flex-col bg-stage-noir text-stage-noir-ink w-full max-w-full overflow-x-clip">
       <Suspense fallback={<PublicNavbar ticketHref="/events" />}>
         <PublicNavbarSlot />
       </Suspense>

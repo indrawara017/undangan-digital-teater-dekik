@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { OptimizedImage } from '@/components/ui/optimized-image';
 
 const FloatingAudioPlayer = dynamic(
@@ -220,7 +220,7 @@ export default function GuestClient({
 
   if (!eventData && !loading) {
     return (
-      <div className="min-h-screen bg-page flex items-center justify-center text-content">
+      <div className="min-h-dvh bg-page flex items-center justify-center text-content">
         <p className="font-cormorant text-2xl text-danger tracking-widest">PEMENTASAN TIDAK DITEMUKAN</p>
       </div>
     );
@@ -356,7 +356,9 @@ export default function GuestClient({
   }
 
   return (
-    <div className="bg-page text-content min-h-screen selection:bg-primary-soft relative">
+    <MotionConfig reducedMotion="user">
+    <div className="bg-stage-noir text-content min-h-dvh selection:bg-primary-soft relative overflow-x-clip">
+      <div className="relative mx-auto w-full max-w-[480px] min-h-dvh bg-page md:border-x md:border-line-subtle md:shadow-elevated">
       
       {wantsMusic && (
         <FloatingAudioPlayer 
@@ -475,6 +477,8 @@ export default function GuestClient({
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
+    </MotionConfig>
   );
 }

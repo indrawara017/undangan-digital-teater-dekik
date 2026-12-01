@@ -221,7 +221,7 @@ export function AuthForm({
   }
 
   return (
-    <div className="min-h-screen bg-page flex flex-col items-center justify-center p-6 font-sans text-content relative overflow-hidden">
+    <div className="min-h-dvh bg-page flex flex-col items-center justify-center p-6 font-sans text-content relative overflow-x-clip overflow-y-hidden">
       <div className="absolute inset-0 z-0 pointer-events-none">
         <div className="absolute -top-40 right-[-10%] w-[520px] h-[520px] rounded-pill bg-primary-soft/40 blur-[140px]" />
         <div className="absolute -bottom-40 left-[-10%] w-[460px] h-[460px] rounded-pill bg-glass-subtle blur-[120px]" />

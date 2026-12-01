@@ -141,7 +141,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${cinzel.variable} ${cormorantGaramond.variable} ${jakarta.variable} ${geist.variable} ${geistMono.variable} ${notoJavanese.variable} dark scroll-smooth`}
     >
-      <body className="min-h-screen w-full bg-page font-sans text-content antialiased selection:bg-primary-soft">
+      <body className="min-h-dvh w-full overflow-x-clip bg-page font-sans text-content antialiased selection:bg-primary-soft">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

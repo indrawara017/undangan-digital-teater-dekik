@@ -16,7 +16,7 @@ export default function InvitationError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-page text-content flex items-center justify-center p-6">
+    <div className="min-h-dvh bg-page text-content flex items-center justify-center p-6">
       <div className="w-full max-w-md mac-glass-elevated rounded-window p-6 sm:p-8 text-center border border-line">
         <div className="w-12 h-12 mx-auto mb-4 rounded-panel bg-danger-soft border border-danger-border flex items-center justify-center">
           <AlertTriangle className="w-6 h-6 text-danger" />

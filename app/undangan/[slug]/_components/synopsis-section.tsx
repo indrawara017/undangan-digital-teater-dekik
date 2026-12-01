@@ -57,7 +57,7 @@ export function SynopsisSection({
       whileInView="visible"
       viewport={{ once: false, amount: 0.15, margin: '0px 0px -100px 0px' }}
       variants={premiumStagger}
-      className="relative py-20 md:py-28 px-6 md:px-12 max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-center gap-12 md:gap-16"
+      className="relative py-16 px-6 max-w-full mx-auto flex flex-col items-center justify-center gap-10"
     >
       {hasDescription && (
         <motion.div variants={premiumFadeIn} className="flex-1 space-y-6">

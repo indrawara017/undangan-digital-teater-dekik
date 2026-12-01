@@ -36,7 +36,7 @@ export function EventsClient({
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       {/* Silo /whats-on Dark Season Header */}
       <section className="bg-stage-noir text-stage-noir-ink pt-28 sm:pt-36 pb-14 sm:pb-20 px-4 sm:px-8 border-b border-stage-noir-line">
         <div className="max-w-6xl mx-auto flex flex-col lg:flex-row lg:items-end justify-between gap-8">
@@ -68,7 +68,7 @@ export function EventsClient({
 
       {/* Upcoming Productions Detail List */}
       <section className="bg-paper text-paper-ink py-14 sm:py-20 px-4 sm:px-8">
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           {activeEvents.length === 0 ? (
             <div className="py-20 text-center border-y border-paper-line space-y-3">
               <p className="text-paper-muted text-sm">
@@ -83,7 +83,7 @@ export function EventsClient({
               </Link>
             </div>
           ) : (
-            <div className="divide-y divide-paper-line border-y border-paper-line">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
               {activeEvents.map((event) => {
                 const readyToOrder = isPublicEventReadyToOrder(event, referenceTime);
                 const status = readyToOrder ? 'Tiket Tersedia' : 'Segera Hadir';
@@ -94,12 +94,12 @@ export function EventsClient({
                 return (
                   <article
                     key={event.id}
-                    className="py-8 sm:py-10 flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-8"
+                    className="flex flex-col border border-paper-line bg-paper p-5 sm:p-6 gap-5"
                   >
                     <Link
                       href={`/events/${slug}`}
                       aria-label={`Poster ${event.title}`}
-                      className="group relative aspect-[9/16] w-[200px] sm:w-[220px] shrink-0 bg-stage-noir overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
+                      className="group relative aspect-[9/16] w-full max-w-[240px] mx-auto shrink-0 bg-stage-noir overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
                     >
                       <div className="absolute inset-0 flex items-center justify-center px-6 text-center pointer-events-none">
                         <span className="font-serif-editorial italic text-2xl text-stage-noir-muted/45">

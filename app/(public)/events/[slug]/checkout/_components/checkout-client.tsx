@@ -141,12 +141,12 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
   };
 
   return (
-    <div className="min-h-screen pt-24 sm:pt-28 pb-16">
-      <div className="max-w-2xl mx-auto px-4 sm:px-6">
+    <div className="min-h-dvh pt-24 sm:pt-28 pb-32 lg:pb-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
         {/* Back */}
         <Link
           href={`/events/${getEventSlug(event)}`}
-          className="inline-flex items-center gap-2 text-sm text-content-subtle hover:text-content transition-colors mb-8"
+          className="inline-flex items-center gap-2 text-sm text-content-subtle hover:text-content transition-colors mb-6 sm:mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
           Kembali ke Detail Event
@@ -155,16 +155,21 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.2 }}
         >
-          <div className="text-center mb-8">
+          <div className="text-center lg:text-left mb-6 sm:mb-8">
             <h1 className="font-cinzel text-2xl sm:text-3xl font-bold text-content tracking-tight">
               Pesan Tiket
             </h1>
             <p className="text-content-subtle text-sm mt-1">{event.title}</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          <form
+            id="checkout-order-form"
+            onSubmit={handleSubmit}
+            className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 lg:gap-8 items-start"
+          >
+            <div className="flex flex-col gap-6 min-w-0">
             {/* Ticket Selection */}
             <div className="mac-glass rounded-panel p-5 sm:p-6">
               <h2 className="text-xs font-semibold text-content-secondary uppercase tracking-widest mb-4">
@@ -251,8 +256,8 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
               <h2 className="text-xs font-semibold text-content-secondary uppercase tracking-widest mb-4">
                 Informasi Pembeli
               </h2>
-              <div className="flex flex-col gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
                   <label className="text-xs text-content-subtle mb-1 block">Nama Lengkap *</label>
                   <input
                     type="text"
@@ -334,73 +339,108 @@ export function CheckoutClient({ event, tiers, config }: CheckoutClientProps) {
               </div>
             )}
 
-            {/* Summary */}
-            {totalTickets > 0 && (
+            </div>
+
+            {/* Sticky Desktop Summary Sidebar */}
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-24 min-w-0">
               <div className="mac-glass rounded-panel p-5 sm:p-6">
                 <h2 className="text-xs font-semibold text-content-secondary uppercase tracking-widest mb-4">
                   Ringkasan Pesanan
                 </h2>
-                <div className="flex flex-col gap-2">
-                  {tiers.map(tier => {
-                    const qty = quantities[tier.id] || 0;
-                    if (qty === 0) return null;
-                    return (
-                      <div key={tier.id} className="flex justify-between text-sm">
-                        <span className="text-content-muted">{tier.name} × {qty}</span>
-                        <span className="text-content font-medium">{formatPrice(tier.price * qty)}</span>
-                      </div>
-                    );
-                  })}
-                  <div className="border-t border-line-subtle pt-2 mt-1 flex justify-between text-sm">
-                    <span className="text-content font-semibold">Total</span>
-                    <span className="text-content font-bold text-base">{formatPrice(totalAmount)}</span>
-                  </div>
-                  {totalAmount === 0 && (
-                    <div className="mt-2 flex items-center gap-2 p-3 rounded-control bg-success-soft border border-success-border text-success text-xs font-medium">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      Tiket Gratis — E-Tiket QR langsung terbit setelah konfirmasi pesanan.
+                {totalTickets === 0 ? (
+                  <p className="text-xs text-content-subtle leading-relaxed">
+                    Pilih minimal satu kategori tiket untuk melihat rincian total pembayaran.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {tiers.map(tier => {
+                      const qty = quantities[tier.id] || 0;
+                      if (qty === 0) return null;
+                      return (
+                        <div key={tier.id} className="flex justify-between gap-2 text-sm">
+                          <span className="text-content-muted truncate">{tier.name} × {qty}</span>
+                          <span className="text-content font-medium shrink-0">{formatPrice(tier.price * qty)}</span>
+                        </div>
+                      );
+                    })}
+                    <div className="border-t border-line-subtle pt-2.5 mt-1 flex justify-between text-sm">
+                      <span className="text-content font-semibold">Total ({totalTickets} tiket)</span>
+                      <span className="text-content font-bold text-base">{formatPrice(totalAmount)}</span>
                     </div>
+                    {totalAmount === 0 && (
+                      <div className="mt-2 flex items-center gap-2 p-3 rounded-control bg-success-soft border border-success-border text-success text-xs font-medium">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        Tiket Gratis — E-Tiket QR langsung terbit setelah konfirmasi pesanan.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="mt-4 p-3 rounded-control bg-danger-soft border border-danger-border text-danger text-sm text-center"
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting || totalTickets === 0}
+                  className="mt-4 flex items-center justify-center gap-2 w-full min-h-11 px-5 py-3.5 rounded-control bg-inverse text-inverse-foreground text-sm font-semibold hover:bg-inverse-hover transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-control"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Memproses...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      {totalTickets > 0 && totalAmount === 0
+                        ? 'Terbitkan Tiket Gratis'
+                        : `Konfirmasi Pesanan — ${formatPrice(totalAmount)}`}
+                    </>
                   )}
-                </div>
-              </div>
-            )}
+                </button>
 
-            {/* Error */}
-            {error && (
-              <div className="p-3 rounded-control bg-danger-soft border border-danger-border text-danger text-sm text-center">
-                {error}
-              </div>
-            )}
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={submitting || totalTickets === 0}
-              className="flex items-center justify-center gap-2 w-full px-6 py-3.5 rounded-control bg-inverse text-inverse-foreground text-sm font-semibold hover:bg-inverse-hover transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-control"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Memproses...
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
+                <p className="mt-3 text-nano text-content-subtle text-center leading-relaxed">
+                  Dengan menekan tombol di atas, Anda menyetujui syarat dan ketentuan pembelian tiket.{' '}
                   {totalTickets > 0 && totalAmount === 0
-                    ? 'Terbitkan Tiket Gratis'
-                    : `Konfirmasi Pesanan — ${formatPrice(totalAmount)}`}
-                </>
-              )}
-            </button>
-
-            <p className="text-nano text-content-subtle text-center leading-relaxed">
-              Dengan menekan tombol di atas, Anda menyetujui syarat dan ketentuan pembelian tiket.{' '}
-              {totalTickets > 0 && totalAmount === 0
-                ? 'Tiket gratis akan langsung aktif tanpa perlu unggah bukti transfer.'
-                : `Pesanan akan kedaluwarsa dalam ${expiryHours} jam jika belum melakukan pembayaran.`}
-            </p>
+                    ? 'Tiket gratis akan langsung aktif tanpa perlu unggah bukti transfer.'
+                    : `Pesanan akan kedaluwarsa dalam ${expiryHours} jam jika belum melakukan pembayaran.`}
+                </p>
+              </div>
+            </aside>
           </form>
         </motion.div>
+      </div>
+
+      {/* Sticky Mobile Total Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 backdrop-blur-md px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] text-content-subtle">
+              Total {totalTickets > 0 ? `(${totalTickets} tiket)` : ''}
+            </p>
+            <p className="text-base font-bold text-content truncate tabular-nums">
+              {totalTickets > 0 ? formatPrice(totalAmount) : 'Rp 0'}
+            </p>
+          </div>
+          <button
+            type="submit"
+            form="checkout-order-form"
+            disabled={submitting || totalTickets === 0}
+            className="min-h-11 px-5 py-2.5 rounded-control bg-inverse text-inverse-foreground text-xs sm:text-sm font-semibold hover:bg-inverse-hover disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 shadow-control"
+          >
+            {submitting
+              ? 'Memproses...'
+              : totalTickets > 0 && totalAmount === 0
+                ? 'Terbitkan Tiket'
+                : 'Lanjut Bayar'}
+          </button>
+        </div>
       </div>
     </div>
   );
