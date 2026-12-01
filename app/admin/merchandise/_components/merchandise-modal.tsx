@@ -81,6 +81,7 @@ export function MerchandiseModal({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingVariantPhoto, setUploadingVariantPhoto] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
+  const [mobileStep, setMobileStep] = useState<'info' | 'photos' | 'variants'>('info');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [optionDrafts, setOptionDrafts] = useState<Record<number, string>>({});
   const [activePhotoTarget, setActivePhotoTarget] = useState<{
@@ -344,8 +345,37 @@ export function MerchandiseModal({
         contentClassName="sm:max-w-4xl lg:max-w-5xl"
         bodyClassName="space-y-0 grid grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)_320px] gap-5 items-start"
       >
+            {/* Mobile & Tablet Step Switcher (< lg) */}
+            <div
+              role="group"
+              aria-label="Langkah pengisian merchandise"
+              className="grid grid-cols-3 gap-1.5 rounded-lg border bg-muted/40 p-1 lg:hidden"
+            >
+              {(
+                [
+                  { id: 'info', label: '1. Info' },
+                  { id: 'photos', label: '2. Foto' },
+                  { id: 'variants', label: '3. Varian' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={mobileStep === tab.id}
+                  onClick={() => setMobileStep(tab.id)}
+                  className={`min-h-10 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer ${
+                    mobileStep === tab.id
+                      ? 'bg-background text-foreground shadow-xs border border-border'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             {/* Left Column: Product Photos */}
-            <div className="space-y-2">
+            <div className={`space-y-2 ${mobileStep === 'photos' ? 'block' : 'hidden lg:block'}`}>
               <Label>Foto Produk</Label>
 
               <input
@@ -429,7 +459,7 @@ export function MerchandiseModal({
             </div>
 
             {/* Middle Column: Core Product Inputs */}
-            <div className="space-y-3.5 min-w-0">
+            <div className={`space-y-3.5 min-w-0 ${mobileStep === 'info' ? 'block' : 'hidden lg:block'}`}>
               <div className="space-y-1.5">
                 <Label htmlFor="merch-name">Nama Produk</Label>
                 <Input
@@ -656,7 +686,7 @@ export function MerchandiseModal({
             </div>
 
             {/* Right Column: Variants */}
-            <div className="space-y-3 min-w-0 lg:border-l lg:border-border/60 lg:pl-5">
+            <div className={`space-y-3 min-w-0 lg:border-l lg:border-border/60 lg:pl-5 ${mobileStep === 'variants' ? 'block' : 'hidden lg:block'}`}>
               <div className="space-y-2">
                 <Label>Varian</Label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">

@@ -252,6 +252,9 @@ export function AdminOverview() {
   const attendingGuests = invitations.filter(
     (inv) => inv.rsvp_status === 'attending',
   ).length;
+  const unrespondedInvitations = invitations.filter(
+    (inv) => !inv.rsvp_status || inv.rsvp_status === 'pending',
+  );
 
   const q = searchQuery.toLowerCase().trim();
   const filteredOrders = orders.filter((order) => {
@@ -289,6 +292,56 @@ export function AdminOverview() {
           { label: 'Pementasan', value: eventsCount, icon: Theater },
         ]}
       />
+
+      {/* Antrean Tindakan Prioritas */}
+      <section
+        aria-label="Antrean Tindakan"
+        className="grid grid-cols-1 md:grid-cols-2 gap-3"
+      >
+        <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-warning-border/60 bg-warning-soft/20">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              <Clock className="size-4 text-warning shrink-0" />
+              <p className="text-sm font-semibold text-foreground">
+                {pendingOrders.length} Pesanan Menunggu Verifikasi
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {pendingOrders.length > 0
+                ? 'Segera periksa bukti transfer agar E-Tiket pembeli dapat terbit.'
+                : 'Semua pesanan tiket saat ini sudah selesai diproses.'}
+            </p>
+          </div>
+          <Button asChild size="sm" variant={pendingOrders.length > 0 ? 'default' : 'outline'} className="shrink-0 min-h-10">
+            <Link href="/admin/orders">
+              <span>Verifikasi Pesanan</span>
+              <ArrowRight />
+            </Link>
+          </Button>
+        </Card>
+
+        <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              <Users className="size-4 text-primary shrink-0" />
+              <p className="text-sm font-semibold text-foreground">
+                {unrespondedInvitations.length} Tamu Belum Konfirmasi RSVP
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {unrespondedInvitations.length > 0
+                ? 'Pantau kehadiran tamu undangan VIP atau kirim pengingat distribusi.'
+                : 'Seluruh tamu undangan yang tercatat sudah memberikan konfirmasi.'}
+            </p>
+          </div>
+          <Button asChild size="sm" variant="outline" className="shrink-0 min-h-10">
+            <Link href="/admin/rsvp">
+              <span>Pantau RSVP</span>
+              <ArrowRight />
+            </Link>
+          </Button>
+        </Card>
+      </section>
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <AdminSearchInput

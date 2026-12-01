@@ -44,11 +44,6 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 
 const secondaryItems: SecondaryNavItem[] = [
   {
-    title: "Pengaturan Sistem",
-    url: "/admin/system",
-    icon: <SettingsIcon />,
-  },
-  {
     title: "Lihat Situs Publik",
     url: "/",
     icon: <ExternalLinkIcon />,
@@ -66,18 +61,13 @@ export function AppSidebar({
   const navGroups = React.useMemo<AdminNavGroup[]>(
     () => [
       {
-        label: "Ringkasan",
+        label: "Pementasan",
         items: [
           {
             title: "Dasbor Utama",
             url: "/admin",
             icon: <LayoutDashboardIcon />,
           },
-        ],
-      },
-      {
-        label: "Pementasan",
-        items: [
           {
             title: "Kelola Pementasan",
             url: "/admin/events",
@@ -86,7 +76,7 @@ export function AppSidebar({
         ],
       },
       {
-        label: "Penjualan & Katalog",
+        label: "Penjualan",
         items: [
           {
             title: "Kategori Tiket",
@@ -107,7 +97,7 @@ export function AppSidebar({
         ],
       },
       {
-        label: "Undangan Digital",
+        label: "Undangan",
         items: [
           {
             title: "Daftar Tamu",
@@ -127,7 +117,7 @@ export function AppSidebar({
         ],
       },
       {
-        label: "Komunitas",
+        label: "Konten",
         items: [
           {
             title: "Keturunan Dekik",
@@ -138,6 +128,16 @@ export function AppSidebar({
             title: "Sponsor & Mitra",
             url: "/admin/sponsors",
             icon: <HandshakeIcon />,
+          },
+        ],
+      },
+      {
+        label: "Sistem",
+        items: [
+          {
+            title: "Pengaturan Sistem",
+            url: "/admin/system",
+            icon: <SettingsIcon />,
           },
         ],
       },
