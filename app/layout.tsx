@@ -59,26 +59,28 @@ const googleSiteVerification = getGoogleSiteVerification();
 const author = "Indra Wardana";
 const siteName = "Teater Dekik";
 
-// Judul langsung "Teater Dekik" agar bersih dan tidak terpotong di Google
-const title = "Teater Dekik";
+// Judul utama (28 karakter — jelas, spesifik, dan tidak terpotong di Google)
+const title = "Teater Dekik SMAN 1 Kraksaan";
 
-// Deskripsi ≤ ~155 karakter, langsung menjelaskan Teater Dekik
+// Deskripsi ≤ 155 karakter, langsung menjelaskan Teater Dekik
 const description =
-  "Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 2010. Lihat jadwal pementasan, pesan tiket, galeri, merchandise, dan arsip naskah.";
+  "Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 18 Juli 2010. Lihat jadwal pementasan, pesan tiket, galeri, merchandise, dan arsip naskah.";
 
 // Versi kartu share (OG/Twitter)
 const socialDescription =
-  "Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 2010 — wadah seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise.";
+  "Teater Dekik adalah komunitas teater SMA Negeri 1 Kraksaan sejak 18 Juli 2010 — wadah seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: title, template: "%s" },
   description,
   applicationName: siteName,
+  manifest: "/manifest.webmanifest",
   keywords: [
     "Teater Dekik",
-    "teaterdekik.studio",
+    "Teater Dekik SMAN 1 Kraksaan",
     "Teater Dekik SMA Negeri 1 Kraksaan",
+    "teaterdekik.studio",
     "Ekstrakurikuler Teater SMAN 1 Kraksaan",
     "teater pelajar Probolinggo",
     "seni pertunjukan Jawa Timur",
@@ -93,12 +95,13 @@ export const metadata: Metadata = {
     : undefined,
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" },
       { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
       { url: "/icon-96.png", sizes: "96x96", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    shortcut: "/favicon.ico",
+    shortcut: [{ url: "/favicon.ico", type: "image/x-icon" }],
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {

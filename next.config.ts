@@ -25,6 +25,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: '/(favicon.ico|icon-48.png|icon-96.png|icon-192.png|icon-512.png|apple-icon.png)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
+      {
         source: '/:path*',
         headers: [
           {

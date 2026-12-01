@@ -17,10 +17,12 @@ export function getSiteUrl(): string {
  * Prioritas: GOOGLE_SITE_VERIFICATION -> NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION.
  */
 export function getGoogleSiteVerification(): string | undefined {
-  const token =
+  const raw =
     process.env.GOOGLE_SITE_VERIFICATION?.trim() ||
     process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
-  return token || undefined;
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/^google-site-verification=/i, '').trim();
+  return cleaned || undefined;
 }
 
 /**

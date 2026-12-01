@@ -97,6 +97,9 @@ describe('SEO & domain helpers (teaterdekik.studio)', () => {
 
     process.env.GOOGLE_SITE_VERIFICATION = 'server-token';
     expect(getGoogleSiteVerification()).toBe('server-token');
+
+    process.env.GOOGLE_SITE_VERIFICATION = 'google-site-verification=prefixed-token';
+    expect(getGoogleSiteVerification()).toBe('prefixed-token');
   });
 
   it('normalizes social URLs and escapes JSON-LD safely', () => {
@@ -153,7 +156,8 @@ describe('SEO & domain helpers (teaterdekik.studio)', () => {
       };
     };
 
-    expect(fs.existsSync(path.join(process.cwd(), 'app/favicon.ico'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'public/favicon.ico'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'app/favicon.ico'))).toBe(false);
 
     for (const size of [48, 96, 192]) {
       const dims = readPngDimensions(`public/icon-${size}.png`);
@@ -173,6 +177,8 @@ describe('SEO & domain helpers (teaterdekik.studio)', () => {
 
     const manifestData = manifest();
     expect(manifestData.icons).toEqual([
+      { src: '/icon-48.png', sizes: '48x48', type: 'image/png' },
+      { src: '/icon-96.png', sizes: '96x96', type: 'image/png' },
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
     ]);

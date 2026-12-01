@@ -500,6 +500,7 @@ export function HomeClient({
         {/* Kinetic Uppercase Marquee Strip Attached to Hero Fold */}
         <section
           aria-label="Sorotan Musim"
+          data-nosnippet
           className="shrink-0 bg-paper text-paper-ink/85 border-y border-paper-line py-2 sm:py-3 overflow-hidden select-none"
         >
           <div className="editorial-marquee-track text-lg sm:text-2xl md:text-3xl lg:text-4xl font-bold uppercase tracking-tight">
@@ -938,6 +939,7 @@ export function HomeClient({
 
               <div
                 aria-label="Daftar Jejak Karya Pementasan"
+                data-nosnippet
                 className="divide-y divide-paper-line border-b border-paper-line"
               >
                 {previewTimeline.map((item, idx) => {
