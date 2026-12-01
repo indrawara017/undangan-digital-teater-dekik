@@ -8,7 +8,7 @@ import type { CompressedImageResult, PreferredImageFormat } from '@/lib/image-cr
 import {
   ImageCropperDialog,
   type CropAspectPreset,
-} from './image-cropper-dialog';
+} from './lazy-image-cropper-dialog';
 
 export type ImageCropRatio = '1:1' | '9:16' | '4:5' | '16:9' | 'free';
 

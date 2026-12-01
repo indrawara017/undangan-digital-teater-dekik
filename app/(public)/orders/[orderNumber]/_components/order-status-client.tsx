@@ -17,6 +17,8 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { getStatusConfig, StatusBadge } from '@/components/ui/status-badge';
 import type { GlobalConfig } from '@/lib/config';
+import { UPLOAD_LIMITS } from '@/lib/config/limits';
+import { compressImageFile } from '@/lib/image-crop';
 import {
   buildOrderPaymentWhatsAppUrl,
   getPaymentMethodLabel,
@@ -115,8 +117,21 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
     setUploading(true);
     setUploadError(null);
     try {
+      let fileToUpload = file;
+      try {
+        const compressed = await compressImageFile(file, {
+          maxDimension: UPLOAD_LIMITS.proofMaxDimension,
+          preferredFormat: 'jpeg',
+          quality: 0.85,
+          maxBytes: UPLOAD_LIMITS.proofMaxBytes,
+        });
+        fileToUpload = compressed.file;
+      } catch {
+        // Fallback ke file asli bila browser/lingkungan tidak mendukung kompresi canvas
+      }
+
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', fileToUpload);
 
       const res = await fetch(`/api/orders/${encodeURIComponent(order.order_number)}/proof`, {
         method: 'POST',

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { X, ChevronLeft, ChevronRight, ImageIcon } from 'lucide-react';
 import { formatEventMonthYearId } from '@/lib/public-events';
 
@@ -120,12 +120,13 @@ export function GaleriClient({ galleries }: GaleriClientProps) {
                         onClick={() => openLightbox(gallery.images, imgIdx)}
                         className="relative aspect-square overflow-hidden cursor-zoom-in bg-stage-noir group focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
                       >
-                        <Image
+                        <OptimizedImage
                           src={img}
                           alt={`${gallery.eventTitle} foto ${imgIdx + 1}`}
                           fill
+                          withBlur
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
-                          sizes="(max-width: 640px) 50vw, 25vw"
+                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                         />
                       </button>
                     ))}
@@ -183,11 +184,12 @@ export function GaleriClient({ galleries }: GaleriClientProps) {
             className="relative w-full max-w-4xl max-h-[85vh] mx-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <Image
+            <OptimizedImage
               src={lightbox.images[lightbox.index]}
               alt="Gallery image"
               width={1200}
               height={800}
+              sizes="(max-width: 1024px) 95vw, 900px"
               className="w-full h-auto max-h-[85vh] object-contain border border-stage-noir-line"
             />
             <p className="text-center text-stage-noir-muted text-xs font-mono mt-3">

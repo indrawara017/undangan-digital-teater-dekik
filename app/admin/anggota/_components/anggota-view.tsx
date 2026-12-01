@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Award, Layers, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
+import { UPLOAD_LIMITS } from '@/lib/config/limits';
 import {
   cropImageToSquare,
   formatBytesToReadable,
@@ -412,9 +413,16 @@ export function AnggotaView() {
         file={pendingCropAvatarFile}
         title="Crop & Kompress Foto Anggota (1:1)"
         aspectPresets={[
-          { id: '1:1', label: '1:1 Square', ratio: 1, targetWidth: 800, targetHeight: 800 },
+          {
+            id: '1:1',
+            label: '1:1 Square',
+            ratio: 1,
+            targetWidth: UPLOAD_LIMITS.memberMaxDimension,
+            targetHeight: UPLOAD_LIMITS.memberMaxDimension,
+          },
         ]}
         initialAspectId="1:1"
+        maxDimension={UPLOAD_LIMITS.memberMaxDimension}
         preferredFormat="webp"
         quality={0.9}
         onClose={() => setPendingCropAvatarFile(null)}

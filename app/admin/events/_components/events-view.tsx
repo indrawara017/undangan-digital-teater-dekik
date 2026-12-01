@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { CalendarClock, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
@@ -24,7 +25,12 @@ import {
 import { EventsToolbar } from './events-toolbar';
 import { EventsList } from './events-list';
 import { EventsAdd, type EventFormState } from './events-add';
-import { EventsStudioPanel } from './events-studio-panel';
+import { UPLOAD_LIMITS } from '@/lib/config/limits';
+
+const EventsStudioPanel = dynamic(
+  () => import('./events-studio-panel').then((m) => m.EventsStudioPanel),
+  { ssr: false },
+);
 
 const EMPTY_EVENT_FORM: EventFormState = {
   title: '',
@@ -378,9 +384,16 @@ export function EventsView() {
         file={pendingCropPosterFile}
         title="Crop Poster (9:16)"
         aspectPresets={[
-          { id: '9:16', label: '9:16', ratio: 9 / 16, targetWidth: 900, targetHeight: 1600 },
+          {
+            id: '9:16',
+            label: '9:16',
+            ratio: 9 / 16,
+            targetWidth: 900,
+            targetHeight: UPLOAD_LIMITS.posterMaxDimension,
+          },
         ]}
         initialAspectId="9:16"
+        maxDimension={UPLOAD_LIMITS.posterMaxDimension}
         preferredFormat="jpeg"
         quality={0.9}
         onClose={() => setPendingCropPosterFile(null)}

@@ -1,6 +1,7 @@
 'use client';
 
 import { motion, Variants } from 'framer-motion';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { ScriptTypewriterHeader } from '@/app/components/ScriptTypewriterHeader';
 
 const premiumStagger: Variants = {
@@ -64,13 +65,15 @@ export function TicketSection({
 
       <motion.div variants={premiumScaleIn} className="w-full max-w-2xl relative">
         <div
-          className="relative group cursor-zoom-in rounded-panel overflow-hidden border border-line shadow-elevated bg-surface"
+          className="relative aspect-[16/9] group cursor-zoom-in rounded-panel overflow-hidden border border-line shadow-elevated bg-surface"
           onClick={() => setZoomedImage(ticketUrl)}
         >
-          <img
+          <OptimizedImage
             src={ticketUrl}
             alt="Desain Tiket"
-            className="w-full aspect-[16/9] object-cover drop-shadow-[0_0_30px_var(--app-border-subtle)] opacity-90 group-hover:opacity-100 group-hover:scale-102 transition-all duration-500"
+            fill
+            sizes="(max-width: 768px) 95vw, 672px"
+            className="object-cover drop-shadow-[0_0_30px_var(--app-border-subtle)] opacity-90 group-hover:opacity-100 group-hover:scale-102 transition-all duration-500"
             onError={() => setTicketError(true)}
           />
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none bg-backdrop/40">

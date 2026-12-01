@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import {
   CheckCircle2,
   XCircle,
@@ -11,8 +12,12 @@ import {
   Users,
   ClipboardCheck,
 } from 'lucide-react';
-import { QRScannerModal } from '@/app/components/QRScannerModal';
 import { Badge } from '@/components/ui/badge';
+
+const QRScannerModal = dynamic(
+  () => import('@/app/components/QRScannerModal').then((m) => m.QRScannerModal),
+  { ssr: false },
+);
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -391,12 +396,14 @@ export function RSVPView({
         />
       )}
 
-      <QRScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        invitations={currentEventInvitations}
-        onCheckIn={handleCheckIn}
-      />
+      {isScannerOpen && (
+        <QRScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          invitations={currentEventInvitations}
+          onCheckIn={handleCheckIn}
+        />
+      )}
     </div>
   );
 }

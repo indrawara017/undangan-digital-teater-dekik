@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { useState } from 'react';
 import { ArrowRight, ShoppingBag, Sparkles } from 'lucide-react';
 import { getMerchandiseImageUrl } from '@/lib/assets';
@@ -128,12 +129,12 @@ export function MerchandiseClient({
                     >
                       <div>
                         <div className="relative aspect-square bg-stage-noir overflow-hidden mb-4">
-                          <img
+                          <OptimizedImage
                             src={getMerchandiseImageUrl(image)}
                             alt={product.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                            className="object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                           <div className="absolute top-2.5 left-2.5 right-2.5 flex justify-between pointer-events-none">
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-nano font-mono uppercase font-bold bg-primary text-primary-foreground">
@@ -265,12 +266,12 @@ export function MerchandiseClient({
                   >
                     <div>
                       <div className="relative aspect-square bg-stage-noir overflow-hidden mb-3.5">
-                        <img
+                        <OptimizedImage
                           src={getMerchandiseImageUrl(image)}
                           alt={product.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          fill
+                          sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         {(product.is_featured || product.stock <= 0) && (
                           <div className="absolute top-2.5 left-2.5 right-2.5 flex justify-between pointer-events-none">

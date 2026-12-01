@@ -1,6 +1,7 @@
 'use client';
 
 import { motion, Variants } from 'framer-motion';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 const heroStagger: Variants = {
   hidden: { opacity: 0 },
@@ -78,10 +79,13 @@ export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, forma
           className="flex flex-wrap items-center justify-center gap-4 md:gap-6 mb-6 w-full px-4"
         >
           {logos.map((logo) => (
-            <img 
+            <OptimizedImage
               key={logo.name}
               src={getAssetUrl(`logos/${logo.name}`)}
               alt="Logo"
+              width={160}
+              height={80}
+              sizes="160px"
               className="h-12 sm:h-16 md:h-20 w-auto max-w-[160px] object-contain drop-shadow-lg"
             />
           ))}

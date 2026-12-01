@@ -1,9 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FloatingAudioPlayer } from '@/app/components/FloatingAudioPlayer';
+import { OptimizedImage } from '@/components/ui/optimized-image';
+
+const FloatingAudioPlayer = dynamic(
+  () => import('@/app/components/FloatingAudioPlayer').then((m) => m.FloatingAudioPlayer),
+  { ssr: false },
+);
 
 import type { GlobalConfig } from '@/lib/config';
 import { formatEventAdminDateTime } from '@/lib/public-events';
@@ -253,10 +259,13 @@ export default function GuestClient({
             )}
             
             <div className="absolute inset-0 z-0">
-              <img 
-                src={bgUrl} 
-                alt="Theater Event Background" 
-                className="w-full h-full object-cover opacity-65 scale-105 transition-all duration-1000"
+              <OptimizedImage
+                src={bgUrl}
+                alt="Theater Event Background"
+                fill
+                priority
+                sizes="100vw"
+                className="object-cover opacity-65 scale-105 transition-all duration-1000"
                 onError={(e) => {
                   e.currentTarget.style.opacity = '0.25';
                 }}
@@ -274,10 +283,13 @@ export default function GuestClient({
                   className="flex flex-wrap items-center justify-center gap-4 mb-2"
                 >
                   {logos.map((logo) => (
-                    <img 
+                    <OptimizedImage
                       key={logo.name}
                       src={getAssetUrl(`logos/${logo.name}`)}
                       alt="Logo"
+                      width={150}
+                      height={56}
+                      sizes="150px"
                       className="h-10 sm:h-14 w-auto max-w-[150px] object-contain drop-shadow-[0_0_12px_var(--app-border-strong)]"
                     />
                   ))}

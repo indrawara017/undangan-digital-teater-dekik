@@ -9,4 +9,4 @@ export * from './admin-form-modal';
 export * from './admin-data-table';
 export * from './image-crop-field';
 export * from './confirm-alert-dialog';
-export * from './image-cropper-dialog';
+export * from './lazy-image-cropper-dialog';

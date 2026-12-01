@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { useState } from 'react';
 import { ChevronLeft, ExternalLink, MessageCircle, Minus, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { getMerchandiseImageUrl } from '@/lib/assets';
@@ -113,11 +114,14 @@ export function MerchandiseDetailClient({
           aria-label="Galeri produk"
           className="w-full max-w-md sm:max-w-lg lg:max-w-[540px] mx-auto lg:mx-0"
         >
-          <div className="aspect-square rounded-sharp overflow-hidden bg-stage-noir border border-stage-noir-line">
-            <img
+          <div className="relative aspect-square rounded-sharp overflow-hidden bg-stage-noir border border-stage-noir-line">
+            <OptimizedImage
               src={getMerchandiseImageUrl(images[selectedImage])}
               alt={product.name}
-              className="w-full h-full object-cover"
+              fill
+              priority
+              sizes="(max-width: 640px) 100vw, 540px"
+              className="object-cover"
             />
           </div>
 
@@ -133,16 +137,18 @@ export function MerchandiseDetailClient({
                   onClick={() => setSelectedImage(index)}
                   aria-label={`Tampilkan foto ${index + 1}`}
                   aria-current={selectedImage === index}
-                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-sharp overflow-hidden shrink-0 border-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer ${
+                  className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-sharp overflow-hidden shrink-0 border-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer ${
                     selectedImage === index
                       ? 'border-primary'
                       : 'border-transparent opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <img
+                  <OptimizedImage
                     src={getMerchandiseImageUrl(image)}
                     alt=""
-                    className="w-full h-full object-cover"
+                    fill
+                    sizes="80px"
+                    className="object-cover"
                   />
                 </button>
               ))}
@@ -226,9 +232,12 @@ export function MerchandiseDetailClient({
                             }`}
                           >
                             {linkedPhoto ? (
-                              <img
+                              <OptimizedImage
                                 src={getMerchandiseImageUrl(linkedPhoto)}
                                 alt=""
+                                width={20}
+                                height={20}
+                                sizes="20px"
                                 className="w-5 h-5 rounded-xs object-cover shrink-0 border border-black/15"
                               />
                             ) : (

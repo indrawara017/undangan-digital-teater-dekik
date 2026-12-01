@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, X, Ticket } from 'lucide-react';
@@ -247,11 +248,13 @@ export function PublicNavbar({
               {/* Desktop Spotlight Visual (Silo Oval Showcase Motif) */}
               <div className="hidden lg:flex lg:col-span-5 flex-col items-center justify-center gap-4">
                 {highlightImage && !highlightImgError ? (
-                  <div className="w-60 xl:w-64 aspect-[9/16] rounded-pill overflow-hidden bg-stage-noir ring-1 ring-drawer-line">
-                    <img
+                  <div className="relative w-60 xl:w-64 aspect-[9/16] rounded-pill overflow-hidden bg-stage-noir ring-1 ring-drawer-line">
+                    <OptimizedImage
                       src={highlightImage}
                       alt={highlightTitle || 'Sorotan Pementasan Teater Dekik'}
-                      className="w-full h-full object-cover"
+                      fill
+                      sizes="256px"
+                      className="object-cover"
                       onError={() => setHighlightImgError(true)}
                     />
                   </div>

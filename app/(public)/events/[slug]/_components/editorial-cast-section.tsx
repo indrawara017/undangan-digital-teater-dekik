@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { Search, Users, X } from 'lucide-react';
 
 export interface EditorialCastMember {
@@ -70,10 +71,13 @@ export function EditorialCastSection({
             >
               <div className="relative aspect-[3/4] w-full overflow-hidden bg-stage-noir border border-stage-sand/20">
                 {member.photoUrl ? (
-                  <img
+                  <OptimizedImage
                     src={member.photoUrl}
                     alt={member.name}
-                    className="w-full h-full object-cover grayscale contrast-125 group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500"
+                    fill
+                    withBlur
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 200px"
+                    className="object-cover grayscale contrast-125 group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-stage-sand/40">
@@ -142,10 +146,13 @@ export function EditorialCastSection({
                 >
                   <div className="relative aspect-[3/4] w-full overflow-hidden bg-stage-noir border border-stage-sand/20">
                     {member.photoUrl ? (
-                      <img
+                      <OptimizedImage
                         src={member.photoUrl}
                         alt={member.name}
-                        className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all"
+                        fill
+                        withBlur
+                        sizes="(max-width: 640px) 50vw, 200px"
+                        className="object-cover grayscale group-hover:grayscale-0 transition-all"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-stage-sand/40">

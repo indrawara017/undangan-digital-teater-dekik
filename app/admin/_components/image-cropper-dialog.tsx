@@ -50,7 +50,7 @@ type Gesture =
   | { mode: 'pan'; startX: number; startY: number; origX: number; origY: number }
   | { mode: 'pinch'; startDist: number; origView: ViewState };
 
-interface ImageCropperDialogProps {
+export interface ImageCropperDialogProps {
   file: File | null;
   onClose: () => void;
   onConfirm: (result: CompressedImageResult) => void | Promise<void>;

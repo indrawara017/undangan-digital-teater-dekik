@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
+import { OptimizedImage } from "@/components/ui/optimized-image";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import {
   getEventPosterUrl,
@@ -65,11 +66,12 @@ function SponsorMarqueeTile({
       className={`flex flex-col items-center gap-2.5 lg:gap-3 shrink-0 group ${className}`}
     >
       <div className="h-14 sm:h-16 lg:h-24 w-full flex items-center justify-center">
-        <img
+        <OptimizedImage
           src={sponsor.url}
           alt={isClone ? "" : `Sponsor ${displayName}`}
-          loading="lazy"
-          decoding="async"
+          width={180}
+          height={80}
+          sizes="(max-width: 640px) 130px, 180px"
           className="h-12 sm:h-14 lg:h-20 w-auto max-w-[130px] sm:max-w-[150px] lg:max-w-[180px] object-contain opacity-90 group-hover:opacity-100 transition-opacity"
           onError={(e) => {
             e.currentTarget.style.display = "none";
@@ -574,12 +576,12 @@ export function HomeClient({
                         {ev.title}
                       </span>
                     </div>
-                    <img
+                    <OptimizedImage
                       src={getEventPosterUrl(ev.id)}
                       alt={ev.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
+                      fill
+                      sizes="(max-width: 640px) 210px, 265px"
+                      className="object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
                       onError={(e) => {
                         e.currentTarget.style.display = "none";
                       }}
@@ -872,12 +874,12 @@ export function HomeClient({
                     className="group flex flex-col justify-between border-b border-paper-line pb-4 sm:pb-5"
                   >
                     <div className="relative aspect-square w-full bg-stage-noir overflow-hidden mb-3 sm:mb-4">
-                      <img
+                      <OptimizedImage
                         src={getMerchandiseImageUrl(item.image_url)}
                         alt={item.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        fill
+                        sizes="(max-width: 640px) 50vw, 320px"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                       {item.is_featured && (
                         <span className="absolute top-2 left-2 px-2 py-0.5 bg-primary text-primary-foreground text-nano font-mono uppercase font-bold tracking-wider">

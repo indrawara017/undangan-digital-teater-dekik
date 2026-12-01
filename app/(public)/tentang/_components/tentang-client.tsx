@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { ArrowRight } from 'lucide-react';
 import { KeturunanDirectory } from '@/app/components/public/KeturunanDirectory';
 import { getEventPosterUrl } from '@/lib/assets';
@@ -289,13 +290,13 @@ export function TentangClient({
                       <Link
                         href={eventHref || '/events'}
                         aria-label={`Poster ${item.title}`}
-                        className="w-16 sm:w-20 aspect-[9/16] shrink-0 overflow-hidden border border-paper-line bg-stage-noir/10 hover:opacity-90 transition-opacity"
+                        className="relative w-16 sm:w-20 aspect-[9/16] shrink-0 overflow-hidden border border-paper-line bg-stage-noir/10 hover:opacity-90 transition-opacity"
                       >
-                        <img
+                        <OptimizedImage
                           src={posterUrl}
                           alt={`Poster ${item.title}`}
-                          loading="lazy"
-                          decoding="async"
+                          fill
+                          sizes="80px"
                           onError={() => {
                             if (item.eventId) {
                               setFailedPosters((prev) => ({
@@ -304,7 +305,7 @@ export function TentangClient({
                               }));
                             }
                           }}
-                          className="w-full h-full object-cover"
+                          className="object-cover"
                         />
                       </Link>
                     )}

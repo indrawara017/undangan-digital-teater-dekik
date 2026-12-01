@@ -5,6 +5,7 @@ import { Image as ImageIcon, Link2, Loader2, Plus, Sparkles, Star, Trash2, Uploa
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { getMerchandiseImageUrl, getGlobalAssetUrl } from '@/lib/assets';
+import { UPLOAD_LIMITS } from '@/lib/config/limits';
 import { cropImageToSquare } from '@/lib/image-crop';
 import { AdminFormModal, ImageCropperDialog } from '@/app/admin/_components';
 import {
@@ -124,7 +125,7 @@ export function MerchandiseModal({
     if (!alreadyProcessed) {
       try {
         const cropped = await cropImageToSquare(file, {
-          size: 1200,
+          size: UPLOAD_LIMITS.productMaxDimension,
           focus: 'center',
           quality: 0.9,
         });
@@ -989,9 +990,16 @@ export function MerchandiseModal({
         file={pendingCropMerch?.file ?? null}
         title="Crop Foto Produk"
         aspectPresets={[
-          { id: '1:1', label: '1:1', ratio: 1, targetWidth: 1200, targetHeight: 1200 },
+          {
+            id: '1:1',
+            label: '1:1',
+            ratio: 1,
+            targetWidth: UPLOAD_LIMITS.productMaxDimension,
+            targetHeight: UPLOAD_LIMITS.productMaxDimension,
+          },
         ]}
         initialAspectId="1:1"
+        maxDimension={UPLOAD_LIMITS.productMaxDimension}
         preferredFormat="webp"
         quality={0.9}
         onClose={() => setPendingCropMerch(null)}

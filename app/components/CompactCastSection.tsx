@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import { Search, X, Users, Sparkles } from 'lucide-react';
 import { ScriptTypewriterHeader } from './ScriptTypewriterHeader';
@@ -211,10 +212,13 @@ export function CompactCastSection({ castList, onZoomImage }: CompactCastSection
                         >
                           <div className="relative aspect-[3/4] w-full overflow-hidden bg-surface rounded-compact mb-1.5">
                             {member.photoUrl ? (
-                              <img
+                              <OptimizedImage
                                 src={member.photoUrl}
                                 alt={member.name}
-                                className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-300"
+                                fill
+                                withBlur
+                                sizes="(max-width: 640px) 33vw, 180px"
+                                className="object-cover group-hover:scale-106 transition-transform duration-300"
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-content-subtle">

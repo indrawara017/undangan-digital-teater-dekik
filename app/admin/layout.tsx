@@ -1,13 +1,18 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import type { Session } from '@supabase/supabase-js';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { submitTicketCheckIn } from '@/lib/checkin-client';
 import { FullScreenLoader } from '@/app/components/Loader';
-import { QRScannerModal } from '@/app/components/QRScannerModal';
 import { AppSidebar } from '@/components/app-sidebar';
+
+const QRScannerModal = dynamic(
+  () => import('@/app/components/QRScannerModal').then((m) => m.QRScannerModal),
+  { ssr: false },
+);
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -187,17 +192,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </SidebarInset>
       </SidebarProvider>
 
-      <QRScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onCheckIn={async (scannedCode) => {
-          const result = await submitTicketCheckIn(scannedCode);
-          if (result.success) {
-            window.dispatchEvent(new Event('admin:refresh-overview'));
-          }
-          return result;
-        }}
-      />
+      {isScannerOpen && (
+        <QRScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onCheckIn={async (scannedCode) => {
+            const result = await submitTicketCheckIn(scannedCode);
+            if (result.success) {
+              window.dispatchEvent(new Event('admin:refresh-overview'));
+            }
+            return result;
+          }}
+        />
+      )}
       <Toaster theme="dark" position="bottom-right" />
     </TooltipProvider>
   );

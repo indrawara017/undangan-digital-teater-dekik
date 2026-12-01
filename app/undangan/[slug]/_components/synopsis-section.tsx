@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { motion, Variants } from 'framer-motion';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 const premiumStagger: Variants = {
   hidden: { opacity: 0 },
@@ -43,6 +45,10 @@ export function SynopsisSection({
   getAssetUrl,
   setZoomedImage,
 }: SynopsisSectionProps) {
+  const [posterFailed, setPosterFailed] = useState(false);
+  const posterSrc = posterFailed
+    ? 'https://images.unsplash.com/photo-1507676184212-d0330a151f84?q=80&w=800&auto=format&fit=crop'
+    : getAssetUrl('design.jpg');
   const hasDescription = Boolean(eventData.description?.trim());
 
   return (
@@ -78,14 +84,13 @@ export function SynopsisSection({
           onClick={() => setZoomedImage(getAssetUrl('design.jpg'))}
           className="block aspect-[9/16] relative group cursor-zoom-in rounded-panel overflow-hidden border border-line shadow-elevated bg-surface"
         >
-          <img
-            src={getAssetUrl('design.jpg')}
+          <OptimizedImage
+            src={posterSrc}
             alt={`Poster ${eventData.title}`}
-            className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-103 transition-all duration-500"
-            onError={(e) => {
-              e.currentTarget.src =
-                'https://images.unsplash.com/photo-1507676184212-d0330a151f84?q=80&w=800&auto=format&fit=crop';
-            }}
+            fill
+            sizes="(max-width: 768px) 230px, 280px"
+            className="object-cover opacity-90 group-hover:opacity-100 group-hover:scale-103 transition-all duration-500"
+            onError={() => setPosterFailed(true)}
           />
 
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none bg-backdrop/40">

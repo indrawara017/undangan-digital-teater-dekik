@@ -1,75 +1,113 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Music, Pause } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export function FloatingAudioPlayer({ audioUrl, autoPlay = false }: { audioUrl: string, autoPlay?: boolean }) {
+export function FloatingAudioPlayer({
+  audioUrl,
+  autoPlay = false,
+}: {
+  audioUrl: string;
+  autoPlay?: boolean;
+}) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const ensureAudio = useCallback(() => {
+    if (!audioRef.current) {
+      const audio = new Audio();
+      audio.preload = 'none';
+      audio.loop = true;
+      audio.src = audioUrl;
+      audioRef.current = audio;
+    } else if (audioRef.current.src !== audioUrl) {
+      audioRef.current.src = audioUrl;
+    }
+    return audioRef.current;
+  }, [audioUrl]);
 
   useEffect(() => {
-    // We don't autoplay due to browser policies. We wait for user interaction.
-    const audio = new Audio(audioUrl);
-    audio.loop = true;
-    audioRef.current = audio;
+    if (!autoPlay) {
+      return;
+    }
 
-    if (autoPlay) {
-      audio.currentTime = 0;
-      audio.volume = 0; // Start at 0 for fade in
-      
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
+    const audio = ensureAudio();
+    audio.currentTime = 0;
+    audio.volume = 0;
+
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
           setIsPlaying(true);
           setHasInteracted(true);
-          
-          // Cinematic Fade-in Effect (2.5 seconds for very clear effect)
+
           let vol = 0;
-          const fadeInterval = setInterval(() => {
+          fadeIntervalRef.current = setInterval(() => {
             if (vol < 1) {
-              vol = Math.min(1, vol + 0.02); // Slower volume increase
+              vol = Math.min(1, vol + 0.02);
               if (audioRef.current) audioRef.current.volume = vol;
-            } else {
-              clearInterval(fadeInterval);
+            } else if (fadeIntervalRef.current) {
+              clearInterval(fadeIntervalRef.current);
+              fadeIntervalRef.current = null;
             }
           }, 50);
-          
-        }).catch(e => {
-          console.log("Autoplay blocked by browser policy. Waiting for user interaction.", e);
+        })
+        .catch(() => {
           setIsPlaying(false);
         });
-      }
-      
-      return () => {
-        audio.pause();
-        audio.src = '';
-      };
     }
 
     return () => {
+      if (fadeIntervalRef.current) {
+        clearInterval(fadeIntervalRef.current);
+        fadeIntervalRef.current = null;
+      }
       audio.pause();
-      audio.src = '';
+      audio.removeAttribute('src');
+      audioRef.current = null;
     };
-  }, [audioUrl, autoPlay]);
+  }, [audioUrl, autoPlay, ensureAudio]);
+
+  useEffect(() => {
+    return () => {
+      if (fadeIntervalRef.current) {
+        clearInterval(fadeIntervalRef.current);
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.removeAttribute('src');
+        audioRef.current = null;
+      }
+    };
+  }, []);
 
   const togglePlay = () => {
-    if (!audioRef.current) return;
-    
+    const audio = ensureAudio();
+
     if (isPlaying) {
-      audioRef.current.pause();
+      audio.pause();
+      setIsPlaying(false);
     } else {
-      audioRef.current.volume = 1; // Ensure full volume on manual play
-      audioRef.current.play().catch(e => console.error("Playback failed", e));
+      audio.volume = 1;
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => setIsPlaying(true))
+          .catch(() => setIsPlaying(false));
+      } else {
+        setIsPlaying(true);
+      }
     }
-    
-    setIsPlaying(!isPlaying);
+
     if (!hasInteracted) setHasInteracted(true);
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3">
+    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 pb-[env(safe-area-inset-bottom)]">
       <AnimatePresence>
         {!hasInteracted && (
           <motion.div
@@ -78,7 +116,7 @@ export function FloatingAudioPlayer({ audioUrl, autoPlay = false }: { audioUrl: 
             exit={{ opacity: 0, x: 10, filter: 'blur(4px)' }}
             className="mac-glass-elevated px-3 py-1.5 text-content text-nano uppercase tracking-widest font-medium rounded-pill pointer-events-none"
           >
-            Play Music
+            Putar Musik
           </motion.div>
         )}
       </AnimatePresence>
@@ -87,7 +125,7 @@ export function FloatingAudioPlayer({ audioUrl, autoPlay = false }: { audioUrl: 
         type="button"
         onClick={togglePlay}
         aria-label={isPlaying ? 'Jeda musik latar' : 'Putar musik latar'}
-        className={`w-12 h-12 flex items-center justify-center rounded-pill shadow-elevated transition-all duration-500 border cursor-pointer ${
+        className={`w-12 h-12 flex items-center justify-center rounded-pill shadow-elevated transition-all duration-200 border cursor-pointer ${
           isPlaying
             ? 'bg-primary text-primary-foreground border-primary'
             : 'mac-glass text-content hover:bg-glass-hover hover:border-line-strong'
@@ -99,7 +137,7 @@ export function FloatingAudioPlayer({ audioUrl, autoPlay = false }: { audioUrl: 
           <div className="relative flex items-center justify-center w-full h-full">
             <Music className="w-5 h-5 relative z-10" />
             {!hasInteracted && (
-              <span className="absolute inset-0 rounded-pill border border-primary-border animate-ping" />
+              <span className="absolute inset-0 rounded-pill border border-primary-border motion-safe:animate-ping" />
             )}
           </div>
         )}

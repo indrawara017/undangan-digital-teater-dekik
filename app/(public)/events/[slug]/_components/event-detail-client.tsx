@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import Image from 'next/image';
 import {
   ArrowLeft,
@@ -110,11 +111,14 @@ export function EventDetailClient({
       {/* Silo /show Top Hero Banner */}
       <section className="relative bg-stage-noir text-stage-noir-ink pt-24 sm:pt-32 pb-12 sm:pb-16 px-4 sm:px-8 overflow-hidden border-b border-stage-noir-line">
         {posterUrl && !imgError && (
-          <img
+          <OptimizedImage
             src={posterUrl}
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover opacity-20 blur-md scale-105 pointer-events-none"
+            fill
+            sizes="100vw"
+            priority
+            className="object-cover opacity-20 blur-md scale-105 pointer-events-none"
           />
         )}
         <div
@@ -491,10 +495,12 @@ export function EventDetailClient({
                     className="group flex flex-col justify-between border-b border-paper-line pb-4"
                   >
                     <div className="relative aspect-square bg-stage-noir overflow-hidden mb-3">
-                      <img
+                      <OptimizedImage
                         src={getMerchandiseImageUrl(item.image_url)}
                         alt={item.name}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        fill
+                        sizes="(max-width: 640px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
                     <p className="text-nano font-mono uppercase tracking-[0.16em] text-paper-muted">
@@ -528,9 +534,12 @@ export function EventDetailClient({
                 const displayName = sponsor.displayName || sponsor.name.split('---')[0];
                 return (
                   <div key={`${sponsor.name}-${idx}`} className="flex flex-col items-center gap-2">
-                    <img
+                    <OptimizedImage
                       src={sponsor.url}
                       alt={`Sponsor ${displayName}`}
+                      width={130}
+                      height={44}
+                      sizes="130px"
                       className="h-9 md:h-11 w-auto max-w-[130px] object-contain opacity-80"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
@@ -557,10 +566,13 @@ export function EventDetailClient({
             className="relative max-w-2xl max-h-[88vh] flex items-center justify-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <img
+            <OptimizedImage
               src={zoomedImage}
               alt="Pratinjau diperbesar"
-              className="max-w-full max-h-[85vh] object-contain border border-stage-noir-line"
+              width={900}
+              height={1200}
+              sizes="(max-width: 768px) 95vw, 672px"
+              className="max-w-full max-h-[85vh] w-auto h-auto object-contain border border-stage-noir-line"
             />
             <button
               type="button"

@@ -1,6 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { ScriptTypewriterHeader } from '@/app/components/ScriptTypewriterHeader';
 
 import type { GlobalConfig } from '@/lib/config';
@@ -48,9 +49,12 @@ export function FooterSection({ sponsors, config, getAssetUrl }: FooterSectionPr
                     return (
                       <div key={`${sponsor.name}-${idx}`} className="flex flex-col items-center gap-2.5 shrink-0 group">
                         <div className="h-12 md:h-16 flex items-center justify-center">
-                          <img
+                          <OptimizedImage
                             src={getAssetUrl(`sponsors/${sponsor.name}`)}
                             alt={`Sponsor ${displayName}`}
+                            width={140}
+                            height={56}
+                            sizes="140px"
                             className="h-10 md:h-14 w-auto max-w-[140px] object-contain opacity-80 group-hover:opacity-100 transition-all duration-300 filter group-hover:drop-shadow-[0_0_15px_var(--app-border-strong)]"
                           />
                         </div>

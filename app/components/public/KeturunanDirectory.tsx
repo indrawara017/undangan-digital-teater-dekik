@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { ArrowRight, Users } from 'lucide-react';
 import {
   filterMembersByGeneration,
@@ -183,12 +183,13 @@ export function KeturunanDirectory({
             <article key={member.id} className="group">
               <div className="relative aspect-square w-full bg-stage-noir overflow-hidden border border-stage-sand/20 mb-2.5">
                 {member.photo_url ? (
-                  <Image
+                  <OptimizedImage
                     src={member.photo_url}
                     alt={member.name}
-                    width={400}
-                    height={400}
-                    className="object-cover w-full h-full grayscale group-hover:grayscale-0 transition-all duration-300"
+                    fill
+                    withBlur
+                    sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+                    className="object-cover grayscale group-hover:grayscale-0 transition-all duration-300"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-stage-sand/50 text-2xl font-serif-editorial">

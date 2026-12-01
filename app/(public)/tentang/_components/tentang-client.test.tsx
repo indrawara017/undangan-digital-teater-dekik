@@ -73,7 +73,7 @@ describe('TentangClient Jejak Langkah Panggung', () => {
 
     const posterImg = scoped.getByAltText('Poster Sandyakala');
     expect(posterImg).toBeInTheDocument();
-    expect(posterImg.getAttribute('src')).toContain('/assets/ev-done/design.jpg');
+    expect(decodeURIComponent(posterImg.getAttribute('src') || '')).toContain('/assets/ev-done/design.jpg');
   });
 
   it('menggunakan DEFAULT_TIMELINE terpusat saat timelineEvents kosong', () => {

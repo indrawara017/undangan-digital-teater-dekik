@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { ArrowRight, Calendar, Clock, MapPin } from 'lucide-react';
 import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
 import {
@@ -105,12 +106,12 @@ export function EventsClient({
                           {event.title}
                         </span>
                       </div>
-                      <img
+                      <OptimizedImage
                         src={getEventPosterUrl(event.id)}
                         alt={event.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        fill
+                        sizes="(max-width: 640px) 200px, 220px"
+                        className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                         onError={(error) => {
                           error.currentTarget.style.display = 'none';
                         }}
