@@ -13,10 +13,15 @@ export function RsvpPageView() {
   useEffect(() => {
     const fetchData = async () => {
       const [eRes, iRes] = await Promise.all([
-        supabase.from('events').select('*').order('created_at', { ascending: false }),
+        supabase
+          .from('events')
+          .select('id, title, slug, date, location, created_at')
+          .order('created_at', { ascending: false }),
         supabase
           .from('invitations')
-          .select('*, guests(*)')
+          .select(
+            'id, guest_id, event_id, rsvp_status, checked_in, checked_in_at, created_at, guests(id, name, slug, category, gender, whatsapp)',
+          )
           .order('created_at', { ascending: false }),
       ]);
       if (eRes.data) {
@@ -26,7 +31,7 @@ export function RsvpPageView() {
           setSelectedEventId((prev) => prev || rows[0].id);
         }
       }
-      if (iRes.data) setInvitations(iRes.data as InvitationItem[]);
+      if (iRes.data) setInvitations(iRes.data as unknown as InvitationItem[]);
     };
     void fetchData();
   }, []);

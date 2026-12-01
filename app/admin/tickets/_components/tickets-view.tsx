@@ -56,7 +56,9 @@ export function TicketsView() {
   const queryTiers = useCallback(async (eventId: string) => {
     const { data, error } = await supabase
       .from('ticket_tiers')
-      .select('*')
+      .select(
+        'id, event_id, name, description, price, quota, available_quota, max_per_order, sales_start, sales_end, is_active, sort_order, created_at',
+      )
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true })
       .order('price', { ascending: true });

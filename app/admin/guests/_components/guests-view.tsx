@@ -72,7 +72,7 @@ export function GuestsView() {
   const queryGuests = useCallback(async () => {
     const { data } = await supabase
       .from('guests')
-      .select('*')
+      .select('id, name, slug, category, gender, whatsapp, ai_message, created_at')
       .order('created_at', { ascending: false });
     return (data as GuestItem[] | null) ?? [];
   }, []);

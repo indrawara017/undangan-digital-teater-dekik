@@ -126,7 +126,9 @@ export async function getCachedPublicEvents(): Promise<EventItem[]> {
     const { result, timedOut } = await withTimeoutFallback(
       supabase
         .from('events')
-        .select('*, ticket_tiers ( available_quota )')
+        .select(
+          'id, title, slug, creator, director, status, date, end_date, location, gmaps_url, description, is_audio_enabled, audio_url, youtube_url, spotify_url, created_at, ticket_tiers ( available_quota )',
+        )
         .order('date', { ascending: true }),
       { data: null, error: { message: 'timeout', status: 0 } } as never
     );
@@ -173,7 +175,7 @@ export async function getCachedMembers(): Promise<MemberItem[]> {
     const { result, timedOut } = await withTimeoutFallback(
       supabase
         .from('members')
-        .select('*')
+        .select('id, name, generation, position, photo_url, bio, created_at')
         .order('generation', { ascending: false, nullsFirst: false })
         .order('name', { ascending: true }),
       { data: null, error: { message: 'timeout', status: 0 } } as never

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import type { OrderItem, TicketItem } from '@/lib/types';
 import { OrderStatusClient } from './_components';
 import { getGlobalConfig } from '@/lib/config';
 import { getQrSecret, signTicketPayload } from '@/lib/ticket-crypto';
@@ -27,7 +28,9 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ or
 
   const { data: order, error } = await db
     .from('orders')
-    .select('*, events(title, date, location)')
+    .select(
+      'id, order_number, event_id, buyer_name, buyer_email, buyer_phone, total_amount, payment_method, payment_status, payment_proof_url, expires_at, paid_at, rejected_reason, created_at, events(title, date, location)',
+    )
     .eq('order_number', orderNumber)
     .single();
 
@@ -35,7 +38,9 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ or
 
   const { data: tickets } = await db
     .from('tickets')
-    .select('*, ticket_tiers(name, price)')
+    .select(
+      'id, order_id, ticket_tier_id, ticket_code, qr_code_hash, attendee_name, is_checked_in, checked_in_at, created_at, ticket_tiers(name, price)',
+    )
     .eq('order_id', order.id);
 
   let secret: string | null = null;
@@ -64,5 +69,11 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ or
     }
   });
 
-  return <OrderStatusClient order={order} tickets={enrichedTickets} config={config} />;
+  return (
+    <OrderStatusClient
+      order={order as unknown as OrderItem}
+      tickets={enrichedTickets as unknown as TicketItem[]}
+      config={config}
+    />
+  );
 }

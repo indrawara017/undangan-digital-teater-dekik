@@ -24,11 +24,19 @@ export function DistributionView() {
 
   const queryData = useCallback(async () => {
     const [eRes, gRes, iRes] = await Promise.all([
-      supabase.from('events').select('*').order('created_at', { ascending: false }),
-      supabase.from('guests').select('*').order('created_at', { ascending: false }),
+      supabase
+        .from('events')
+        .select('id, title, slug, date, location, created_at')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('guests')
+        .select('id, name, slug, category, gender, whatsapp, ai_message, created_at')
+        .order('created_at', { ascending: false }),
       supabase
         .from('invitations')
-        .select('*, guests(*)')
+        .select(
+          'id, guest_id, event_id, rsvp_status, checked_in, checked_in_at, created_at, guests(id, name, slug, category, gender, whatsapp, ai_message)',
+        )
         .order('created_at', { ascending: false }),
     ]);
     return {

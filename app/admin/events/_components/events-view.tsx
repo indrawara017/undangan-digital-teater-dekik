@@ -102,7 +102,9 @@ export function EventsView() {
   const queryEvents = useCallback(async () => {
     const { data } = await supabase
       .from('events')
-      .select('*')
+      .select(
+        'id, title, slug, creator, director, status, date, end_date, location, gmaps_url, description, is_audio_enabled, audio_url, youtube_url, spotify_url, created_at',
+      )
       .order('date', { ascending: false });
     return (data as EventItem[] | null) ?? [];
   }, []);

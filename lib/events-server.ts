@@ -22,7 +22,9 @@ export const findActiveTiersByEventId = cache(
   async (eventId: string): Promise<TicketTierItem[]> => {
     const { data } = await supabase
       .from('ticket_tiers')
-      .select('*')
+      .select(
+        'id, event_id, name, description, price, quota, available_quota, max_per_order, sales_start, sales_end, is_active, sort_order, created_at',
+      )
       .eq('event_id', eventId)
       .eq('is_active', true)
       .order('sort_order', { ascending: true });

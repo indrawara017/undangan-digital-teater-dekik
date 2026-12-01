@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { getEventSlug } from '@/lib/assets';
 import { getQrSecret, signTicketPayload } from '@/lib/ticket-crypto';
 import { getServerDbClient } from '@/lib/supabase-server';
-import type { EventItem, GuestItem } from '@/lib/types';
+import type { EventItem, GuestItem, InvitationItem } from '@/lib/types';
 import GuestClient from './_components/guest-client';
 import { MissingInvitationView } from './_components';
 
@@ -21,7 +21,7 @@ const findGuestBySlug = cache(async (slug: string): Promise<GuestItem | null> =>
 
   const { data: exactGuest } = await db
     .from('guests')
-    .select('*')
+    .select('id, name, slug, category, gender, whatsapp, ai_message, created_at')
     .eq('slug', slug)
     .maybeSingle();
 
@@ -51,7 +51,7 @@ const findGuestBySlug = cache(async (slug: string): Promise<GuestItem | null> =>
 
   const { data: fullGuest } = await db
     .from('guests')
-    .select('*')
+    .select('id, name, slug, category, gender, whatsapp, ai_message, created_at')
     .eq('id', matched.id)
     .maybeSingle();
 
@@ -101,7 +101,13 @@ export default async function GuestPage({ params, searchParams }: Props) {
       );
     }
 
-    const { data: eventData } = await db.from('events').select('*').eq('id', eventIdParam).single();
+    const { data: eventData } = await db
+      .from('events')
+      .select(
+        'id, title, slug, creator, director, status, date, end_date, location, gmaps_url, description, is_audio_enabled, audio_url, youtube_url, spotify_url, created_at',
+      )
+      .eq('id', eventIdParam)
+      .single();
 
     if (!eventData) {
       return (
@@ -183,7 +189,12 @@ export default async function GuestPage({ params, searchParams }: Props) {
     }
   }
 
-  let query = db.from('invitations').select('*, events(*)').eq('guest_id', guest.id);
+  let query = db
+    .from('invitations')
+    .select(
+      'id, guest_id, event_id, rsvp_status, checked_in, checked_in_at, created_at, events(id, title, slug, creator, director, status, date, end_date, location, gmaps_url, description, is_audio_enabled, audio_url, youtube_url, spotify_url, created_at)',
+    )
+    .eq('guest_id', guest.id);
 
   if (targetEventId) {
     query = query.eq('event_id', targetEventId);
@@ -217,8 +228,14 @@ export default async function GuestPage({ params, searchParams }: Props) {
     console.error('[GuestPage] QR secret unavailable:', err);
   }
 
-  const invitationWithToken = {
-    ...targetInvitation,
+  const invitationRecord = targetInvitation as unknown as InvitationItem;
+  const resolvedEvent = Array.isArray(invitationRecord.events)
+    ? invitationRecord.events[0]
+    : invitationRecord.events;
+
+  const invitationWithToken: InvitationItem = {
+    ...invitationRecord,
+    events: resolvedEvent ?? null,
     signed_qr_token: signedQrToken,
   };
 
@@ -226,7 +243,7 @@ export default async function GuestPage({ params, searchParams }: Props) {
     <GuestClient
       guest={guest}
       invitation={invitationWithToken}
-      event={targetInvitation.events}
+      event={resolvedEvent as EventItem}
       bucketUrl={bucketUrl}
       isPreview={false}
     />
