@@ -58,7 +58,7 @@ export function CompactCastSection({ castList, onZoomImage }: CompactCastSection
 
   return (
     <div className="w-full space-y-6 md:space-y-8">
-      <ScriptTypewriterHeader title="Pemeran & Tim Produksi" subtitle="Jajaran Seniman" align="center" />
+      <ScriptTypewriterHeader title="Para Pemeran" subtitle="Jajaran Seniman" align="center" />
 
       {/* Main Page Compact Teaser Grid */}
       <motion.div

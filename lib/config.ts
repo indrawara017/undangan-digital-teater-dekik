@@ -92,7 +92,7 @@ export const DEFAULT_TIMELINE: TimelineEventItem[] = [
   {
     year: '2021',
     title: 'Pementasan Perdana',
-    desc: 'Menggelar lakon perdana di panggung alternatif. Mengasah kemampuan keaktoran, penyutradaraan, dan penataan panggung sebagai karya orisinal pertama Teater Dekik.',
+    desc: 'Menggelar pementasan perdana di panggung alternatif. Mengasah kemampuan keaktoran, penyutradaraan, dan penataan panggung sebagai karya orisinal pertama Teater Dekik.',
     tag: 'Pentas Pertama',
   },
   {

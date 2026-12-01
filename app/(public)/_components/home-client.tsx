@@ -332,7 +332,7 @@ export function HomeClient({
   const currentYear = new Date(referenceTime).getFullYear();
   const foundingMarqueeYear =
     foundingYear.match(/\b(19|20)\d{2}\b/)?.[0] ?? foundingYear;
-  const marqueePhrase = `${foundingMarqueeYear} - ${currentYear} · BERSATU BERSAMA DAN TERUS BERKARYA · Teater dekik jaya · SMA NEGERI 1 KRAKSAAN · `;
+  const marqueePhrase = `${foundingMarqueeYear} - ${currentYear} · BERSATU BERSAMA DAN TERUS BERKARYA · Teater Dekik Jaya · SMA NEGERI 1 KRAKSAAN · `;
 
   const scrollRunway = (direction: -1 | 1) => {
     const el = runwayRef.current;
@@ -515,12 +515,12 @@ export function HomeClient({
       {/* ===== 2. PORTRAIT POSTER RUNWAY (SWIPEABLE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
       {orderedEvents.length > 0 && (
         <section
-          aria-label="Repertoar Pementasan"
+          aria-label="Jejak Pementasan"
           className="bg-stage-noir text-stage-noir-ink border-b border-stage-noir-line"
         >
           <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4 border-b border-stage-noir-line">
             <p className="text-micro font-mono uppercase tracking-[0.22em] text-stage-noir-muted">
-              Repertoar &amp; Lakon
+              Jejak Pementasan
             </p>
             <div className="flex items-center gap-3 sm:gap-4">
               {orderedEvents.length > 1 && (
@@ -633,10 +633,10 @@ export function HomeClient({
           <div className="flex flex-wrap items-end justify-between gap-4 mb-6 sm:mb-8">
             <div>
               <p className="text-micro font-mono uppercase tracking-[0.22em] text-cobalt">
-                Jadwal Pementasan
+                Agenda Panggung
               </p>
               <h2 className="font-serif-editorial text-[clamp(1.75rem,4vw,3rem)] font-normal text-cobalt tracking-tight mt-1">
-                Kalender <span className="font-sans italic">Pementasan</span>
+                Jadwal <span className="font-sans italic">Pementasan</span>
               </h2>
             </div>
             <Link
@@ -650,7 +650,7 @@ export function HomeClient({
 
           {upcomingEvents.length === 0 ? (
             <div className="border-y border-cobalt-line py-10 text-center text-cobalt text-sm">
-              Belum ada jadwal pementasan aktif saat ini.
+              Belum ada jadwal pementasan aktif. Naskah berikutnya sedang berproses.
             </div>
           ) : (
             <div className="border-y border-cobalt-line divide-y divide-cobalt-line">
@@ -810,7 +810,7 @@ export function HomeClient({
               <p className="mt-5 text-sm sm:text-base text-stage-sand/85 leading-relaxed max-w-md">
                 Laboratorium kreatif Seni Drama SMA Negeri 1 Kraksaan yang menumbuhkan seni peran,
                 sastra, tata panggung, dan kepekaan sosial — merawat budaya lewat riset masyarakat
-                serta pementasan lakon.
+                serta pementasan naskah.
               </p>
             </div>
 
@@ -818,8 +818,8 @@ export function HomeClient({
               <div className="grid grid-cols-3 border-y border-stage-sand/25 divide-x divide-stage-sand/25">
                 {[
                   { label: "Anggota", value: memberCount > 0 ? `${memberCount}` : "20+" },
-                  { label: "Lakon", value: `${events.length}` },
-                  { label: "Berdiri", value: foundingYear },
+                  { label: "Pementasan", value: `${events.length}` },
+                  { label: "Sejak", value: foundingYear },
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -861,7 +861,7 @@ export function HomeClient({
                     Koleksi Resmi
                   </p>
                   <h3 className="font-serif-editorial text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight mt-1">
-                    Merchandise <span className="font-sans italic">Teater Dekik</span>
+                    Merchandise <span className="font-sans italic">Dekik</span>
                   </h3>
                 </div>
                 <Link

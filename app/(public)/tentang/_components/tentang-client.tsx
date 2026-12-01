@@ -54,7 +54,7 @@ const LEARNING_FIELDS = [
   {
     code: '02',
     title: 'Sastra & Penulisan Naskah',
-    desc: 'Penggalian gagasan cerita, bedah struktur teks lakon, penciptaan naskah orisinal, dan pendalaman dramaturgi.',
+    desc: 'Penggalian gagasan cerita, bedah struktur naskah, penciptaan karya orisinal, dan pendalaman dramaturgi.',
   },
   {
     code: '03',
@@ -77,7 +77,7 @@ const CORE_PROGRAMS = [
   {
     code: '02',
     title: 'Pementasan Berbasis Riset',
-    desc: 'Produksi lakon yang berangkat dari observasi sosial kemasyarakatan sebagai aksi nyata yang berdampak bagi sekitar.',
+    desc: 'Produksi pementasan yang berangkat dari observasi sosial kemasyarakatan sebagai aksi nyata yang berdampak bagi sekitar.',
   },
   {
     code: '03',
@@ -136,7 +136,7 @@ export function TentangClient({
             Ekstrakurikuler seni pertunjukan di SMA Negeri 1 Kraksaan yang menjadi wadah utama siswa mengeksplorasi seni peran, sastra, dan tata panggung.
           </p>
           <p className="mt-5 text-sm sm:text-base text-stage-noir-muted leading-relaxed max-w-3xl">
-            Mengusung semboyan resmi &ldquo;Bersatu, Bersama dan Terus Berkarya&rdquo;, Teater Dekik tidak hanya mengejar penciptaan karya yang estetis, melainkan hadir sebagai laboratorium kreatif untuk membentuk karakter, kepercayaan diri, kepemimpinan, dan kepekaan sosial — merawat nilai budaya lokal lewat riset masyarakat dan pementasan lakon sebagai refleksi kehidupan nyata.
+            Mengusung semboyan resmi &ldquo;Bersatu, Bersama dan Terus Berkarya&rdquo;, Teater Dekik tidak hanya mengejar penciptaan karya yang estetis, melainkan hadir sebagai laboratorium kreatif untuk membentuk karakter, kepercayaan diri, kepemimpinan, dan kepekaan sosial — merawat nilai budaya lokal lewat riset masyarakat dan pementasan naskah sebagai refleksi kehidupan nyata.
           </p>
         </div>
       </section>
@@ -163,7 +163,7 @@ export function TentangClient({
 
           <div className="lg:col-span-7 p-8 sm:p-10 lg:p-12">
             <p className="text-micro font-mono uppercase tracking-[0.22em] text-cobalt mb-6">
-              Empat Pilar Misi
+              Empat Tiang Panggung
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
               {MISSION_PILLARS.map((item) => (
@@ -184,9 +184,9 @@ export function TentangClient({
         </div>
       </section>
 
-      {/* Bidang Pembelajaran & Kegiatan Utama on Noir */}
+      {/* Ruang Latihan & Kegiatan Utama on Noir */}
       <section
-        aria-label="Bidang Pembelajaran dan Kegiatan Utama"
+        aria-label="Ruang Latihan dan Kegiatan Utama"
         className="bg-stage-noir text-stage-noir-ink border-b border-stage-noir-line py-14 sm:py-18 px-4 sm:px-8"
       >
         <div className="max-w-6xl mx-auto space-y-12 sm:space-y-14">
@@ -196,7 +196,7 @@ export function TentangClient({
                 Laboratorium Kreatif
               </p>
               <h2 className="font-serif-editorial text-2xl sm:text-4xl font-normal tracking-tight">
-                Bidang <span className="font-sans italic">Pembelajaran</span>
+                Ruang <span className="font-sans italic">Latihan</span>
               </h2>
             </div>
 
@@ -253,11 +253,8 @@ export function TentangClient({
       >
         <div className="lg:col-span-5 bg-stage-burgundy text-stage-sand">
           <div className="lg:sticky lg:top-16 p-8 sm:p-12 lg:p-14">
-            <p className="text-micro font-mono tracking-[0.24em] uppercase opacity-75 mb-3">
-              Linimasa
-            </p>
             <h2 className="font-serif-editorial text-3xl sm:text-5xl font-normal leading-[1.04]">
-              Jejak Langkah <span className="font-sans italic">Panggung</span>
+              Babak <span className="font-sans italic">Perjalanan</span>
             </h2>
             <p className="mt-4 text-sm sm:text-base opacity-85 leading-relaxed">
               Kilas balik pertumbuhan ruang kreatif, penciptaan naskah, dan pementasan lintas angkatan yang membentuk Teater Dekik hari ini.

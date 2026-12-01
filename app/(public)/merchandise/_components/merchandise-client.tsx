@@ -89,7 +89,7 @@ export function MerchandiseClient({
           <h1 className="text-[clamp(2rem,5vw,3.75rem)] font-extrabold uppercase tracking-tight leading-[0.95]">
             Merchandise{' '}
             <span className="font-serif-editorial italic font-normal lowercase">
-              Teater Dekik
+              Dekik
             </span>
           </h1>
           <p className="text-stage-noir-muted text-sm sm:text-base mt-4 max-w-xl leading-relaxed">

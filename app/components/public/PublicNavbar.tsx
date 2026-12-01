@@ -13,11 +13,11 @@ const navLinks = [
   { href: '/merchandise', label: 'Merchandise' },
   { href: '/galeri', label: 'Galeri' },
   { href: '/keturunan', label: 'Keturunan' },
-  { href: '/tentang', label: 'Tentang' },
+  { href: '/tentang', label: 'Kisah Kami' },
 ];
 
 const secondaryLinks = [
-  { href: '/orders', label: 'Cek Tiket & Status Pesanan' },
+  { href: '/orders', label: 'Tiket Saya' },
   { href: '/faq', label: 'FAQ & Pusat Bantuan' },
 ];
 

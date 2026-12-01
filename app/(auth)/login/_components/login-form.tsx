@@ -69,7 +69,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
       >
         <div className="p-5 sm:p-8">
           <div className="text-center mb-6 space-y-1.5">
-            <h1 className="text-xl font-semibold text-content tracking-tight">Selamat Datang</h1>
+            <h1 className="text-xl font-semibold text-content tracking-tight">Selamat Datang di Belakang Panggung</h1>
             <p className="text-sm text-content-muted">
               Masuk ke Undangan Digital Teater Dekik
             </p>

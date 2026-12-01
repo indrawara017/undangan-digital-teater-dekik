@@ -45,10 +45,10 @@ export function EditorialCastSection({
             Ensemble &amp; Kreatif
           </p>
           <h2 className="font-serif-editorial text-3xl sm:text-4xl font-normal tracking-tight leading-tight">
-            Pemeran &amp; <span className="font-sans italic">Tim Pementasan</span>
+            Para <span className="font-sans italic">Pemeran</span>
           </h2>
           <p className="mt-3 text-sm text-stage-sand/80 leading-relaxed">
-            Para aktor, sutradara, pemusik, dan penata artistik yang menghidupkan lakon ini.
+            Para aktor, sutradara, pemusik, dan penata artistik yang menghidupkan pementasan ini.
           </p>
           {hasMore && (
             <button

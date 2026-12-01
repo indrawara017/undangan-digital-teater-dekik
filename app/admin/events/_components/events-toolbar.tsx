@@ -20,7 +20,7 @@ export function EventsToolbar({
       <AdminSearchInput
         value={searchQuery}
         onChange={setSearchQuery}
-        placeholder="Cari judul lakon, karya, atau lokasi..."
+        placeholder="Cari judul pementasan, karya, atau lokasi..."
         ariaLabel="Cari pementasan"
         clearLabel="Hapus pencarian pementasan"
       />

@@ -35,7 +35,7 @@ const faqData = [
         a: 'Tunjukkan QR E-Tiket di ponsel Anda (baik pembeli tiket publik maupun tamu undangan digital) kepada panitia di pintu masuk.',
       },
       {
-        q: 'Apakah boleh memotret atau merekam selama lakon?',
+        q: 'Apakah boleh memotret atau merekam selama pementasan?',
         a: 'Demi kekhusyukan pertunjukan, pengambilan foto dan video tidak diperbolehkan. Dokumentasi resmi akan dibagikan di halaman Galeri.',
       },
     ],

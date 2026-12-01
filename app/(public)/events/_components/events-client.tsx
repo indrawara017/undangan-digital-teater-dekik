@@ -47,10 +47,10 @@ export function EventsClient({
               Musim Pementasan
             </p>
             <h1 className="text-[clamp(2rem,5.5vw,3.75rem)] font-extrabold uppercase tracking-tight leading-[0.95]">
-              Jadwal &amp;
+              Naskah &amp;
               <br />
               <span className="font-serif-editorial italic font-normal lowercase">
-                repertoar panggung
+                pementasan
               </span>
             </h1>
             <p className="text-sm sm:text-base text-stage-noir-muted max-w-xl mt-5 leading-relaxed">
@@ -62,7 +62,7 @@ export function EventsClient({
             href="/tentang"
             className="inline-flex w-fit items-center gap-2 px-6 py-2.5 rounded-pill border border-stage-noir-ink text-xs font-semibold uppercase tracking-[0.16em] text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors shrink-0"
           >
-            <span>Tentang Komunitas</span>
+            <span>Kisah Kami</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -74,13 +74,13 @@ export function EventsClient({
           {activeEvents.length === 0 ? (
             <div className="py-20 text-center border-y border-paper-line space-y-3">
               <p className="text-paper-muted text-sm">
-                Belum ada pementasan yang akan dimulai saat ini.
+                Belum ada pementasan yang akan dimulai. Naskah berikutnya sedang berproses.
               </p>
               <Link
                 href="/tentang#linimasa"
                 className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-cobalt hover:underline"
               >
-                <span>Lihat Arsip &amp; Linimasa</span>
+                <span>Buka Arsip Naskah</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>

@@ -285,7 +285,7 @@ describe('HomeClient Jejak Karya Pementasan (Linimasa Sejarah)', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: /merchandise teater dekik/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /merchandise dekik/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /jejak karya pementasan/i })).not.toBeInTheDocument();
   });
 });
@@ -398,7 +398,7 @@ describe('HomeClient Sponsor Berjalan (Sponsor & Mitra)', () => {
     const marqueeSection = container.querySelector('section[aria-label="Sorotan Musim"]');
     expect(marqueeSection).not.toHaveTextContent(/sandyakala/i);
 
-    expect(screen.getByRole('region', { name: /repertoar pementasan/i })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: /jejak pementasan/i })).toHaveTextContent(
       'Sandyakala'
     );
   });
@@ -426,7 +426,7 @@ describe('HomeClient Repertoar & Lakon runway', () => {
       />
     );
 
-    const section = screen.getByRole('region', { name: /repertoar pementasan/i });
+    const section = screen.getByRole('region', { name: /jejak pementasan/i });
     expect(within(section).queryByRole('button', { name: /geser poster ke kiri/i })).not.toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: /geser poster ke kanan/i })).not.toBeInTheDocument();
 
@@ -463,7 +463,7 @@ describe('HomeClient Repertoar & Lakon runway', () => {
       />
     );
 
-    const section = screen.getByRole('region', { name: /repertoar pementasan/i });
+    const section = screen.getByRole('region', { name: /jejak pementasan/i });
     const leftBtn = within(section).getByRole('button', { name: /geser poster ke kiri/i });
     const rightBtn = within(section).getByRole('button', { name: /geser poster ke kanan/i });
 
@@ -510,7 +510,7 @@ describe('HomeClient Repertoar & Lakon runway', () => {
       />
     );
 
-    const repertoire = screen.getByRole('region', { name: /repertoar pementasan/i });
+    const repertoire = screen.getByRole('region', { name: /jejak pementasan/i });
     expect(within(repertoire).getByText(/17 Agustus 2024 · Arsip/i)).toBeInTheDocument();
 
     const calendar = screen.getByRole('region', { name: /jadwal pementasan/i });

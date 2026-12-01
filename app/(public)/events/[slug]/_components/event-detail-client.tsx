@@ -359,7 +359,7 @@ export function EventDetailClient({
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-paper-line pb-4 mb-8">
                 <div>
                   <p className="text-micro font-mono uppercase tracking-[0.22em] text-cobalt">
-                    Arsip Media
+                    Rekam Jejak
                   </p>
                   <h2 className="font-serif-editorial text-3xl sm:text-4xl font-normal tracking-tight mt-1">
                     {hasBothMedia
@@ -472,7 +472,7 @@ export function EventDetailClient({
               <div className="flex items-end justify-between gap-4 border-b border-paper-line pb-4 mb-8">
                 <div>
                   <p className="text-micro font-mono uppercase tracking-[0.22em] text-paper-muted">
-                    Edisi Lakon
+                    Edisi Pementasan
                   </p>
                   <h2 className="font-serif-editorial text-3xl sm:text-4xl font-normal tracking-tight mt-1">
                     Merchandise Resmi

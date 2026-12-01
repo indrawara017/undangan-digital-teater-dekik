@@ -57,18 +57,24 @@ const siteUrl = getSiteUrl();
 const googleSiteVerification = getGoogleSiteVerification();
 
 const author = "Indra Wardana";
-const tagline = "Bersatu, Bersama dan Terus Berkarya.";
+const siteName = "Teater Dekik";
+
+// Judul ≤ ~55 karakter agar tidak terpotong di Google
+const title = "Teater Dekik — Seni Drama SMA Negeri 1 Kraksaan";
+
+// Deskripsi ≤ ~155 karakter, kata kunci utama di depan
 const description =
-  "Portal resmi Seni Drama Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): laboratorium kreatif seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise di teaterdekik.studio.";
+  "Teater Dekik SMA Negeri 1 Kraksaan (sejak 2010): jadwal pementasan, tiket, galeri, dan arsip naskah. Bersatu, Bersama dan Terus Berkarya.";
+
+// Versi lebih panjang khusus untuk kartu share (OG/Twitter)
+const socialDescription =
+  "Teater Dekik (SMA Negeri 1 Kraksaan, berdiri 18 Juli 2010): laboratorium kreatif seni peran, sastra, tata panggung, jadwal pementasan, e-tiket, galeri, dan merchandise.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: {
-    default: `Teater Dekik — ${tagline}`,
-    template: "%s",
-  },
+  title: { default: title, template: "%s" },
   description,
-  applicationName: "Teater Dekik",
+  applicationName: siteName,
   keywords: [
     "Teater Dekik",
     "Seni Drama Teater Dekik",
@@ -82,13 +88,13 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: author }],
   creator: author,
-  publisher: "Teater Dekik",
-  alternates: { canonical: "/" },
+  publisher: siteName,
   verification: googleSiteVerification
     ? { google: googleSiteVerification }
     : undefined,
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "any" },
       { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
       { url: "/icon-96.png", sizes: "96x96", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -97,18 +103,20 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "Teater Dekik — SMA Negeri 1 Kraksaan",
-    description,
+    title,
+    description: socialDescription,
     url: siteUrl,
-    siteName: "Teater Dekik",
-    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Logo Teater Dekik" }],
+    siteName,
+    images: [
+      { url: "/icon-512.png", width: 512, height: 512, alt: "Logo Teater Dekik" },
+    ],
     locale: "id_ID",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Teater Dekik — SMA Negeri 1 Kraksaan",
-    description,
+    title,
+    description: socialDescription,
     images: ["/icon-512.png"],
   },
   robots: {

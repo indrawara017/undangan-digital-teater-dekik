@@ -63,7 +63,8 @@ describe('PublicNavbar Component', () => {
     expect(screen.getByRole('link', { name: /^pementasan$/i })).toHaveAttribute('href', '/events');
     expect(screen.getByRole('link', { name: /^merchandise$/i })).toHaveAttribute('href', '/merchandise');
     expect(screen.getByRole('link', { name: /^galeri$/i })).toHaveAttribute('href', '/galeri');
-    expect(screen.getByRole('link', { name: /^tentang$/i })).toHaveAttribute('href', '/tentang');
+    expect(screen.getByRole('link', { name: /^kisah kami$/i })).toHaveAttribute('href', '/tentang');
+    expect(screen.getByRole('link', { name: /^tiket saya$/i })).toHaveAttribute('href', '/orders');
   });
 
   it('should forward custom ticketHref prop to checkout button', () => {

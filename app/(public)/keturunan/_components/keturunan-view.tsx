@@ -20,7 +20,7 @@ export function KeturunanView({
               Keluarga Besar &middot; Regenerasi Teater Dekik
             </p>
             <h1 className="font-serif-editorial text-4xl sm:text-6xl font-normal tracking-tight leading-[1.04]">
-              Keturunan Anggota{' '}
+              Keturunan{' '}
               <span className="italic text-primary">Teater Dekik</span>
             </h1>
             <p className="text-base sm:text-lg text-stage-noir-muted mt-5 leading-relaxed max-w-2xl">
@@ -50,7 +50,7 @@ export function KeturunanView({
           <div className="max-w-3xl mx-auto border border-stage-sand/25 bg-stage-noir/35 p-10 text-center">
             <Users className="w-8 h-8 mx-auto mb-3 opacity-70" />
             <h2 className="font-serif-editorial text-2xl mb-2">
-              Data Keturunan Belum Tersedia
+              Silsilah belum tersedia.
             </h2>
             <p className="text-sm text-stage-sand/75">
               Daftar keturunan anggota dan struktur formalnya sedang diperbarui oleh

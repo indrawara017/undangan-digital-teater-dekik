@@ -32,7 +32,7 @@ describe('QRScannerModal full-screen continuous gate scanner (WP8)', () => {
         isOpen
         onClose={vi.fn()}
         onCheckIn={onCheckIn}
-        autoDismissMs={120}
+        autoDismissMs={350}
       />,
     );
 
@@ -42,14 +42,17 @@ describe('QRScannerModal full-screen continuous gate scanner (WP8)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
+      expect(screen.getByText('Check-In Berhasil')).toBeInTheDocument();
+      expect(screen.getByText('1 masuk')).toBeInTheDocument();
     });
-    expect(screen.getByText('Check-In Berhasil')).toBeInTheDocument();
-    expect(screen.getByText('1 masuk')).toBeInTheDocument();
 
     // Otomatis hilang setelah jeda singkat tanpa menutup modal
-    await waitFor(() => {
-      expect(screen.queryByText('Budi Santoso')).not.toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Budi Santoso')).not.toBeInTheDocument();
+      },
+      { timeout: 1500 },
+    );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -84,8 +87,8 @@ describe('QRScannerModal full-screen continuous gate scanner (WP8)', () => {
 
       await waitFor(() => {
         expect(screen.getByText(expectedTitle)).toBeInTheDocument();
+        expect(screen.getByText(/Saran tindakan:/i)).toBeInTheDocument();
       });
-      expect(screen.getByText(/Saran tindakan:/i)).toBeInTheDocument();
     },
   );
 });

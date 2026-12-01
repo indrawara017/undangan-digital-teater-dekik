@@ -55,7 +55,7 @@ export function LocationSection({
       <div className="max-w-5xl mx-auto px-6 md:px-12 flex flex-col gap-10 md:gap-12">
         <motion.div variants={premiumFadeIn} className="text-center">
           <ScriptTypewriterHeader
-            title="Waktu & Tempat"
+            title="Waktu & Panggung"
             subtitle="Pelaksanaan"
             align="center"
           />
