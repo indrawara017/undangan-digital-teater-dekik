@@ -45,7 +45,7 @@ export function TicketSection({
   ticketError,
   setTicketError,
 }: TicketSectionProps) {
-  if (ticketError) return null;
+  if (ticketError || !ticketUrl) return null;
 
   return (
     <motion.section

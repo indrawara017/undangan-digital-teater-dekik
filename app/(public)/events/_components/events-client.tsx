@@ -25,9 +25,11 @@ interface EventItem extends PublicEvent {
 
 export function EventsClient({
   events,
+  posterUrls,
   referenceTime,
 }: {
   events: EventItem[];
+  posterUrls?: Record<string, string>;
   referenceTime: number;
 }) {
   const orderedEvents = orderPublicEvents(events, referenceTime);
@@ -90,6 +92,9 @@ export function EventsClient({
                 const slug = getEventSlug(event);
                 const dateText = formatEventDateId(event.date, 'Jadwal Segera');
                 const timeText = formatEventTimeWib(event.date, false);
+                const posterUrl = posterUrls
+                  ? posterUrls[event.id]
+                  : getEventPosterUrl(event.id);
 
                 return (
                   <article
@@ -106,16 +111,18 @@ export function EventsClient({
                           {event.title}
                         </span>
                       </div>
-                      <OptimizedImage
-                        src={getEventPosterUrl(event.id)}
-                        alt={event.title}
-                        fill
-                        sizes="(max-width: 640px) 200px, 220px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                        onError={(error) => {
-                          error.currentTarget.style.display = 'none';
-                        }}
-                      />
+                      {posterUrl && (
+                        <OptimizedImage
+                          src={posterUrl}
+                          alt={event.title}
+                          fill
+                          sizes="(max-width: 640px) 200px, 220px"
+                          className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          onError={(error) => {
+                            error.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      )}
                     </Link>
 
                     <div className="flex-1 min-w-0 w-full space-y-4 text-center sm:text-left">

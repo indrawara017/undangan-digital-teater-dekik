@@ -1,6 +1,10 @@
 import { TentangClient } from './_components';
 import { getGlobalHistory } from '@/lib/config';
-import { getCachedPublicEvents, getPublicMembersDirectory } from '@/lib/public-data';
+import {
+  getCachedEventPosterUrls,
+  getCachedPublicEvents,
+  getPublicMembersDirectory,
+} from '@/lib/public-data';
 
 export const revalidate = 60;
 
@@ -16,7 +20,17 @@ export default async function TentangPage() {
     getCachedPublicEvents(),
     getPublicMembersDirectory(),
   ]);
-  const timelineEvents = await getGlobalHistory(events);
+  const [timelineEvents, posterUrls] = await Promise.all([
+    getGlobalHistory(events),
+    getCachedEventPosterUrls(events),
+  ]);
 
-  return <TentangClient members={members} timelineEvents={timelineEvents} events={events} />;
+  return (
+    <TentangClient
+      members={members}
+      timelineEvents={timelineEvents}
+      events={events}
+      posterUrls={posterUrls}
+    />
+  );
 }

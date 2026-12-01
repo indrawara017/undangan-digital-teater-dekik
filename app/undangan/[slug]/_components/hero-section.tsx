@@ -47,13 +47,15 @@ export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, forma
     <main className="relative min-h-dvh w-full overflow-hidden flex flex-col items-center justify-center">
       {/* HERO BACKGROUND IMAGE */}
       <div className="absolute inset-0 z-0">
-        <motion.div 
-          initial={{ scale: 1.08, opacity: 0 }}
-          animate={{ scale: 1, opacity: 0.7 }}
-          transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url(${bgUrl})` }}
-        />
+        {bgUrl && (
+          <motion.div
+            initial={{ scale: 1.08, opacity: 0 }}
+            animate={{ scale: 1, opacity: 0.7 }}
+            transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${bgUrl})` }}
+          />
+        )}
         {/* Dramatic Vignette */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,var(--app-bg)_100%)] opacity-60 pointer-events-none" />
         <div className="absolute inset-0 bg-page/30 pointer-events-none" />

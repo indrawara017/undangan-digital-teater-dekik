@@ -3,6 +3,7 @@ import { HomeClient } from '@/app/(public)/_components/home-client';
 import { getGlobalConfig, getGlobalHistory } from '@/lib/config';
 import {
   getCachedActiveMerchandise,
+  getCachedEventPosterUrls,
   getCachedHomeSponsors,
   getCachedMembers,
   getCachedPublicEvents,
@@ -32,9 +33,10 @@ export default async function HomePage() {
     getCachedMembers(),
   ]);
 
-  const [timeline, sponsors] = await Promise.all([
+  const [timeline, sponsors, posterUrls] = await Promise.all([
     getGlobalHistory(events),
     getCachedHomeSponsors(events),
+    getCachedEventPosterUrls(events),
   ]);
 
   const foundingEntry = timeline.find(
@@ -98,6 +100,7 @@ export default async function HomePage() {
       />
       <HomeClient
         events={events}
+        posterUrls={posterUrls}
         config={config}
         sponsors={sponsors}
         sponsorLogos={sponsors.map((s) => s.url)}

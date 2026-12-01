@@ -12,6 +12,7 @@ const FloatingAudioPlayer = dynamic(
 );
 
 import type { GlobalConfig } from '@/lib/config';
+import { extractStorageTimestamp, findEventAssetFile } from '@/lib/assets';
 import { formatEventAdminDateTime } from '@/lib/public-events';
 import type { EventItem, GuestItem, InvitationItem, StorageFileItem } from '@/lib/types';
 
@@ -63,6 +64,11 @@ export default function GuestClient({
   const isCheckedIn = !!invitation?.checked_in;
   const [cast, setCast] = useState<StorageFileItem[]>([]);
   const [assignedCast, setAssignedCast] = useState<AssignedCastItem[]>([]);
+  const [resolvedAssets, setResolvedAssets] = useState<{
+    bgUrl: string;
+    posterUrl: string;
+    ticketUrl: string;
+  }>({ bgUrl: '', posterUrl: '', ticketUrl: '' });
 
   const getAssetUrl = (fileName: string) => {
     return `${bucketUrl}/${fileName}`;
@@ -105,13 +111,9 @@ export default function GuestClient({
 
     const fetchAdditionalData = async () => {
       const eventId = eventData.id;
-      const imagesToPreload = [
-        `${bucketUrl}/background.jpg`,
-        `${bucketUrl}/design.jpg`,
-        `${bucketUrl}/ticket.jpg`,
-      ];
 
       const [
+        rootAssetsRes,
         sponsorRes,
         logoRes,
         castRes,
@@ -119,6 +121,7 @@ export default function GuestClient({
         eventCastRes,
         configRes,
       ] = await Promise.allSettled([
+        supabase.storage.from('assets').list(eventId),
         supabase.storage.from('assets').list(`${eventId}/sponsors`),
         supabase.storage.from('assets').list(`${eventId}/logos`),
         supabase.storage.from('assets').list(`${eventId}/cast`),
@@ -129,19 +132,31 @@ export default function GuestClient({
           .order('sort_order', { ascending: true }),
         supabase.storage.from('assets').download(`${eventId}/event_cast.json`),
         supabase.storage.from('assets').download('global/config.json'),
-        ...imagesToPreload.map(
-          (src) =>
-            new Promise((resolve) => {
-              const img = new Image();
-              img.src = src;
-              img.onload = resolve;
-              img.onerror = resolve;
-            })
-        ),
         minIntroDelay,
       ]);
 
       if (!active) return;
+
+      let nextBgUrl = '';
+      let nextPosterUrl = '';
+      let nextTicketUrl = '';
+      if (rootAssetsRes.status === 'fulfilled' && rootAssetsRes.value.data) {
+        const rootFiles = rootAssetsRes.value.data;
+        const buildVerifiedUrl = (canonicalFileName: string) => {
+          const matched = findEventAssetFile(rootFiles, canonicalFileName);
+          if (!matched) return '';
+          const ts = extractStorageTimestamp(matched);
+          return `${bucketUrl}/${matched.name}${ts ? `?t=${ts}` : ''}`;
+        };
+        nextBgUrl = buildVerifiedUrl('background.jpg');
+        nextPosterUrl = buildVerifiedUrl('design.jpg');
+        nextTicketUrl = buildVerifiedUrl('ticket.jpg');
+      }
+      setResolvedAssets({
+        bgUrl: nextBgUrl,
+        posterUrl: nextPosterUrl,
+        ticketUrl: nextTicketUrl,
+      });
 
       if (sponsorRes.status === 'fulfilled' && sponsorRes.value.data) {
         let fetched = sponsorRes.value.data.filter(
@@ -226,8 +241,7 @@ export default function GuestClient({
     );
   }
 
-  const bgUrl = getAssetUrl('background.jpg');
-  const ticketUrl = getAssetUrl('ticket.jpg');
+  const { bgUrl, posterUrl, ticketUrl } = resolvedAssets;
 
   // Welcome / Cover Screen with smooth AnimatePresence transition from Loader
   if (loading || !isCoverOpened) {
@@ -259,17 +273,19 @@ export default function GuestClient({
             )}
             
             <div className="absolute inset-0 z-0">
-              <OptimizedImage
-                src={bgUrl}
-                alt="Theater Event Background"
-                fill
-                priority
-                sizes="100vw"
-                className="object-cover opacity-65 scale-105 transition-all duration-1000"
-                onError={(e) => {
-                  e.currentTarget.style.opacity = '0.25';
-                }}
-              />
+              {bgUrl && (
+                <OptimizedImage
+                  src={bgUrl}
+                  alt="Theater Event Background"
+                  fill
+                  priority
+                  sizes="100vw"
+                  className="object-cover opacity-65 scale-105 transition-all duration-1000"
+                  onError={(e) => {
+                    e.currentTarget.style.opacity = '0.25';
+                  }}
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-page via-page/60 to-page/75" />
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,var(--app-backdrop)_100%)] pointer-events-none" />
             </div>
@@ -388,6 +404,7 @@ export default function GuestClient({
           <SynopsisSection 
             eventData={eventData} 
             getAssetUrl={getAssetUrl} 
+            posterUrl={posterUrl}
             setZoomedImage={setZoomedImage} 
           />
         )}

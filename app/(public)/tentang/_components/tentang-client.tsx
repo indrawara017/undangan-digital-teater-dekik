@@ -18,6 +18,7 @@ interface TentangClientProps {
   members: MemberItem[];
   timelineEvents?: TimelineEventItem[];
   events?: EventItem[];
+  posterUrls?: Record<string, string>;
   referenceTime?: number;
 }
 
@@ -105,6 +106,7 @@ export function TentangClient({
   members,
   timelineEvents,
   events = [],
+  posterUrls,
   referenceTime,
 }: TentangClientProps) {
   const [failedPosters, setFailedPosters] = useState<Record<string, boolean>>({});
@@ -269,7 +271,9 @@ export function TentangClient({
               const eventHref = getTimelineEventHref(item, timelineEventsById);
               const posterUrl =
                 item.eventId && !failedPosters[item.eventId]
-                  ? getEventPosterUrl(item.eventId)
+                  ? posterUrls
+                    ? posterUrls[item.eventId] || ''
+                    : getEventPosterUrl(item.eventId)
                   : '';
               return (
                 <div

@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import { PublicNavbar, PublicFooter, PublicFooterContent } from '@/app/components/public';
 import { DEFAULT_CONFIG } from '@/lib/config';
-import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
-import { getCachedPublicEvents } from '@/lib/public-data';
+import { getEventSlug } from '@/lib/assets';
+import { getCachedEventPosterUrls, getCachedPublicEvents } from '@/lib/public-data';
 import {
   getReferenceTimestamp,
   isPublicEventReadyToOrder,
@@ -30,10 +30,14 @@ async function resolveNavbarContext(): Promise<PublicNavbarContext> {
         ? `/events/${getEventSlug(readyEvents[0])}/checkout`
         : '/events';
 
+    const posterMap = highlight?.id
+      ? await getCachedEventPosterUrls([highlight])
+      : {};
+
     return {
       ticketHref,
       highlightTitle: highlight?.title,
-      highlightImage: highlight?.id ? getEventPosterUrl(highlight.id) : undefined,
+      highlightImage: highlight?.id ? posterMap[highlight.id] : undefined,
     };
   } catch {}
 

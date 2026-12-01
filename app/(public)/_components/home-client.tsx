@@ -31,6 +31,7 @@ export type { SponsorItem };
 
 interface HomeClientProps {
   events: EventItem[];
+  posterUrls?: Record<string, string>;
   config?: GlobalConfig;
   sponsorLogos?: string[];
   sponsors?: SponsorItem[];
@@ -237,6 +238,7 @@ function selectHomeTimelinePreview(
 
 export function HomeClient({
   events,
+  posterUrls,
   config,
   sponsorLogos = [],
   sponsors = [],
@@ -564,6 +566,9 @@ export function HomeClient({
                   : upcoming
                     ? "Segera Hadir"
                     : "Arsip";
+                const posterUrl = posterUrls
+                  ? posterUrls[ev.id]
+                  : getEventPosterUrl(ev.id);
 
                 return (
                   <Link
@@ -576,16 +581,18 @@ export function HomeClient({
                         {ev.title}
                       </span>
                     </div>
-                    <OptimizedImage
-                      src={getEventPosterUrl(ev.id)}
-                      alt={ev.title}
-                      fill
-                      sizes="(max-width: 640px) 210px, 265px"
-                      className="object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
+                    {posterUrl && (
+                      <OptimizedImage
+                        src={posterUrl}
+                        alt={ev.title}
+                        fill
+                        sizes="(max-width: 640px) 210px, 265px"
+                        className="object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
                     <div
                       className="absolute inset-0 bg-gradient-to-t from-stage-noir via-stage-noir/45 to-transparent pointer-events-none"
                       aria-hidden="true"

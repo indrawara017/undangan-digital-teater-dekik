@@ -14,7 +14,10 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+import { CACHE_TAGS } from './cache-tags';
 import {
+  getCachedEventDetailExtras,
+  getCachedEventPosterUrls,
   getCachedHomeSponsors,
   getCachedPublicEvents,
   resetPublicDataCaches,
@@ -98,5 +101,88 @@ describe('public-data cache & deduplication', () => {
     expect(merged.map((s) => s.displayName)).toEqual(['Mitra Utama', 'Sponsor Acara']);
     expect(merged[0].url).toContain('/global/sponsors/');
     expect(merged[1].url).toContain('/ev-1/sponsors/');
+  });
+
+  it('verifies event posters from storage and omits events without poster files to avoid upstream 400', async () => {
+    const listMock = vi.fn().mockImplementation((prefix: string) => {
+      if (prefix === 'ev-jpg') {
+        return Promise.resolve({
+          data: [{ name: 'design.jpg', updated_at: '2026-12-01T00:00:00.000Z' }],
+          error: null,
+        });
+      }
+      if (prefix === 'ev-webp') {
+        return Promise.resolve({
+          data: [{ name: 'design.webp', created_at: '2026-12-02T00:00:00.000Z' }],
+          error: null,
+        });
+      }
+      if (prefix === 'ev-legacy') {
+        return Promise.resolve({
+          data: [{ name: 'poster.png' }],
+          error: null,
+        });
+      }
+      if (prefix === 'ev-missing') {
+        return Promise.resolve({
+          data: [{ name: '.emptyFolderPlaceholder' }, { name: 'music.mp3' }],
+          error: null,
+        });
+      }
+      return Promise.resolve({ data: [], error: null });
+    });
+    storageFromMock.mockReturnValue({ list: listMock });
+
+    const posters = await getCachedEventPosterUrls([
+      { id: 'ev-jpg' },
+      { id: 'ev-webp' },
+      { id: 'ev-legacy' },
+      { id: 'ev-missing' },
+    ]);
+
+    expect(posters['ev-jpg']).toContain('/assets/ev-jpg/design.jpg?t=');
+    expect(posters['ev-webp']).toContain('/assets/ev-webp/design.webp?t=');
+    expect(posters['ev-legacy']).toContain('/assets/ev-legacy/poster.png');
+    expect(posters['ev-missing']).toBeUndefined();
+    expect(listMock).toHaveBeenCalledTimes(4);
+
+    // Order-independent cache hit
+    const cached = await getCachedEventPosterUrls([
+      { id: 'ev-missing' },
+      { id: 'ev-legacy' },
+      { id: 'ev-webp' },
+      { id: 'ev-jpg' },
+    ]);
+    expect(cached).toEqual(posters);
+    expect(listMock).toHaveBeenCalledTimes(4);
+
+    // Invalidated when events tag resets
+    resetPublicDataCaches([CACHE_TAGS.events]);
+    await getCachedEventPosterUrls([{ id: 'ev-jpg' }]);
+    expect(listMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('returns empty posterUrl from getCachedEventDetailExtras when event storage has no poster file', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 404 }),
+    );
+    fromMock.mockImplementation(() => ({
+      select: () => ({
+        eq: () => ({
+          order: () => ({
+            order: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }),
+        }),
+        order: vi.fn().mockResolvedValue({ data: [], error: null }),
+      }),
+    }));
+    storageFromMock.mockReturnValue({
+      list: vi.fn().mockResolvedValue({ data: [{ name: '.emptyFolderPlaceholder' }], error: null }),
+    });
+
+    const extras = await getCachedEventDetailExtras('72873032-2d96-4cf8-b954-a024561ca74b');
+    expect(extras.posterUrl).toBe('');
+
+    fetchSpy.mockRestore();
   });
 });

@@ -3,7 +3,6 @@ import {
   extractStorageTimestamp,
   findEventAssetFile,
   getEventAssetUrl,
-  getEventPosterUrl,
   getEventSponsorUrl,
   getGlobalSponsorUrl,
   parseSponsorDisplayName,
@@ -64,6 +63,7 @@ const globalCastCache = createTimedCache<CastDisplayItem[]>(PUBLIC_TTL_MS, OFFLI
 const homeSponsorsCache = createTimedCache<SponsorItem[]>(PUBLIC_TTL_MS, OFFLINE_COOLDOWN_MS);
 const galleriesCache = createTimedCache<GalleryItem[]>(PUBLIC_TTL_MS, OFFLINE_COOLDOWN_MS);
 const eventExtrasCache = createTimedCache<EventDetailExtras>(PUBLIC_TTL_MS, OFFLINE_COOLDOWN_MS);
+const eventPostersCache = createTimedCache<Record<string, string>>(PUBLIC_TTL_MS, OFFLINE_COOLDOWN_MS);
 
 async function withTimeoutFallback<T>(
   operation: PromiseLike<T>,
@@ -94,6 +94,7 @@ export function resetPublicDataCaches(tags?: readonly CacheTag[]): void {
     homeSponsorsCache.reset();
     galleriesCache.reset();
     eventExtrasCache.reset();
+    eventPostersCache.reset();
     return;
   }
 
@@ -103,6 +104,7 @@ export function resetPublicDataCaches(tags?: readonly CacheTag[]): void {
     eventsCache.reset();
     galleriesCache.reset();
     eventExtrasCache.reset();
+    eventPostersCache.reset();
   }
   if (tagSet.has(CACHE_TAGS.merch)) {
     merchandiseCache.reset();
@@ -397,10 +399,57 @@ export async function getCachedGalleries(): Promise<GalleryItem[]> {
   return cached ?? [];
 }
 
+/**
+ * Memverifikasi ketersediaan file poster (design.* / poster.*) di Supabase Storage
+ * untuk setiap pementasan agar komponen `<Image>` hanya meminta URL yang benar-benar ada
+ * (menghindari upstream 400 dari Supabase Storage untuk event tanpa poster).
+ */
+export async function getCachedEventPosterUrls(
+  events: readonly Pick<EventItem, 'id'>[],
+): Promise<Record<string, string>> {
+  if (!getConfiguredSupabaseUrl() || events.length === 0) return {};
+
+  const uniqueIds = Array.from(new Set(events.map((ev) => ev.id).filter(Boolean))).sort();
+  if (uniqueIds.length === 0) return {};
+
+  const key = `posters:${uniqueIds.join(',')}`;
+  const cached = await eventPostersCache.get(key, async () => {
+    const { result, timedOut } = await withTimeoutFallback(
+      Promise.all(
+        uniqueIds.map(async (eventId) => {
+          const { data, error } = await supabase.storage.from('assets').list(eventId);
+          if (error || !data) return [eventId, null] as const;
+          const posterFile = findEventAssetFile(data, 'design.jpg');
+          if (!posterFile) return [eventId, null] as const;
+          return [
+            eventId,
+            getEventAssetUrl(eventId, posterFile.name, extractStorageTimestamp(posterFile)),
+          ] as const;
+        }),
+      ),
+      null,
+    );
+
+    if (timedOut || !result) {
+      return { value: {}, ok: false };
+    }
+
+    const posterMap: Record<string, string> = {};
+    for (const [eventId, url] of result) {
+      if (url) {
+        posterMap[eventId] = url;
+      }
+    }
+    return { value: posterMap, ok: true };
+  });
+
+  return cached ?? {};
+}
+
 export async function getCachedEventDetailExtras(eventId: string): Promise<EventDetailExtras> {
   const defaultExtras: EventDetailExtras = {
     cast: [],
-    posterUrl: getEventPosterUrl(eventId),
+    posterUrl: '',
     sponsors: [],
     merchandise: [],
   };
@@ -509,7 +558,7 @@ export async function getCachedEventDetailExtras(eventId: string): Promise<Event
     const posterFile = findEventAssetFile(eventFilesRes.data, 'design.jpg');
     const posterUrl = posterFile
       ? getEventAssetUrl(eventId, posterFile.name, extractStorageTimestamp(posterFile))
-      : getEventPosterUrl(eventId);
+      : '';
 
     const sponsors: SponsorItem[] = (sponsorFilesRes.data || [])
       .filter((f) => f.name !== '.emptyFolderPlaceholder' && f.name !== '.emptyFolder')

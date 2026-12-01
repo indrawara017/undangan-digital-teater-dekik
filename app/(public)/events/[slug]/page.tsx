@@ -1,9 +1,9 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { EventDetailClient } from '@/app/(public)/events/[slug]/_components/event-detail-client';
-import { getEventPosterUrl, getEventSlug } from '@/lib/assets';
+import { getEventSlug } from '@/lib/assets';
 import { findActiveTiersByEventId, findEventBySlug } from '@/lib/events-server';
-import { getCachedEventDetailExtras } from '@/lib/public-data';
+import { getCachedEventDetailExtras, getCachedEventPosterUrls } from '@/lib/public-data';
 import { getGlobalConfig } from '@/lib/config';
 import { getReferenceTimestamp } from '@/lib/public-events';
 import { getSiteUrl, serializeJsonLd } from '@/lib/site';
@@ -21,7 +21,8 @@ export async function generateMetadata({
   const canonicalPath = `/events/${getEventSlug(event)}`;
   const title = `${event.title} — Teater Dekik`;
   const description = event.description || `Detail pementasan ${event.title} oleh Teater Dekik.`;
-  const posterUrl = getEventPosterUrl(event.id);
+  const posterMap = await getCachedEventPosterUrls([event]);
+  const posterUrl = posterMap[event.id] || '';
   return {
     title,
     description,

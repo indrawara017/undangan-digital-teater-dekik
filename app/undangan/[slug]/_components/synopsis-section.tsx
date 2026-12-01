@@ -37,18 +37,24 @@ import type { EventItem } from '@/lib/types';
 interface SynopsisSectionProps {
   eventData: EventItem;
   getAssetUrl: (path: string) => string;
+  posterUrl?: string;
   setZoomedImage: (url: string) => void;
 }
+
+const FALLBACK_POSTER_URL =
+  'https://images.unsplash.com/photo-1507676184212-d0330a151f84?q=80&w=800&auto=format&fit=crop';
 
 export function SynopsisSection({
   eventData,
   getAssetUrl,
+  posterUrl,
   setZoomedImage,
 }: SynopsisSectionProps) {
   const [posterFailed, setPosterFailed] = useState(false);
-  const posterSrc = posterFailed
-    ? 'https://images.unsplash.com/photo-1507676184212-d0330a151f84?q=80&w=800&auto=format&fit=crop'
-    : getAssetUrl('design.jpg');
+  const resolvedPosterUrl =
+    posterUrl !== undefined ? posterUrl : getAssetUrl('design.jpg');
+  const hasVerifiedPoster = Boolean(resolvedPosterUrl) && !posterFailed;
+  const posterSrc = hasVerifiedPoster ? resolvedPosterUrl : FALLBACK_POSTER_URL;
   const hasDescription = Boolean(eventData.description?.trim());
 
   return (
@@ -81,7 +87,7 @@ export function SynopsisSection({
         className="flex-1 w-full max-w-[230px] md:max-w-[280px] mx-auto"
       >
         <div
-          onClick={() => setZoomedImage(getAssetUrl('design.jpg'))}
+          onClick={() => setZoomedImage(posterSrc)}
           className="block aspect-[9/16] relative group cursor-zoom-in rounded-panel overflow-hidden border border-line shadow-elevated bg-surface"
         >
           <OptimizedImage
