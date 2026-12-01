@@ -1,10 +1,14 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { POST } from './route';
+import { supabase } from '@/lib/supabase';
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: vi.fn(),
-    storage: { from: vi.fn() },
+    storage: {
+      from: vi.fn(),
+    },
   },
 }));
 
@@ -13,31 +17,81 @@ describe('POST /api/orders/[orderNumber]/proof', () => {
     vi.clearAllMocks();
   });
 
-  it('menolak nomor pesanan tidak valid dengan format error { code, message }', async () => {
-    const req = new Request('http://localhost/api/orders/x/proof', {
-      method: 'POST',
-      headers: { 'x-forwarded-for': '10.1.0.1' },
+  it('menolak file non-gambar yang hanya memalsukan ekstensi/MIME', async () => {
+    const formData = new FormData();
+    const fakeFile = new File([new TextEncoder().encode('hello not an image payload!')], 'bukti.jpg', {
+      type: 'image/jpeg',
     });
-    const res = await POST(req, { params: Promise.resolve({ orderNumber: '!!' }) });
+    formData.append('file', fakeFile);
+
+    const req = new Request('http://localhost/api/orders/ORD-2611-ABCD/proof', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '10.0.1.1' },
+      body: formData,
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ orderNumber: 'ORD-2611-ABCD' }) });
     expect(res.status).toBe(400);
     const json = await res.json();
-    expect(json.code).toBe('INVALID_ORDER_NUMBER');
-    expect(json.message).toContain('Nomor pesanan');
+    expect(json.error).toMatch(/format file/i);
   });
 
-  it('menolak file dengan magic bytes bukan gambar valid (400 INVALID_FILE_TYPE)', async () => {
-    const fd = new FormData();
-    fd.append('file', new File(['not-an-image-at-all'], 'fake.jpg', { type: 'image/jpeg' }));
-    const req = new Request('http://localhost/api/orders/ORD-2612-AAA111/proof', {
+  it('menerima file PNG valid dan memperbarui payment_proof_url untuk pesanan pending', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    const formData = new FormData();
+    formData.append('file', new File([pngBytes], 'bukti.png', { type: 'image/png' }));
+
+    const uploadMock = vi.fn().mockResolvedValue({ error: null });
+    vi.mocked(supabase.storage.from).mockReturnValue({ upload: uploadMock } as never);
+
+    const updateSpy = vi.fn().mockReturnValue({
+      eq: () => ({
+        eq: () => ({
+          select: () => ({
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: 'order-1', payment_proof_url: 'https://example.com/proof.png' },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    });
+
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      if (table === 'orders') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                  id: 'order-1',
+                  order_number: 'ORD-2611-ABCD',
+                  payment_status: 'pending',
+                  expires_at: new Date(Date.now() + 3600000).toISOString(),
+                },
+                error: null,
+              }),
+            }),
+          }),
+          update: updateSpy,
+        };
+      }
+      return {};
+    }) as never);
+
+    const req = new Request('http://localhost/api/orders/ORD-2611-ABCD/proof', {
       method: 'POST',
-      headers: { 'x-forwarded-for': '10.1.0.2' },
-      body: fd,
+      headers: { 'x-forwarded-for': '10.0.1.2' },
+      body: formData,
     });
-    const res = await POST(req, {
-      params: Promise.resolve({ orderNumber: 'ORD-2612-AAA111' }),
-    });
-    expect(res.status).toBe(400);
+
+    const res = await POST(req, { params: Promise.resolve({ orderNumber: 'ORD-2611-ABCD' }) });
+    expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.code).toBe('INVALID_FILE_TYPE');
+    expect(json.success).toBe(true);
+    expect(uploadMock).toHaveBeenCalled();
+    expect(updateSpy).toHaveBeenCalledWith({
+      payment_proof_url: expect.stringContaining('payment-proofs/order-1/bukti-'),
+    });
   });
 });

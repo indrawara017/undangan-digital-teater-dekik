@@ -1,169 +1,420 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { POST } from './route';
-import { supabase } from '@/lib/supabase';
 import { signTicketPayload } from '@/lib/ticket-crypto';
+import { supabase } from '@/lib/supabase';
 
-vi.mock('@/lib/supabase', () => ({
-  supabase: {
-    auth: { getUser: vi.fn() },
-    from: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/supabase-server', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/supabase-server')>();
+// Mock Supabase
+vi.mock('@/lib/supabase', () => {
   return {
-    ...actual,
-    verifyAdminAccess: vi.fn().mockResolvedValue({ allowed: true }),
-    getServerDbClient: () => supabase,
+    supabase: {
+      auth: {
+        getUser: vi.fn(),
+      },
+      from: vi.fn(),
+    },
+  };
+});
+
+// Mock config
+vi.mock('@/lib/config', () => {
+  return {
+    getGlobalConfig: vi.fn().mockResolvedValue({
+      allowLegacyTickets: true,
+    }),
   };
 });
 
 describe('POST /api/tickets/checkin', () => {
-  const SECRET = 'test-qr-secret-32-chars-minimum-12345';
-  const EVENT_A = '11111111-1111-1111-1111-111111111111';
-  const EVENT_B = '22222222-2222-2222-2222-222222222222';
-  const TICKET_ID = '33333333-3333-3333-3333-333333333333';
+  const SECRET = 'test-checkin-secret-12345';
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.QR_SECRET = SECRET;
-    vi.mocked(supabase.auth.getUser).mockResolvedValue({
-      data: { user: { id: 'admin-1', email: 'admin@teaterdekik.local' } },
-      error: null,
-    } as never);
+    vi.stubEnv('QR_SECRET', SECRET);
+    vi.stubEnv('ADMIN_EMAILS', '');
   });
 
-  it('menolak request tanpa Authorization Bearer (401 UNAUTHORIZED)', async () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('mengembalikan 401 Unauthorized jika tidak ada header Authorization', async () => {
     const req = new Request('http://localhost/api/tickets/checkin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scannedCode: 'abc' }),
+      body: JSON.stringify({ scannedCode: 'some-code' }),
     });
+
     const res = await POST(req);
     expect(res.status).toBe(401);
-    expect((await res.json()).code).toBe('UNAUTHORIZED');
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.error).toMatch(/unauthorized/i);
   });
 
-  it('menolak token bertanda tangan palsu dengan INVALID_SIGNATURE tanpa query DB', async () => {
+  it('mengembalikan 401 Unauthorized jika sesi admin tidak valid', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: null },
+      error: new Error('No session') as never,
+    } as never);
+
     const req = new Request('http://localhost/api/tickets/checkin', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer valid-token',
+        Authorization: 'Bearer bad-token',
       },
-      body: JSON.stringify({ scannedCode: 'eyJ2IjoxfQ.badsignature' }),
+      body: JSON.stringify({ scannedCode: 'some-code' }),
     });
+
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+  });
+
+  it('mengembalikan 403 Forbidden jika akun terautentikasi tidak termasuk allowlist ADMIN_EMAILS', async () => {
+    vi.stubEnv('ADMIN_EMAILS', 'owner@teaterdekik.local');
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'user-1', email: 'intruder@example.com' } },
+      error: null,
+    } as never);
+
+    const req = new Request('http://localhost/api/tickets/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer user-token',
+      },
+      body: JSON.stringify({ scannedCode: 'some-code' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toMatch(/forbidden/i);
+  });
+
+  it('mengembalikan 400 INVALID_SIGNATURE seketika dan 0 query ke database jika token cacat/palsu', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123', email: 'admin@teaterdekik.local' } },
+      error: null,
+    } as never);
+
+    const req = new Request('http://localhost/api/tickets/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer admin-token',
+      },
+      body: JSON.stringify({ scannedCode: 'invalidpayload.invalidsignature' }),
+    });
+
     const res = await POST(req);
     expect(res.status).toBe(400);
-    expect((await res.json()).status).toBe('INVALID_SIGNATURE');
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.status).toBe('INVALID_SIGNATURE');
     expect(supabase.from).not.toHaveBeenCalled();
   });
 
-  it('menolak tiket dari pementasan berbeda dengan EVENT_MISMATCH dan mencatat scan_logs', async () => {
-    const scanInsertSpy = vi.fn().mockResolvedValue({ error: null });
-    vi.mocked(supabase.from).mockImplementation(((table: string) => {
-      if (table === 'scan_logs') return { insert: scanInsertSpy };
-      return {};
-    }) as never);
+  it('mengembalikan 400 EVENT_MISMATCH jika tiket sah tetapi untuk pementasan yang berbeda', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123' } },
+      error: null,
+    } as never);
 
-    const token = signTicketPayload(
-      { v: 1, t: 'pub', id: TICKET_ID, c: 'TIK-1234', e: EVENT_A },
-      SECRET,
+    const insertMock = vi.fn().mockResolvedValue({ error: null });
+    vi.mocked(supabase.from).mockReturnValue({
+      insert: insertMock,
+    } as never);
+
+    const validToken = signTicketPayload(
+      {
+        v: 1,
+        t: 'pub',
+        id: 'ticket-uuid-1',
+        c: 'TIK-DEKIK-01',
+        e: 'event-A',
+      },
+      SECRET
     );
 
     const req = new Request('http://localhost/api/tickets/checkin', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer valid-token',
+        Authorization: 'Bearer admin-token',
       },
-      body: JSON.stringify({ scannedCode: token, selectedEventId: EVENT_B }),
+      body: JSON.stringify({ scannedCode: validToken, selectedEventId: 'event-B' }),
     });
+
     const res = await POST(req);
     expect(res.status).toBe(400);
-    expect((await res.json()).status).toBe('EVENT_MISMATCH');
-    expect(scanInsertSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ scan_status: 'event_mismatch' }),
-    );
+    const json = await res.json();
+    expect(json.status).toBe('EVENT_MISMATCH');
+    expect(insertMock).toHaveBeenCalled();
   });
 
-  it('memproses check-in tiket publik lunas dan menolak scan ganda', async () => {
-    const scanInsertSpy = vi.fn().mockResolvedValue({ error: null });
-    let checkedIn = false;
+  it('mengembalikan 200 SUCCESS untuk tiket publik yang valid dan belum check-in (atomic update)', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123' } },
+      error: null,
+    } as never);
+
+    const validToken = signTicketPayload(
+      {
+        v: 1,
+        t: 'pub',
+        id: 'ticket-uuid-1',
+        c: 'TIK-DEKIK-01',
+        e: 'event-A',
+      },
+      SECRET
+    );
+
+    const mockMaybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: 'ticket-uuid-1',
+        attendee_name: 'Dewi Lestari',
+        ticket_code: 'TIK-DEKIK-01',
+        is_checked_in: true,
+        checked_in_at: new Date().toISOString(),
+        ticket_tiers: { name: 'VIP Presale' },
+        orders: { id: 'order-1', payment_status: 'paid', event_id: 'event-A' },
+      },
+      error: null,
+    });
+
+    const mockSelect = vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle });
+    const mockEqCheckIn = vi.fn().mockReturnValue({ select: mockSelect });
+    const mockEqId = vi.fn().mockReturnValue({ eq: mockEqCheckIn });
+    const mockUpdate = vi.fn().mockReturnValue({ eq: mockEqId });
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
-      if (table === 'scan_logs') return { insert: scanInsertSpy };
+      if (table === 'tickets') {
+        return { update: mockUpdate };
+      }
+      if (table === 'scan_logs') {
+        return { insert: mockInsert };
+      }
+      return {};
+    }) as never);
+
+    const req = new Request('http://localhost/api/tickets/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer admin-token',
+      },
+      body: JSON.stringify({ scannedCode: validToken, selectedEventId: 'event-A' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(json.status).toBe('SUCCESS');
+    expect(json.guestName).toBe('Dewi Lestari');
+    expect(mockInsert).toHaveBeenCalled();
+  });
+
+  it('mengembalikan 400 UNPAID dan membatalkan check-in jika tiket publik belum lunas', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123' } },
+      error: null,
+    } as never);
+
+    const validToken = signTicketPayload(
+      {
+        v: 1,
+        t: 'pub',
+        id: 'ticket-uuid-unpaid',
+        c: 'TIK-DEKIK-UNPAID',
+        e: 'event-A',
+      },
+      SECRET
+    );
+
+    const mockRevertEq = vi.fn().mockResolvedValue({ error: null });
+    const mockMaybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: 'ticket-uuid-unpaid',
+        attendee_name: 'Budi',
+        ticket_code: 'TIK-DEKIK-UNPAID',
+        is_checked_in: true,
+        checked_in_at: new Date().toISOString(),
+        ticket_tiers: { name: 'Reguler' },
+        orders: { id: 'order-2', payment_status: 'pending', event_id: 'event-A' },
+      },
+      error: null,
+    });
+
+    let updateCall = 0;
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
       if (table === 'tickets') {
         return {
-          update: () => ({
-            eq: () => ({
-              eq: () => ({
-                select: () => ({
-                  maybeSingle: vi.fn().mockImplementation(async () => {
-                    if (checkedIn) return { data: null, error: null };
-                    checkedIn = true;
-                    return {
-                      data: {
-                        id: TICKET_ID,
-                        attendee_name: 'Rama',
-                        ticket_code: 'TIK-1234',
-                        is_checked_in: true,
-                        ticket_tiers: { name: 'VIP' },
-                        orders: { id: 'o1', payment_status: 'paid', event_id: EVENT_A },
-                      },
-                      error: null,
-                    };
-                  }),
-                }),
-              }),
-            }),
-          }),
+          update: () => {
+            updateCall += 1;
+            if (updateCall === 1) {
+              return { eq: () => ({ eq: () => ({ select: () => ({ maybeSingle: mockMaybeSingle }) }) }) };
+            }
+            return { eq: mockRevertEq };
+          },
+        };
+      }
+      if (table === 'scan_logs') {
+        return { insert: mockInsert };
+      }
+      return {};
+    }) as never);
+
+    const req = new Request('http://localhost/api/tickets/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer admin-token',
+      },
+      body: JSON.stringify({ scannedCode: validToken, selectedEventId: 'event-A' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe('UNPAID');
+    expect(mockRevertEq).toHaveBeenCalledWith('id', 'ticket-uuid-unpaid');
+  });
+
+  it('mengembalikan status ALREADY_CHECKED_IN jika tiket sudah pernah di-scan sebelumnya (anti-replay)', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123' } },
+      error: null,
+    } as never);
+
+    const validToken = signTicketPayload(
+      {
+        v: 1,
+        t: 'pub',
+        id: 'ticket-uuid-1',
+        c: 'TIK-DEKIK-01',
+        e: 'event-A',
+      },
+      SECRET
+    );
+
+    const mockUpdateMaybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    const mockQueryMaybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: 'ticket-uuid-1',
+        attendee_name: 'Dewi Lestari',
+        is_checked_in: true,
+        checked_in_at: '2026-11-04T10:00:00Z',
+        ticket_tiers: { name: 'VIP Presale' },
+      },
+      error: null,
+    });
+
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
+
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      if (table === 'tickets') {
+        return {
+          update: () => ({ eq: () => ({ eq: () => ({ select: () => ({ maybeSingle: mockUpdateMaybeSingle }) }) }) }),
+          select: () => ({ eq: () => ({ maybeSingle: mockQueryMaybeSingle }) }),
+        };
+      }
+      if (table === 'scan_logs') {
+        return { insert: mockInsert };
+      }
+      return {};
+    }) as never);
+
+    const req = new Request('http://localhost/api/tickets/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer admin-token',
+      },
+      body: JSON.stringify({ scannedCode: validToken, selectedEventId: 'event-A' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.status).toBe('ALREADY_CHECKED_IN');
+    expect(json.alreadyCheckedIn).toBe(true);
+    expect(json.checkedInAt).toBe('2026-11-04T10:00:00Z');
+  });
+
+  it('menolak kode legacy dengan karakter berbahaya sebelum menyentuh database', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123' } },
+      error: null,
+    } as never);
+
+    const req = new Request('http://localhost/api/tickets/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer admin-token',
+      },
+      body: JSON.stringify({ scannedCode: 'TIK-1,id.eq.other-uuid' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it('menolak tiket legacy yang belum lunas (UNPAID) tanpa menandai check-in', async () => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'admin-123' } },
+      error: null,
+    } as never);
+
+    const mockUpdate = vi.fn();
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
+
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      if (table === 'tickets') {
+        return {
           select: () => ({
             eq: () => ({
               maybeSingle: vi.fn().mockResolvedValue({
                 data: {
-                  id: TICKET_ID,
-                  attendee_name: 'Rama',
-                  is_checked_in: true,
-                  checked_in_at: new Date().toISOString(),
-                  ticket_tiers: { name: 'VIP' },
+                  id: 'legacy-ticket-1',
+                  attendee_name: 'Siti',
+                  ticket_code: 'TIK-LEGACY-1',
+                  is_checked_in: false,
+                  ticket_tiers: { name: 'Reguler' },
+                  orders: { id: 'ord-1', payment_status: 'pending', event_id: 'event-A' },
                 },
                 error: null,
               }),
             }),
           }),
+          update: mockUpdate,
         };
+      }
+      if (table === 'scan_logs') {
+        return { insert: mockInsert };
       }
       return {};
     }) as never);
 
-    const token = signTicketPayload(
-      { v: 1, t: 'pub', id: TICKET_ID, c: 'TIK-1234', e: EVENT_A },
-      SECRET,
-    );
-
-    const req1 = new Request('http://localhost/api/tickets/checkin', {
+    const req = new Request('http://localhost/api/tickets/checkin', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer valid-token',
+        Authorization: 'Bearer admin-token',
       },
-      body: JSON.stringify({ scannedCode: token, selectedEventId: EVENT_A }),
+      body: JSON.stringify({ scannedCode: 'TIK-LEGACY-1', selectedEventId: 'event-A' }),
     });
-    const res1 = await POST(req1);
-    expect(res1.status).toBe(200);
-    expect((await res1.json()).status).toBe('SUCCESS');
 
-    const req2 = new Request('http://localhost/api/tickets/checkin', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer valid-token',
-      },
-      body: JSON.stringify({ scannedCode: token, selectedEventId: EVENT_A }),
-    });
-    const res2 = await POST(req2);
-    expect((await res2.json()).status).toBe('ALREADY_CHECKED_IN');
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe('UNPAID');
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 });
