@@ -6,18 +6,16 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
-  Clock,
   CheckCircle2,
-  XCircle,
   Upload,
   Loader2,
-  AlertTriangle,
   Copy,
   Check,
   MessageCircle,
   ExternalLink,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getStatusConfig, StatusBadge } from '@/components/ui/status-badge';
 import type { GlobalConfig } from '@/lib/config';
 import {
   buildOrderPaymentWhatsAppUrl,
@@ -60,31 +58,11 @@ function timeRemaining(expiresAt: string) {
   return `${hours}j ${minutes}m tersisa`;
 }
 
-const statusConfig = {
-  pending: {
-    icon: Clock,
-    label: 'Menunggu Pembayaran',
-    color: 'text-primary-content',
-    bg: 'bg-primary-soft border-primary-border',
-  },
-  paid: {
-    icon: CheckCircle2,
-    label: 'Pembayaran Dikonfirmasi',
-    color: 'text-success',
-    bg: 'bg-success-soft border-success-border',
-  },
-  expired: {
-    icon: XCircle,
-    label: 'Pesanan Kedaluwarsa',
-    color: 'text-content-muted',
-    bg: 'bg-glass border-line',
-  },
-  rejected: {
-    icon: AlertTriangle,
-    label: 'Pembayaran Ditolak',
-    color: 'text-danger',
-    bg: 'bg-danger-soft border-danger-border',
-  },
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Menunggu Pembayaran',
+  paid: 'Pembayaran Dikonfirmasi',
+  expired: 'Pesanan Kedaluwarsa',
+  rejected: 'Pembayaran Ditolak',
 };
 
 export function OrderStatusClient({ order, tickets, config }: OrderStatusClientProps) {
@@ -95,14 +73,13 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
   const [copiedAccountId, setCopiedAccountId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const status = statusConfig[order.payment_status as keyof typeof statusConfig] || statusConfig.pending;
-  const StatusIcon = status.icon;
+  const status = getStatusConfig(order.payment_status);
   const isPending = order.payment_status === 'pending';
   const isPaid = order.payment_status === 'paid';
   const statusLabel =
     isPaid && order.payment_method === 'free_ticket'
       ? 'Tiket Gratis Terbit'
-      : status.label;
+      : STATUS_LABELS[order.payment_status] || status.label;
 
   const configuredAccounts = resolveConfiguredPaymentAccounts(config);
   const hasQrisImage = Boolean(config?.qrisImageUrl?.trim());
@@ -186,9 +163,12 @@ export function OrderStatusClient({ order, tickets, config }: OrderStatusClientP
           className="flex flex-col gap-6"
         >
           {/* Status Banner */}
-          <div className={`flex items-center justify-center gap-3 rounded-panel border p-5 ${status.bg}`}>
-            <StatusIcon className={`w-5 h-5 ${status.color}`} />
-            <span className={`text-sm font-semibold ${status.color}`}>{statusLabel}</span>
+          <div className={`flex items-center justify-center rounded-panel border p-5 ${status.surfaceClass}`}>
+            <StatusBadge
+              status={order.payment_status}
+              label={statusLabel}
+              className="border-0 bg-transparent text-sm px-0"
+            />
           </div>
 
           {/* Order Details */}

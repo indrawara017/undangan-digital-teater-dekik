@@ -3,15 +3,12 @@
 import { useState } from 'react';
 import {
   Eye,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  AlertCircle,
   Image as ImageIcon,
   Ticket,
   Phone,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -60,38 +57,12 @@ export function OrdersList({
     );
   }
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'paid':
-        return (
-          <Badge variant="outline" className="border-success-border bg-success-soft text-success">
-            <CheckCircle2 />
-            <span>Lunas</span>
-          </Badge>
-        );
-      case 'pending':
-        return (
-          <Badge variant="outline" className="border-warning-border bg-warning-soft text-warning">
-            <Clock />
-            <span>Verifikasi</span>
-          </Badge>
-        );
-      case 'rejected':
-        return (
-          <Badge variant="destructive">
-            <XCircle />
-            <span>Ditolak</span>
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="outline" className="text-muted-foreground">
-            <AlertCircle />
-            <span>Kedaluwarsa</span>
-          </Badge>
-        );
-    }
-  };
+  const getStatusBadge = (status: string) => (
+    <StatusBadge
+      status={status}
+      label={status === 'pending' ? 'Verifikasi' : undefined}
+    />
+  );
 
   const getTicketsSummary = (order: OrderDetail) => {
     if (!order.tickets || order.tickets.length === 0) return '-';

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Dialog,
   DialogBody,
@@ -130,13 +131,6 @@ export function OrdersModal({
 
   const waUrl = `https://wa.me/${cleanPhone}?text=${waMessage}`;
 
-  const statusBadgeClass =
-    order?.payment_status === 'paid'
-      ? 'border-success-border bg-success-soft text-success'
-      : order?.payment_status === 'pending'
-      ? 'border-warning-border bg-warning-soft text-warning'
-      : '';
-
   const statusLabel =
     order?.payment_status === 'paid'
       ? 'LUNAS'
@@ -155,12 +149,7 @@ export function OrdersModal({
               <DialogHeader>
                 <div className="flex items-center gap-2 flex-wrap">
                   <DialogTitle className="font-mono">{order.order_number}</DialogTitle>
-                  <Badge
-                    variant={order.payment_status === 'rejected' ? 'destructive' : 'outline'}
-                    className={statusBadgeClass}
-                  >
-                    {statusLabel}
-                  </Badge>
+                  <StatusBadge status={order.payment_status} label={statusLabel} />
                 </div>
                 <DialogDescription>
                   {order.events?.title || 'Pementasan Teater'} •{' '}

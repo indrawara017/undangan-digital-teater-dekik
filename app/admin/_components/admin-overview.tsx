@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -15,13 +14,12 @@ import {
   Theater,
   Users,
   Wallet,
-  XCircle,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { ChartAreaInteractive } from '@/components/chart-area-interactive';
 import type { DashboardOrderRow } from '@/components/data-table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -93,40 +91,6 @@ function getEventTitle(eventsData: DashboardOrderRow['events']): string {
   return Array.isArray(eventsData)
     ? eventsData[0]?.title || 'Pementasan'
     : eventsData.title || 'Pementasan';
-}
-
-function StatusBadge({ status }: { status: string }) {
-  switch (status) {
-    case 'paid':
-      return (
-        <Badge
-          variant="outline"
-          className="text-success border-success-border bg-success-soft"
-        >
-          <CheckCircle2 />
-          Lunas
-        </Badge>
-      );
-    case 'pending':
-      return (
-        <Badge
-          variant="outline"
-          className="text-warning border-warning-border bg-warning-soft"
-        >
-          <Clock />
-          Menunggu
-        </Badge>
-      );
-    case 'rejected':
-      return (
-        <Badge variant="destructive">
-          <XCircle />
-          Ditolak
-        </Badge>
-      );
-    default:
-      return <Badge variant="outline">Kedaluwarsa</Badge>;
-  }
 }
 
 function OrderPreviewDrawer({

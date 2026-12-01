@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Camera, CheckCircle2, AlertTriangle, XCircle, RefreshCw } from 'lucide-react';
+import { Camera, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getStatusConfig, StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -175,20 +176,13 @@ export function QRScannerModal({ isOpen, onClose, onCheckIn }: QRScannerModalPro
 
           {scanResult && (
             <div
-              className={`w-full rounded-lg border p-3.5 text-center flex flex-col items-center gap-1.5 ${
-                scanResult.type === 'success'
-                  ? 'bg-success-soft border-success-border text-success'
-                  : scanResult.type === 'warning'
-                  ? 'bg-warning-soft border-warning-border text-warning'
-                  : 'bg-destructive/5 border-destructive/30 text-destructive'
-              }`}
+              className={`w-full rounded-lg border p-3.5 text-center flex flex-col items-center gap-1.5 ${getStatusConfig(scanResult.type).surfaceClass} ${getStatusConfig(scanResult.type).textClass}`}
             >
-              <div className="flex items-center gap-1.5 text-sm font-semibold">
-                {scanResult.type === 'success' && <CheckCircle2 className="size-4 shrink-0" />}
-                {scanResult.type === 'warning' && <AlertTriangle className="size-4 shrink-0" />}
-                {scanResult.type === 'error' && <XCircle className="size-4 shrink-0" />}
-                <span>{scanResult.title}</span>
-              </div>
+              <StatusBadge
+                status={scanResult.type}
+                label={scanResult.title}
+                className="border-0 bg-transparent text-sm font-semibold px-0"
+              />
               {scanResult.subtitle && (
                 <p className="text-xs opacity-90">{scanResult.subtitle}</p>
               )}
