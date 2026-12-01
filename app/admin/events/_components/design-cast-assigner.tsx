@@ -210,7 +210,7 @@ export function DesignCastAssigner({ eventId }: { eventId: string }) {
       console.warn('Mirror event_cast.json notice:', error.message);
     }
     setEventCast(newList);
-    void revalidatePublicContent();
+    void revalidatePublicContent(['events', 'members']);
   };
 
   const openPicker = () => {

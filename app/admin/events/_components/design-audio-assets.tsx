@@ -39,7 +39,7 @@ export function DesignAudioAssets({ selectedEvent, fetchData }: DesignAudioAsset
         .eq('id', selectedEventId);
       if (error) throw error;
       toast.success('Tautan Spotify pementasan berhasil disimpan!');
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       fetchData();
     } catch (err: unknown) {
       toast.error(
@@ -72,7 +72,7 @@ export function DesignAudioAssets({ selectedEvent, fetchData }: DesignAudioAsset
     } else {
       setCacheBust((c) => c + 1);
       toast.success('Soundtrack musik berhasil diperbarui!');
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       fetchData();
     }
     setUploadingAudio(false);
@@ -89,7 +89,7 @@ export function DesignAudioAssets({ selectedEvent, fetchData }: DesignAudioAsset
       toast.error('Gagal mengubah status musik: ' + error.message);
     } else {
       toast.success(`Soundtrack pementasan ${nextStatus ? 'diaktifkan' : 'dinonaktifkan'}.`);
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       fetchData();
     }
   };

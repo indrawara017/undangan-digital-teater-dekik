@@ -87,7 +87,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
     } else {
       toast.success('Logo berhasil diunggah!');
       setCacheBust((c) => c + 1);
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void refreshLogos();
     }
 
@@ -105,7 +105,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
     } else {
       toast.success('Logo berhasil dihapus');
       setCacheBust((c) => c + 1);
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void refreshLogos();
     }
   };

@@ -135,7 +135,7 @@ export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
         delete next[fileName];
         return next;
       });
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       toast.success(
         `${label} diperbarui (${formatBytesToReadable(originalSize)} → ${formatBytesToReadable(compressedSize)})`,
       );

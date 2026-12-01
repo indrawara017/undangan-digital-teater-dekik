@@ -83,7 +83,7 @@ function SponsorFormInner({
       toast.success(`Sponsor "${sponsorNameInput.trim()}" berhasil ditambahkan!`);
     }
 
-    void revalidatePublicContent();
+    void revalidatePublicContent('sponsors');
     revokePreviewBlob(previewUrl);
     onSaved();
     onClose();

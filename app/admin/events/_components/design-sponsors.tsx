@@ -75,7 +75,7 @@ export function DesignSponsors({ eventId }: DesignSponsorsProps) {
     toast.success('Sponsor berhasil dihapus');
     setPendingDeleteSponsor(null);
     setCacheBust((c) => c + 1);
-    void revalidatePublicContent();
+    void revalidatePublicContent(['events', 'sponsors']);
     void refreshSponsors();
   };
 

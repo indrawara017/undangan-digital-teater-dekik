@@ -159,7 +159,7 @@ export function TicketsView() {
       }
 
       setIsModalOpen(false);
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void fetchTiers();
     } catch (err: unknown) {
       toast.error(
@@ -186,7 +186,7 @@ export function TicketsView() {
 
       if (error) throw error;
       toast.success('Kategori tiket berhasil dihapus');
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void fetchTiers();
     } catch (err: unknown) {
       const pgErr = err as { code?: string };

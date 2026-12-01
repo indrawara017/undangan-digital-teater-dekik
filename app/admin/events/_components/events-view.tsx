@@ -209,7 +209,7 @@ export function EventsView() {
       );
 
       closeModal();
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void fetchData();
     } finally {
       setSaving(false);
@@ -243,7 +243,7 @@ export function EventsView() {
         ? 'Pementasan berhasil dihapus.'
         : 'Pementasan terhapus, tetapi sinkronisasi Linimasa gagal.',
     );
-    void revalidatePublicContent();
+    void revalidatePublicContent('events');
     void fetchData();
   };
 

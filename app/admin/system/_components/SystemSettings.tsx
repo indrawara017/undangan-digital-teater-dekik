@@ -138,7 +138,7 @@ export function SystemSettings() {
 
       if (error) throw error;
       setConfig(nextConfig);
-      void revalidatePublicContent();
+      void revalidatePublicContent('settings');
       toast.success('Pengaturan sistem berhasil disimpan!');
     } catch (err: unknown) {
       toast.error(

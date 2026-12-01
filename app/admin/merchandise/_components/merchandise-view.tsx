@@ -236,7 +236,7 @@ export function MerchandiseView() {
       }
 
       setIsModalOpen(false);
-      void revalidatePublicContent();
+      void revalidatePublicContent('merch');
       void fetchProducts();
     } catch (err: unknown) {
       console.error('Error saving merchandise:', err);
@@ -267,7 +267,7 @@ export function MerchandiseView() {
         .eq('id', pendingDeleteItem.id);
       if (error) throw error;
       toast.success('Merchandise berhasil dihapus.');
-      void revalidatePublicContent();
+      void revalidatePublicContent('merch');
       void fetchProducts();
     } catch (err: unknown) {
       console.error('Error deleting merchandise:', err);
@@ -290,7 +290,7 @@ export function MerchandiseView() {
       setProducts((prev) =>
         prev.map((p) => (p.id === item.id ? { ...p, is_active: newState } : p))
       );
-      void revalidatePublicContent();
+      void revalidatePublicContent('merch');
       toast.success(
         `Status "${item.name}" diubah ke ${newState ? 'Aktif' : 'Nonaktif'}.`
       );

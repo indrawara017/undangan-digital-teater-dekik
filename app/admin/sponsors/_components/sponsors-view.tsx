@@ -146,7 +146,7 @@ export function SponsorsAdminView() {
     toast.success('Sponsor berhasil dihapus');
     setPendingDeleteName(null);
     setCacheBust((c) => c + 1);
-    void revalidatePublicContent();
+    void revalidatePublicContent('sponsors');
     void refreshSponsors();
   };
 

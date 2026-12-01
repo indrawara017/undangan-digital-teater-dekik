@@ -97,7 +97,7 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
     if (successCount > 0) {
       toast.success(`${successCount} foto dokumentasi berhasil diunggah ke Galeri!`);
       setCacheBust((c) => c + 1);
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void refreshGallery();
     }
     if (lastError) {
@@ -137,7 +137,7 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
     } else {
       toast.success('Foto dokumentasi berhasil dihapus');
       setCacheBust((c) => c + 1);
-      void revalidatePublicContent();
+      void revalidatePublicContent('events');
       void refreshGallery();
     }
   };

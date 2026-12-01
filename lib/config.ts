@@ -16,6 +16,7 @@ import {
   getConfiguredSupabaseUrl,
   isSupabaseTransportError,
 } from '@/lib/public-cache';
+import { CACHE_TAGS, type CacheTag } from '@/lib/cache-tags';
 import { supabase } from '@/lib/supabase';
 
 export interface GlobalConfig {
@@ -122,11 +123,23 @@ const configCache = createTimedCache<GlobalConfig>(CONFIG_CACHE_TTL_MS, CONFIG_F
 const historyCache = createTimedCache<TimelineEventItem[]>(CONFIG_CACHE_TTL_MS, CONFIG_FAIL_COOLDOWN_MS);
 
 /**
- * Mengatur ulang cache in-memory konfigurasi global dan linimasa (berguna untuk pengujian).
+ * Mengatur ulang cache in-memory konfigurasi global dan linimasa (opsional per tag domain).
  */
-export function resetGlobalConfigCache(): void {
-  configCache.reset();
-  historyCache.reset();
+export function resetGlobalConfigCache(tags?: readonly CacheTag[]): void {
+  if (!tags || tags.length === 0) {
+    configCache.reset();
+    historyCache.reset();
+    return;
+  }
+
+  const tagSet = new Set(tags);
+  if (tagSet.has(CACHE_TAGS.settings)) {
+    configCache.reset();
+    historyCache.reset();
+  }
+  if (tagSet.has(CACHE_TAGS.events)) {
+    historyCache.reset();
+  }
 }
 
 /**

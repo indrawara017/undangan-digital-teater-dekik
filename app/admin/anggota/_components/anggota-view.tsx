@@ -278,7 +278,7 @@ export function AnggotaView() {
 
       setMasterCast(newMasterList);
       closeFormModal();
-      void revalidatePublicContent();
+      void revalidatePublicContent('members');
       toast.success(
         editingMember
           ? 'Data anggota keturunan berhasil diperbarui!'
@@ -323,7 +323,7 @@ export function AnggotaView() {
         .upload('global/cast_members.json', jsonBlob, { upsert: true });
 
       setMasterCast(newMasterList);
-      void revalidatePublicContent();
+      void revalidatePublicContent('members');
       toast.success('Anggota berhasil dihapus.');
     } catch (err: unknown) {
       toast.error(

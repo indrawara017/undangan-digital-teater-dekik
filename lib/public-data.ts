@@ -18,6 +18,7 @@ import {
   parseGenerationInput,
   sortMembersByGenerationAndName,
 } from '@/lib/members';
+import { CACHE_TAGS, type CacheTag } from '@/lib/cache-tags';
 import type {
   CastDisplayItem,
   EventItem,
@@ -84,14 +85,38 @@ async function withTimeoutFallback<T>(
   }
 }
 
-export function resetPublicDataCaches(): void {
-  eventsCache.reset();
-  merchandiseCache.reset();
-  membersCache.reset();
-  globalCastCache.reset();
-  homeSponsorsCache.reset();
-  galleriesCache.reset();
-  eventExtrasCache.reset();
+export function resetPublicDataCaches(tags?: readonly CacheTag[]): void {
+  if (!tags || tags.length === 0) {
+    eventsCache.reset();
+    merchandiseCache.reset();
+    membersCache.reset();
+    globalCastCache.reset();
+    homeSponsorsCache.reset();
+    galleriesCache.reset();
+    eventExtrasCache.reset();
+    return;
+  }
+
+  const tagSet = new Set(tags);
+
+  if (tagSet.has(CACHE_TAGS.events)) {
+    eventsCache.reset();
+    galleriesCache.reset();
+    eventExtrasCache.reset();
+  }
+  if (tagSet.has(CACHE_TAGS.merch)) {
+    merchandiseCache.reset();
+    eventExtrasCache.reset();
+  }
+  if (tagSet.has(CACHE_TAGS.members)) {
+    membersCache.reset();
+    globalCastCache.reset();
+    eventExtrasCache.reset();
+  }
+  if (tagSet.has(CACHE_TAGS.sponsors)) {
+    homeSponsorsCache.reset();
+    eventExtrasCache.reset();
+  }
 }
 
 export async function getCachedPublicEvents(): Promise<EventItem[]> {
