@@ -1,13 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import {
+  apiError,
+  checkinPayloadSchema,
+  withAdminAuth,
+  withRateLimit,
+  withValidation,
+} from '@/lib/api';
+import { RATE_LIMITS } from '@/lib/config/limits';
 import { getQrSecret, verifyTicketPayload } from '@/lib/ticket-crypto';
 import { getGlobalConfig } from '@/lib/config';
-import {
-  checkRateLimit,
-  getServerDbClient,
-  verifyAdminAccess,
-} from '@/lib/supabase-server';
+import { getServerDbClient } from '@/lib/supabase-server';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_LEGACY_CODE_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
@@ -135,67 +138,16 @@ async function findLegacyInvitation(
   return (byGuest.data as InvitationRow | null) ?? null;
 }
 
-export async function POST(req: Request | NextRequest) {
-  try {
-    // 1. Otorisasi Sesi Petugas / Admin
-    const authHeader = req.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
-
-    if (!token) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: Sesi admin terautentikasi diperlukan.' },
-        { status: 401 }
-      );
-    }
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser(token);
-    if (authError || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: Sesi admin terautentikasi diperlukan.' },
-        { status: 401 }
-      );
-    }
-
-    const adminCheck = await verifyAdminAccess(user);
-    if (!adminCheck.allowed) {
-      return NextResponse.json(
-        { success: false, error: `Forbidden: ${adminCheck.reason || 'Akses ditolak.'}` },
-        { status: 403 }
-      );
-    }
-
-    // 2. Pembatasan Laju (Rate Limiting) per Petugas
-    if (!checkRateLimit('checkin', user.id, 120, 60000)) {
-      return NextResponse.json(
-        { success: false, error: 'Terlalu banyak permintaan pemindaian. Mohon tunggu sejenak.' },
-        { status: 429 }
-      );
-    }
-
-    // 3. Baca Payload Request
-    const body = (await req.json().catch(() => ({}))) as {
-      scannedCode?: unknown;
-      selectedEventId?: unknown;
-    };
-    const scannedCode = typeof body.scannedCode === 'string' ? body.scannedCode : '';
-    const selectedEventId =
-      typeof body.selectedEventId === 'string' && body.selectedEventId.trim()
-        ? body.selectedEventId.trim()
-        : undefined;
-
-    const trimmedCode = scannedCode.trim();
-    if (!trimmedCode) {
-      return NextResponse.json(
-        { success: false, message: 'Kode tiket tidak boleh kosong.' },
-        { status: 400 }
-      );
-    }
-
-    const secret = getQrSecret();
-    const db = getServerDbClient(token);
+export const POST = withAdminAuth(async (req, { user, token }) => {
+  const rateLimitedHandler = withRateLimit(
+    {
+      ...RATE_LIMITS.checkin,
+      keyResolver: () => user.id,
+    },
+    withValidation(checkinPayloadSchema, async (_innerReq, { scannedCode: trimmedCode, selectedEventId }) => {
+      try {
+        const secret = getQrSecret();
+        const db = getServerDbClient(token);
 
     // 4. Deteksi Format Token: Bertanda Tangan (Format Baru) vs Legacy
     const isSignedToken = trimmedCode.includes('.') && trimmedCode.split('.').length === 2;
@@ -649,19 +601,22 @@ export async function POST(req: Request | NextRequest) {
       });
     }
 
-    return NextResponse.json(
-      {
-        success: false,
-        status: 'NOT_FOUND',
-        message: 'Kode tiket atau QR tidak terdaftar dalam pementasan ini.',
-      },
-      { status: 404 }
-    );
-  } catch (error) {
-    console.error('[Checkin Error]:', error);
-    return NextResponse.json(
-      { success: false, error: 'Terjadi kesalahan sistem saat memproses check-in.' },
-      { status: 500 }
-    );
-  }
-}
+        return apiError(
+          'NOT_FOUND',
+          'Kode tiket atau QR tidak terdaftar dalam pementasan ini.',
+          404,
+          { status: 'NOT_FOUND' },
+        );
+      } catch (error) {
+        console.error('[Checkin Error]:', error);
+        return apiError(
+          'INTERNAL_ERROR',
+          'Terjadi kesalahan sistem saat memproses check-in.',
+          500,
+        );
+      }
+    }),
+  );
+
+  return rateLimitedHandler(req);
+});
