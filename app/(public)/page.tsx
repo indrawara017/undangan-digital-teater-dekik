@@ -8,7 +8,7 @@ import {
   getCachedMembers,
   getCachedPublicEvents,
 } from '@/lib/public-data';
-import { getReferenceTimestamp } from '@/lib/public-events';
+import { getReferenceTimestamp, orderPublicEvents } from '@/lib/public-events';
 import { getSiteUrl, normalizeSameAsUrls, serializeJsonLd } from '@/lib/site';
 import type { MerchandiseItem } from '@/lib/types';
 
@@ -33,10 +33,13 @@ export default async function HomePage() {
     getCachedMembers(),
   ]);
 
+  const referenceTime = getReferenceTimestamp();
+  const runwayEvents = orderPublicEvents(events, referenceTime).slice(0, 5);
+
   const [timeline, sponsors, posterUrls] = await Promise.all([
     getGlobalHistory(events),
     getCachedHomeSponsors(events),
-    getCachedEventPosterUrls(events),
+    getCachedEventPosterUrls(runwayEvents),
   ]);
 
   const foundingEntry = timeline.find(
@@ -117,7 +120,7 @@ export default async function HomePage() {
         timelineEvents={timeline}
         memberCount={members.length}
         foundingYear={foundingYear}
-        referenceTime={getReferenceTimestamp()}
+        referenceTime={referenceTime}
       />
     </>
   );

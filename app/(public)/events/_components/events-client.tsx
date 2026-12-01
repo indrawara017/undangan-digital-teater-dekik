@@ -86,7 +86,7 @@ export function EventsClient({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {activeEvents.map((event) => {
+              {activeEvents.map((event, idx) => {
                 const readyToOrder = isPublicEventReadyToOrder(event, referenceTime);
                 const status = readyToOrder ? 'Tiket Tersedia' : 'Segera Hadir';
                 const slug = getEventSlug(event);
@@ -116,7 +116,9 @@ export function EventsClient({
                           src={posterUrl}
                           alt={event.title}
                           fill
-                          sizes="(max-width: 640px) 200px, 220px"
+                          withBlur
+                          priority={idx < 3}
+                          sizes="(max-width: 640px) 200px, 240px"
                           className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                           onError={(error) => {
                             error.currentTarget.style.display = 'none';

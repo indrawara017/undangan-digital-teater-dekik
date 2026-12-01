@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { OptimizedImage } from '@/components/ui/optimized-image';
-import Image from 'next/image';
 import {
   ArrowLeft,
   ArrowRight,
@@ -116,8 +115,7 @@ export function EventDetailClient({
             alt=""
             aria-hidden="true"
             fill
-            sizes="100vw"
-            priority
+            sizes="384px"
             className="object-cover opacity-20 blur-md scale-105 pointer-events-none"
           />
         )}
@@ -189,10 +187,12 @@ export function EventDetailClient({
               }`}
             >
               {posterUrl && !imgError ? (
-                <Image
+                <OptimizedImage
                   src={posterUrl}
                   alt={event.title}
                   fill
+                  withBlur
+                  sizes="(max-width: 640px) 260px, 310px"
                   className="object-cover"
                   priority
                   onError={() => setImgError(true)}
@@ -540,6 +540,7 @@ export function EventDetailClient({
                       width={130}
                       height={44}
                       sizes="130px"
+                      style={{ width: 'auto' }}
                       className="h-9 md:h-11 w-auto max-w-[130px] object-contain opacity-80"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';

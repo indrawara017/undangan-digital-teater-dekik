@@ -521,4 +521,43 @@ describe('HomeClient Repertoar & Lakon runway', () => {
     const timelineList = screen.getByLabelText('Daftar Jejak Karya Pementasan');
     expect(timelineList).toHaveTextContent('Panen Anak');
   });
+
+  it('menampilkan maksimal 5 pementasan terbaru di Jejak Pementasan tepat di bawah Jadwal Pementasan', () => {
+    const sevenEvents = [
+      { id: 'ev-1', title: 'Pentas 1', slug: 'pentas-1', status: 'completed' as const, date: '2026-07-01' },
+      { id: 'ev-2', title: 'Pentas 2', slug: 'pentas-2', status: 'completed' as const, date: '2026-06-01' },
+      { id: 'ev-3', title: 'Pentas 3', slug: 'pentas-3', status: 'completed' as const, date: '2026-05-01' },
+      { id: 'ev-4', title: 'Pentas 4', slug: 'pentas-4', status: 'completed' as const, date: '2026-04-01' },
+      { id: 'ev-5', title: 'Pentas 5', slug: 'pentas-5', status: 'completed' as const, date: '2026-03-01' },
+      { id: 'ev-6', title: 'Pentas 6', slug: 'pentas-6', status: 'completed' as const, date: '2026-02-01' },
+      { id: 'ev-7', title: 'Pentas 7', slug: 'pentas-7', status: 'completed' as const, date: '2026-01-01' },
+    ];
+
+    render(
+      <HomeClient
+        events={sevenEvents}
+        merchandise={[]}
+        sponsors={[]}
+        referenceTime={referenceTime}
+      />
+    );
+
+    const calendarSection = screen.getByRole('region', { name: /jadwal pementasan/i });
+    const jejakSection = screen.getByRole('region', { name: /jejak pementasan/i });
+
+    expect(
+      calendarSection.compareDocumentPosition(jejakSection) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    const posterCards = within(jejakSection).getAllByRole('heading', { level: 2 });
+    expect(posterCards).toHaveLength(5);
+    expect(within(jejakSection).getByRole('heading', { level: 2, name: 'Pentas 1' })).toBeInTheDocument();
+    expect(within(jejakSection).getByRole('heading', { level: 2, name: 'Pentas 5' })).toBeInTheDocument();
+    expect(within(jejakSection).queryByRole('heading', { level: 2, name: 'Pentas 6' })).not.toBeInTheDocument();
+    expect(within(jejakSection).queryByRole('heading', { level: 2, name: 'Pentas 7' })).not.toBeInTheDocument();
+    expect(within(jejakSection).getByRole('link', { name: /semua \(7\)/i })).toHaveAttribute(
+      'href',
+      '/tentang#linimasa'
+    );
+  });
 });

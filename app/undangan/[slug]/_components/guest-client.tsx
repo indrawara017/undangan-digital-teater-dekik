@@ -306,6 +306,7 @@ export default function GuestClient({
                       width={150}
                       height={56}
                       sizes="150px"
+                      style={{ width: 'auto' }}
                       className="h-10 sm:h-14 w-auto max-w-[150px] object-contain drop-shadow-[0_0_12px_var(--app-border-strong)]"
                     />
                   ))}

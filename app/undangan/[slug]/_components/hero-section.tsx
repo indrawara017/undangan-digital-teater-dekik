@@ -88,6 +88,7 @@ export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, forma
               width={160}
               height={80}
               sizes="160px"
+              style={{ width: 'auto' }}
               className="h-12 sm:h-16 md:h-20 w-auto max-w-[160px] object-contain drop-shadow-lg"
             />
           ))}

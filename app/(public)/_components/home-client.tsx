@@ -73,6 +73,7 @@ function SponsorMarqueeTile({
           width={180}
           height={80}
           sizes="(max-width: 640px) 130px, 180px"
+          style={{ width: "auto" }}
           className="h-12 sm:h-14 lg:h-20 w-auto max-w-[130px] sm:max-w-[150px] lg:max-w-[180px] object-contain opacity-90 group-hover:opacity-100 transition-opacity"
           onError={(e) => {
             e.currentTarget.style.display = "none";
@@ -250,6 +251,7 @@ export function HomeClient({
 }: HomeClientProps) {
   const runwayRef = useRef<HTMLDivElement>(null);
   const orderedEvents = orderPublicEvents(events, referenceTime);
+  const runwayEvents = orderedEvents.slice(0, 5);
   const upcomingEvents = orderedEvents.filter((ev) =>
     isPublicEventUpcoming(ev, referenceTime)
   );
@@ -513,119 +515,7 @@ export function HomeClient({
         </section>
       </div>
 
-      {/* ===== 2. PORTRAIT POSTER RUNWAY (SWIPEABLE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
-      {orderedEvents.length > 0 && (
-        <section
-          aria-label="Jejak Pementasan"
-          className="bg-stage-noir text-stage-noir-ink border-b border-stage-noir-line"
-        >
-          <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4 border-b border-stage-noir-line">
-            <p className="text-micro font-mono uppercase tracking-[0.22em] text-stage-noir-muted">
-              Jejak Pementasan
-            </p>
-            <div className="flex items-center gap-3 sm:gap-4">
-              {orderedEvents.length > 1 && (
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <button
-                    type="button"
-                    onClick={() => scrollRunway(-1)}
-                    aria-label="Geser poster ke kiri"
-                    className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollRunway(1)}
-                    aria-label="Geser poster ke kanan"
-                    className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
-                  >
-                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </button>
-                </div>
-              )}
-              <Link
-                href="/events"
-                className="inline-flex items-center gap-1.5 text-micro font-mono uppercase tracking-[0.14em] text-stage-noir-ink hover:text-primary transition-colors whitespace-nowrap"
-              >
-                <span>Semua ({orderedEvents.length})</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          <div
-            ref={runwayRef}
-            className="overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 py-6 sm:py-8 lg:py-10"
-          >
-            <div className="mx-auto flex w-max min-w-full items-stretch justify-center gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
-              {orderedEvents.map((ev) => {
-                const upcoming = isPublicEventUpcoming(ev, referenceTime);
-                const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
-                const statusLabel = readyToOrder
-                  ? "Tiket Tersedia"
-                  : upcoming
-                    ? "Segera Hadir"
-                    : "Arsip";
-                const posterUrl = posterUrls
-                  ? posterUrls[ev.id]
-                  : getEventPosterUrl(ev.id);
-
-                return (
-                  <Link
-                    key={ev.id}
-                    href={`/events/${getEventSlug(ev)}`}
-                    className="group relative aspect-[9/16] w-[210px] sm:w-[230px] md:w-[245px] lg:w-[255px] xl:w-[265px] shrink-0 snap-center bg-stage-noir-surface overflow-hidden border border-stage-noir-line hover:border-stage-noir-ink/45 flex flex-col justify-end transition-colors"
-                  >
-                    <div className="absolute inset-0 flex items-center justify-center px-4 text-center pointer-events-none">
-                      <span className="font-serif-editorial italic text-base sm:text-lg text-stage-noir-muted/40">
-                        {ev.title}
-                      </span>
-                    </div>
-                    {posterUrl && (
-                      <OptimizedImage
-                        src={posterUrl}
-                        alt={ev.title}
-                        fill
-                        sizes="(max-width: 640px) 210px, 265px"
-                        className="object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    )}
-                    <div
-                      className="absolute inset-0 bg-gradient-to-t from-stage-noir via-stage-noir/45 to-transparent pointer-events-none"
-                      aria-hidden="true"
-                    />
-
-                    <div className="relative z-10 p-4 sm:p-5 text-center">
-                      <p className="text-nano font-mono uppercase tracking-[0.14em] text-stage-noir-muted mb-1">
-                        {formatEventDateId(ev.date)} · {statusLabel}
-                      </p>
-                      {ev.creator && (
-                        <p className="font-serif-editorial text-sm sm:text-base leading-snug text-stage-noir-ink line-clamp-1">
-                          {ev.creator}
-                        </p>
-                      )}
-                      <h2 className="font-sans italic text-lg sm:text-xl leading-tight text-stage-noir-ink mt-0.5 group-hover:text-primary transition-colors line-clamp-2">
-                        {ev.title}
-                      </h2>
-                      {ev.location && (
-                        <p className="mt-1.5 text-[11px] sm:text-xs text-stage-noir-muted line-clamp-1">
-                          {ev.location}
-                        </p>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ===== 3. JADWAL PENTAS LEDGER (RESPONSIVE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
+      {/* ===== 2. JADWAL PENTAS LEDGER (RESPONSIVE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
       <section
         aria-label="Jadwal Pementasan"
         className="bg-paper text-paper-ink py-12 sm:py-16 lg:py-20"
@@ -714,6 +604,120 @@ export function HomeClient({
           )}
         </div>
       </section>
+
+      {/* ===== 3. PORTRAIT POSTER RUNWAY — 5 TERBARU (SWIPEABLE ACROSS MOBILE, TABLET & DESKTOP) ===== */}
+      {runwayEvents.length > 0 && (
+        <section
+          aria-label="Jejak Pementasan"
+          className="bg-stage-noir text-stage-noir-ink border-b border-stage-noir-line"
+        >
+          <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4 border-b border-stage-noir-line">
+            <p className="text-micro font-mono uppercase tracking-[0.22em] text-stage-noir-muted">
+              Jejak Pementasan
+            </p>
+            <div className="flex items-center gap-3 sm:gap-4">
+              {runwayEvents.length > 1 && (
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollRunway(-1)}
+                    aria-label="Geser poster ke kiri"
+                    className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollRunway(1)}
+                    aria-label="Geser poster ke kanan"
+                    className="p-1.5 sm:p-2 border border-stage-noir-line text-stage-noir-ink hover:bg-paper hover:text-paper-ink transition-colors cursor-pointer"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                </div>
+              )}
+              <Link
+                href="/tentang#linimasa"
+                className="inline-flex items-center gap-1.5 text-micro font-mono uppercase tracking-[0.14em] text-stage-noir-ink hover:text-primary transition-colors whitespace-nowrap"
+              >
+                <span>Semua ({orderedEvents.length})</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div
+            ref={runwayRef}
+            className="overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 py-6 sm:py-8 lg:py-10"
+          >
+            <div className="mx-auto flex w-max min-w-full items-stretch justify-center gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
+              {runwayEvents.map((ev, idx) => {
+                const upcoming = isPublicEventUpcoming(ev, referenceTime);
+                const readyToOrder = isPublicEventReadyToOrder(ev, referenceTime);
+                const statusLabel = readyToOrder
+                  ? "Tiket Tersedia"
+                  : upcoming
+                    ? "Segera Hadir"
+                    : "Arsip";
+                const posterUrl = posterUrls
+                  ? posterUrls[ev.id]
+                  : getEventPosterUrl(ev.id);
+
+                return (
+                  <Link
+                    key={ev.id}
+                    href={`/events/${getEventSlug(ev)}`}
+                    className="group relative aspect-[9/16] w-[210px] sm:w-[230px] md:w-[245px] lg:w-[255px] xl:w-[265px] shrink-0 snap-center bg-stage-noir-surface overflow-hidden border border-stage-noir-line hover:border-stage-noir-ink/45 flex flex-col justify-end transition-colors"
+                  >
+                    <div className="absolute inset-0 flex items-center justify-center px-4 text-center pointer-events-none">
+                      <span className="font-serif-editorial italic text-base sm:text-lg text-stage-noir-muted/40">
+                        {ev.title}
+                      </span>
+                    </div>
+                    {posterUrl && (
+                      <OptimizedImage
+                        src={posterUrl}
+                        alt={ev.title}
+                        fill
+                        withBlur
+                        loading={idx < 3 ? "eager" : "lazy"}
+                        sizes="(max-width: 640px) 210px, 265px"
+                        className="object-cover opacity-85 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-stage-noir via-stage-noir/45 to-transparent pointer-events-none"
+                      aria-hidden="true"
+                    />
+
+                    <div className="relative z-10 p-4 sm:p-5 text-center">
+                      <p className="text-nano font-mono uppercase tracking-[0.14em] text-stage-noir-muted mb-1">
+                        {formatEventDateId(ev.date)} · {statusLabel}
+                      </p>
+                      {ev.creator && (
+                        <p className="font-serif-editorial text-sm sm:text-base leading-snug text-stage-noir-ink line-clamp-1">
+                          {ev.creator}
+                        </p>
+                      )}
+                      <h2 className="font-sans italic text-lg sm:text-xl leading-tight text-stage-noir-ink mt-0.5 group-hover:text-primary transition-colors line-clamp-2">
+                        {ev.title}
+                      </h2>
+                      {ev.location && (
+                        <p className="mt-1.5 text-[11px] sm:text-xs text-stage-noir-muted line-clamp-1">
+                          {ev.location}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ===== 3.5 SPONSOR & MITRA MARQUEE BERJALAN (MENGIKUTI TEMA PUBLIK) ===== */}
       {config?.showSponsors !== false && sponsorList.length > 0 && (() => {

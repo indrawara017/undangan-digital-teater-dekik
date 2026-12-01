@@ -55,6 +55,7 @@ export function FooterSection({ sponsors, config, getAssetUrl }: FooterSectionPr
                             width={140}
                             height={56}
                             sizes="140px"
+                            style={{ width: 'auto' }}
                             className="h-10 md:h-14 w-auto max-w-[140px] object-contain opacity-80 group-hover:opacity-100 transition-all duration-300 filter group-hover:drop-shadow-[0_0_15px_var(--app-border-strong)]"
                           />
                         </div>

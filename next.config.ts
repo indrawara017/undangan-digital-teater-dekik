@@ -2,7 +2,11 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   images: {
-    formats: ['image/avif', 'image/webp'],
+    // WebP jauh lebih cepat di-encode dibanding AVIF saat cache miss dengan kompresi tetap ringan
+    formats: ['image/webp'],
+    minimumCacheTTL: 86400,
+    // Izinkan NAT64/DNS64 (64:ff9b::/96) di jaringan lokal saat development
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === 'development',
     remotePatterns: [
       {
         protocol: 'https',

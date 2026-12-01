@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG } from '@/lib/config';
 import { getEventSlug } from '@/lib/assets';
 import { getCachedEventPosterUrls, getCachedPublicEvents } from '@/lib/public-data';
 import {
+  formatEventDateId,
   getReferenceTimestamp,
   isPublicEventReadyToOrder,
   orderPublicEvents,
@@ -13,6 +14,8 @@ interface PublicNavbarContext {
   ticketHref: string;
   highlightTitle?: string;
   highlightImage?: string;
+  highlightHref?: string;
+  highlightDate?: string;
 }
 
 async function resolveNavbarContext(): Promise<PublicNavbarContext> {
@@ -38,6 +41,8 @@ async function resolveNavbarContext(): Promise<PublicNavbarContext> {
       ticketHref,
       highlightTitle: highlight?.title,
       highlightImage: highlight?.id ? posterMap[highlight.id] : undefined,
+      highlightHref: highlight ? `/events/${getEventSlug(highlight)}` : undefined,
+      highlightDate: highlight?.date ? formatEventDateId(highlight.date) : undefined,
     };
   } catch {}
 
@@ -45,12 +50,15 @@ async function resolveNavbarContext(): Promise<PublicNavbarContext> {
 }
 
 async function PublicNavbarSlot() {
-  const { ticketHref, highlightTitle, highlightImage } = await resolveNavbarContext();
+  const { ticketHref, highlightTitle, highlightImage, highlightHref, highlightDate } =
+    await resolveNavbarContext();
   return (
     <PublicNavbar
       ticketHref={ticketHref}
       highlightTitle={highlightTitle}
       highlightImage={highlightImage}
+      highlightHref={highlightHref}
+      highlightDate={highlightDate}
     />
   );
 }

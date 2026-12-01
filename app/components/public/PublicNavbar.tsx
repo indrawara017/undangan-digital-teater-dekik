@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { OptimizedImage } from '@/components/ui/optimized-image';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, X, Ticket } from 'lucide-react';
+import { ArrowRight, Menu, X, Ticket } from 'lucide-react';
 
 const navLinks = [
   { href: '/events', label: 'Pementasan' },
@@ -25,12 +25,16 @@ export interface PublicNavbarProps {
   ticketHref?: string;
   highlightTitle?: string;
   highlightImage?: string;
+  highlightHref?: string;
+  highlightDate?: string;
 }
 
 export function PublicNavbar({
   ticketHref = '/events',
   highlightTitle,
   highlightImage,
+  highlightHref,
+  highlightDate,
 }: PublicNavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -90,20 +94,20 @@ export function PublicNavbar({
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 h-16">
-            {/* Left Zone: Drawer Trigger (Silo ● MENU) */}
+            {/* Left Zone: Prominent Drawer Trigger */}
             <div className="flex items-center justify-self-start">
               <button
                 type="button"
                 onClick={() => setDrawerOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 sm:gap-2 py-1.5 shrink-0 text-nano sm:text-micro font-semibold uppercase tracking-[0.16em] text-stage-noir-ink hover:text-primary transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sharp border border-stage-noir-ink/35 bg-stage-noir/65 backdrop-blur-sm shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-stage-noir-ink hover:border-primary hover:bg-stage-noir/90 hover:text-primary transition-colors cursor-pointer"
                 aria-label="Menu navigasi"
                 aria-expanded={drawerOpen}
                 aria-controls="public-mobile-menu"
               >
                 {drawerOpen ? (
-                  <X className="w-4 h-4" />
+                  <X className="size-4 shrink-0" />
                 ) : (
-                  <span className="size-2 rounded-pill bg-stage-noir-ink inline-block" aria-hidden="true" />
+                  <Menu className="size-4 shrink-0" />
                 )}
                 <span>Menu</span>
               </button>
@@ -125,7 +129,7 @@ export function PublicNavbar({
                   className="object-cover rounded-pill w-full h-full"
                 />
               </div>
-              <span className="text-stage-noir-ink font-semibold text-xs sm:text-sm uppercase tracking-[0.12em] sm:tracking-[0.18em] whitespace-nowrap">
+              <span className="text-stage-noir-ink group-hover:text-primary transition-colors font-semibold text-xs sm:text-sm uppercase tracking-[0.12em] sm:tracking-[0.18em] whitespace-nowrap">
                 Teater Dekik
               </span>
             </Link>
@@ -168,31 +172,69 @@ export function PublicNavbar({
             id="public-mobile-menu"
             className="fixed inset-0 z-50 bg-drawer-surface text-drawer-ink overflow-y-auto overscroll-contain flex flex-col justify-between"
           >
-            {/* Top Drawer Bar */}
-            <div className="border-b border-drawer-line">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="inline-flex items-center gap-2 text-micro font-semibold uppercase tracking-[0.18em] text-drawer-ink hover:text-cobalt transition-colors cursor-pointer"
-                  aria-label="Tutup menu navigasi"
-                >
-                  <X className="w-4 h-4" />
-                  <span>Tutup</span>
-                </button>
+            {/* Top Drawer Bar — Identik dengan Navbar Utama */}
+            <div className="bg-stage-noir text-stage-noir-ink border-b border-stage-noir-line font-geist">
+              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 h-16">
+                  {/* Left Zone: Close Drawer Button */}
+                  <div className="flex items-center justify-self-start">
+                    <button
+                      type="button"
+                      onClick={() => setDrawerOpen(false)}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sharp border border-stage-noir-ink/35 bg-stage-noir/65 backdrop-blur-sm shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-stage-noir-ink hover:border-primary hover:bg-stage-noir/90 hover:text-primary transition-colors cursor-pointer"
+                      aria-label="Tutup menu navigasi"
+                    >
+                      <X className="size-4 shrink-0" />
+                      <span>Tutup</span>
+                    </button>
+                  </div>
 
-                <span className="text-xs font-semibold uppercase tracking-[0.22em]">
-                  Teater Dekik
-                </span>
+                  {/* Center Zone: Logo + Teater Dekik Wordmark */}
+                  <Link
+                    href="/"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center justify-center gap-2 sm:gap-2.5 justify-self-center group"
+                  >
+                    <div className="relative w-7 h-7 sm:w-8 sm:h-8 overflow-hidden rounded-pill ring-1 ring-stage-noir-line group-hover:ring-primary transition-all shrink-0 bg-surface">
+                      <Image
+                        src="/logo.png"
+                        alt="Logo Teater Dekik"
+                        width={32}
+                        height={32}
+                        className="object-cover rounded-pill w-full h-full"
+                      />
+                    </div>
+                    <span className="text-stage-noir-ink group-hover:text-primary transition-colors font-semibold text-xs sm:text-sm uppercase tracking-[0.12em] sm:tracking-[0.18em] whitespace-nowrap">
+                      Teater Dekik
+                    </span>
+                  </Link>
 
-                <Link
-                  href={ticketHref}
-                  onClick={() => setDrawerOpen(false)}
-                  className="inline-flex items-center gap-1.5 text-micro font-semibold uppercase tracking-[0.14em] text-drawer-ink hover:text-cobalt transition-colors"
-                >
-                  <ArrowRight className="size-3.5" />
-                  <span>Tiket</span>
-                </Link>
+                  {/* Right Zone: Ticket Lookup & Direct Checkout CTA */}
+                  <div className="flex items-center gap-2.5 sm:gap-4 justify-self-end shrink-0">
+                    <Link
+                      href="/orders"
+                      onClick={() => setDrawerOpen(false)}
+                      aria-current={pathname.startsWith('/orders') ? 'page' : undefined}
+                      className={`hidden md:inline-flex items-center gap-1.5 text-micro font-medium uppercase tracking-[0.12em] lg:tracking-[0.16em] transition-colors whitespace-nowrap ${
+                        pathname.startsWith('/orders')
+                          ? 'text-primary'
+                          : 'text-stage-noir-muted hover:text-stage-noir-ink'
+                      }`}
+                    >
+                      <Ticket className="size-3.5" />
+                      <span>Cek Tiket</span>
+                    </Link>
+
+                    <Link
+                      href={ticketHref}
+                      onClick={() => setDrawerOpen(false)}
+                      className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-sharp bg-paper text-paper-ink text-nano sm:text-micro font-semibold uppercase tracking-[0.12em] sm:tracking-[0.14em] hover:bg-primary hover:text-primary-foreground transition-colors whitespace-nowrap"
+                    >
+                      <span>Beli Tiket</span>
+                      <ArrowRight className="size-3 sm:size-3.5" />
+                    </Link>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -245,34 +287,71 @@ export function PublicNavbar({
                 </div>
               </div>
 
-              {/* Desktop Spotlight Visual (Silo Oval Showcase Motif) */}
-              <div className="hidden lg:flex lg:col-span-5 flex-col items-center justify-center gap-4">
-                {highlightImage && !highlightImgError ? (
-                  <div className="relative w-60 xl:w-64 aspect-[9/16] rounded-pill overflow-hidden bg-stage-noir ring-1 ring-drawer-line">
-                    <OptimizedImage
-                      src={highlightImage}
-                      alt={highlightTitle || 'Sorotan Pementasan Teater Dekik'}
-                      fill
-                      sizes="256px"
-                      className="object-cover"
-                      onError={() => setHighlightImgError(true)}
-                    />
+              {/* Desktop Editorial Program Card */}
+              <div className="hidden lg:flex lg:col-span-5 flex-col items-end justify-center">
+                <Link
+                  href={highlightHref || '/events'}
+                  onClick={() => setDrawerOpen(false)}
+                  className="group w-full max-w-sm border border-drawer-line bg-stage-noir text-stage-noir-ink overflow-hidden transition-colors hover:border-cobalt"
+                >
+                  {highlightImage && !highlightImgError ? (
+                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-stage-noir-surface border-b border-stage-noir-line">
+                      <OptimizedImage
+                        src={highlightImage}
+                        alt={highlightTitle || 'Sorotan Pementasan Teater Dekik'}
+                        fill
+                        sizes="384px"
+                        className="object-cover opacity-90 group-hover:opacity-100 group-hover:scale-[1.03] transition-all duration-500"
+                        onError={() => setHighlightImgError(true)}
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-8 border-b border-stage-noir-line bg-stage-noir flex flex-col items-start justify-between gap-8 min-h-[260px]">
+                      <div className="flex items-center gap-3">
+                        <div className="relative w-10 h-10 overflow-hidden rounded-pill ring-1 ring-stage-noir-line bg-surface shrink-0">
+                          <Image
+                            src="/logo.png"
+                            alt="Logo Teater Dekik"
+                            width={40}
+                            height={40}
+                            className="object-cover rounded-pill w-full h-full"
+                          />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stage-noir-ink">
+                            Teater Dekik
+                          </p>
+                          <p className="text-nano font-mono uppercase tracking-[0.14em] text-stage-noir-muted">
+                            SMAN 1 Kraksaan · Sejak 2010
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="font-serif-editorial italic text-2xl leading-snug text-stage-noir-ink">
+                          &ldquo;Bersatu, Bersama dan Terus Berkarya&rdquo;
+                        </p>
+                        <p className="text-xs text-stage-noir-muted leading-relaxed">
+                          Ruang belajar seni peran, sastra, tata panggung, dan arsip karya lintas keturunan.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="p-5 flex items-center justify-between gap-4 bg-stage-noir">
+                    <div className="min-w-0">
+                      <p className="text-nano font-mono uppercase tracking-[0.16em] text-stage-noir-muted truncate">
+                        {highlightTitle ? `Sorotan: ${highlightTitle}` : 'Jadwal & Arsip Pementasan'}
+                      </p>
+                      {highlightDate && (
+                        <p className="text-xs text-stage-noir-ink/80 mt-1 font-mono">
+                          {highlightDate}
+                        </p>
+                      )}
+                    </div>
+                    <ArrowRight className="size-4 shrink-0 text-stage-noir-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                   </div>
-                ) : (
-                  <div className="w-60 xl:w-64 aspect-[9/16] rounded-pill bg-stage-noir text-stage-noir-ink flex flex-col items-center justify-center p-8 text-center">
-                    <span className="font-serif-editorial italic text-3xl">
-                      {highlightTitle || 'Teater Dekik'}
-                    </span>
-                    <span className="mt-2 text-nano font-mono uppercase tracking-[0.2em] text-stage-noir-muted px-3">
-                      Bersatu, Bersama dan Terus Berkarya
-                    </span>
-                  </div>
-                )}
-                {highlightTitle && (
-                  <p className="text-xs font-mono uppercase tracking-[0.18em] text-paper-muted text-center">
-                    Sorotan: {highlightTitle}
-                  </p>
-                )}
+                </Link>
               </div>
             </div>
 

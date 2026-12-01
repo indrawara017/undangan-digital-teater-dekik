@@ -1,6 +1,6 @@
 import { EventsClient } from '@/app/(public)/events/_components/events-client';
 import { getCachedEventPosterUrls, getCachedPublicEvents } from '@/lib/public-data';
-import { getReferenceTimestamp } from '@/lib/public-events';
+import { getReferenceTimestamp, isPublicEventUpcoming } from '@/lib/public-events';
 
 export const revalidate = 60;
 
@@ -12,14 +12,16 @@ export const metadata = {
 };
 
 export default async function EventsPage() {
+  const referenceTime = getReferenceTimestamp();
   const events = await getCachedPublicEvents();
-  const posterUrls = await getCachedEventPosterUrls(events);
+  const upcomingEvents = events.filter((ev) => isPublicEventUpcoming(ev, referenceTime));
+  const posterUrls = await getCachedEventPosterUrls(upcomingEvents);
 
   return (
     <EventsClient
       events={events}
       posterUrls={posterUrls}
-      referenceTime={getReferenceTimestamp()}
+      referenceTime={referenceTime}
     />
   );
 }
