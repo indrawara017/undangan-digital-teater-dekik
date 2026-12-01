@@ -14,14 +14,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { AdminEmptyState } from '@/app/admin/_components';
+  AdminDataTable,
+  AdminEmptyState,
+  type AdminDataColumn,
+} from '@/app/admin/_components';
 import type { MerchandiseItem } from './merchandise-modal';
 
 interface MerchandiseListProps {
@@ -39,213 +35,215 @@ export function MerchandiseList({
   onToggleActive,
   loading,
 }: MerchandiseListProps) {
-  if (loading) {
-    return (
-      <Card className="p-8 text-xs text-muted-foreground text-center">
-        Memuat katalog merchandise...
-      </Card>
-    );
-  }
-
-  if (products.length === 0) {
-    return (
-      <AdminEmptyState
-        icon={ShoppingBag}
-        title="Belum Ada Merchandise"
-        description="Belum ada produk merchandise yang terdaftar untuk filter atau kata kunci pencarian ini."
-      />
-    );
-  }
-
   const getStockClass = (stock: number) => {
     if (stock > 10) return 'border-success-border bg-success-soft text-success';
     if (stock > 0) return 'border-warning-border bg-warning-soft text-warning';
     return '';
   };
 
+  const columns: AdminDataColumn<MerchandiseItem>[] = [
+    {
+      id: 'no',
+      header: 'No',
+      headClassName: 'w-12 text-center',
+      cellClassName: 'text-center text-muted-foreground font-mono tabular-nums',
+      cell: (_item, idx) => idx + 1,
+    },
+    {
+      id: 'product',
+      header: 'Produk Merchandise',
+      cell: (item) => (
+        <div className="flex items-center gap-3">
+          <div className="size-11 rounded-lg overflow-hidden bg-muted border shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={getMerchandiseImageUrl(item.image_url)}
+              alt={item.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-foreground flex items-center gap-1.5">
+              <span className="truncate max-w-[220px]">{item.name}</span>
+              {item.is_featured && (
+                <span title="Produk Unggulan">
+                  <Sparkles className="size-3.5 text-primary fill-primary shrink-0" />
+                </span>
+              )}
+            </div>
+            {item.description && (
+              <p className="text-micro text-muted-foreground line-clamp-1 max-w-[220px] mt-0.5">
+                {item.description}
+              </p>
+            )}
+            {(item.image_urls?.length || 0) > 1 && (
+              <p className="text-nano text-primary-content mt-0.5">
+                {item.image_urls?.length} foto
+              </p>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'category',
+      header: 'Kategori & Pementasan',
+      cell: (item) => (
+        <>
+          <Badge variant="secondary">{item.category}</Badge>
+          <div className="text-micro text-muted-foreground mt-1">
+            {item.events?.title ? (
+              <span className="text-primary-content font-medium">{item.events.title}</span>
+            ) : (
+              <span>Umum Dekik</span>
+            )}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'variants',
+      header: 'Varian / Ukuran',
+      cell: (item) => {
+        const groups = normalizeMerchandiseVariants(item.variants);
+        if (groups.length === 0) {
+          return <span className="text-micro text-muted-foreground">-</span>;
+        }
+        return (
+          <div className="flex flex-col gap-1 max-w-[210px]">
+            {groups.map((group) => (
+              <div key={group.name} className="flex flex-wrap items-center gap-1">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {group.name}:
+                </span>
+                {group.options.map((opt) => {
+                  const linkedImg = group.optionImages?.[opt];
+                  return (
+                    <Badge key={opt} variant="outline" className="text-nano px-1.5 py-0 gap-1">
+                      {linkedImg && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={getMerchandiseImageUrl(linkedImg)}
+                          alt=""
+                          className="size-3 rounded-xs object-cover shrink-0"
+                        />
+                      )}
+                      <span>{opt}</span>
+                    </Badge>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'price',
+      header: 'Harga (IDR)',
+      headClassName: 'text-right',
+      cellClassName: 'text-right',
+      cell: (item) => (
+        <span className="font-mono font-semibold text-foreground tabular-nums">
+          Rp {item.price.toLocaleString('id-ID')}
+        </span>
+      ),
+    },
+    {
+      id: 'stock',
+      header: 'Stok',
+      headClassName: 'text-center',
+      cellClassName: 'text-center',
+      cell: (item) => (
+        <Badge
+          variant={item.stock <= 0 ? 'destructive' : 'outline'}
+          className={`font-mono tabular-nums ${getStockClass(item.stock)}`}
+        >
+          {item.stock} pcs
+        </Badge>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      headClassName: 'text-center',
+      cellClassName: 'text-center',
+      cell: (item) => (
+        <button
+          type="button"
+          onClick={() => onToggleActive(item)}
+          className="inline-flex cursor-pointer"
+        >
+          {item.is_active ? (
+            <Badge variant="outline" className="border-success-border bg-success-soft text-success">
+              <CheckCircle2 />
+              <span>Aktif</span>
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="text-muted-foreground">
+              <XCircle />
+              <span>Nonaktif</span>
+            </Badge>
+          )}
+        </button>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Aksi',
+      headClassName: 'text-right',
+      cellClassName: 'text-right',
+      cell: (item) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            onClick={() => onEditProduct(item)}
+            aria-label={`Edit ${item.name}`}
+            title="Edit Produk"
+            className="cursor-pointer"
+          >
+            <Edit2 />
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon-sm"
+            onClick={() => onDeleteProduct(item)}
+            aria-label={`Hapus ${item.name}`}
+            title="Hapus Produk"
+            className="cursor-pointer"
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <Card className="overflow-hidden py-0">
-      <div className="hidden md:block">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="w-12 text-center text-micro uppercase tracking-wider">
-                No
-              </TableHead>
-              <TableHead className="text-micro uppercase tracking-wider">
-                Produk Merchandise
-              </TableHead>
-              <TableHead className="text-micro uppercase tracking-wider">
-                Kategori &amp; Pementasan
-              </TableHead>
-              <TableHead className="text-micro uppercase tracking-wider">Varian / Ukuran</TableHead>
-              <TableHead className="text-right text-micro uppercase tracking-wider">
-                Harga (IDR)
-              </TableHead>
-              <TableHead className="text-center text-micro uppercase tracking-wider">Stok</TableHead>
-              <TableHead className="text-center text-micro uppercase tracking-wider">
-                Status
-              </TableHead>
-              <TableHead className="text-right text-micro uppercase tracking-wider">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {products.map((item, idx) => (
-              <TableRow key={item.id}>
-                <TableCell className="text-center text-muted-foreground font-mono tabular-nums">
-                  {idx + 1}
-                </TableCell>
-
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <div className="size-11 rounded-lg overflow-hidden bg-muted border shrink-0">
-                      <img
-                        src={getMerchandiseImageUrl(item.image_url)}
-                        alt={item.name}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-foreground flex items-center gap-1.5">
-                        <span className="truncate max-w-[220px]">{item.name}</span>
-                        {item.is_featured && (
-                          <span title="Produk Unggulan">
-                            <Sparkles className="size-3.5 text-primary fill-primary shrink-0" />
-                          </span>
-                        )}
-                      </div>
-                      {item.description && (
-                        <p className="text-micro text-muted-foreground line-clamp-1 max-w-[220px] mt-0.5">
-                          {item.description}
-                        </p>
-                      )}
-                      {(item.image_urls?.length || 0) > 1 && (
-                        <p className="text-nano text-primary-content mt-0.5">
-                          {item.image_urls?.length} foto
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </TableCell>
-
-                <TableCell>
-                  <Badge variant="secondary">{item.category}</Badge>
-                  <div className="text-micro text-muted-foreground mt-1">
-                    {item.events?.title ? (
-                      <span className="text-primary-content font-medium">{item.events.title}</span>
-                    ) : (
-                      <span>Umum Dekik</span>
-                    )}
-                  </div>
-                </TableCell>
-
-                <TableCell>
-                  {(() => {
-                    const groups = normalizeMerchandiseVariants(item.variants);
-                    if (groups.length === 0) {
-                      return <span className="text-micro text-muted-foreground">-</span>;
-                    }
-                    return (
-                      <div className="flex flex-col gap-1 max-w-[210px]">
-                        {groups.map((group) => (
-                          <div key={group.name} className="flex flex-wrap items-center gap-1">
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                              {group.name}:
-                            </span>
-                            {group.options.map((opt) => {
-                              const linkedImg = group.optionImages?.[opt];
-                              return (
-                                <Badge key={opt} variant="outline" className="text-nano px-1.5 py-0 gap-1">
-                                  {linkedImg && (
-                                    <img
-                                      src={getMerchandiseImageUrl(linkedImg)}
-                                      alt=""
-                                      className="size-3 rounded-xs object-cover shrink-0"
-                                    />
-                                  )}
-                                  <span>{opt}</span>
-                                </Badge>
-                              );
-                            })}
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </TableCell>
-
-                <TableCell className="text-right">
-                  <span className="font-mono font-semibold text-foreground tabular-nums">
-                    Rp {item.price.toLocaleString('id-ID')}
-                  </span>
-                </TableCell>
-
-                <TableCell className="text-center">
-                  <Badge
-                    variant={item.stock <= 0 ? 'destructive' : 'outline'}
-                    className={`font-mono tabular-nums ${getStockClass(item.stock)}`}
-                  >
-                    {item.stock} pcs
-                  </Badge>
-                </TableCell>
-
-                <TableCell className="text-center">
-                  <button
-                    type="button"
-                    onClick={() => onToggleActive(item)}
-                    className="inline-flex cursor-pointer"
-                  >
-                    {item.is_active ? (
-                      <Badge variant="outline" className="border-success-border bg-success-soft text-success">
-                        <CheckCircle2 />
-                        <span>Aktif</span>
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-muted-foreground">
-                        <XCircle />
-                        <span>Nonaktif</span>
-                      </Badge>
-                    )}
-                  </button>
-                </TableCell>
-
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      onClick={() => onEditProduct(item)}
-                      aria-label={`Edit ${item.name}`}
-                      title="Edit Produk"
-                      className="cursor-pointer"
-                    >
-                      <Edit2 />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon-sm"
-                      onClick={() => onDeleteProduct(item)}
-                      aria-label={`Hapus ${item.name}`}
-                      title="Hapus Produk"
-                      className="cursor-pointer"
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      <div className="md:hidden divide-y">
-        {products.map((item) => (
-          <div key={item.id} className="p-4 flex flex-col gap-3">
+      <AdminDataTable
+        data={products}
+        columns={columns}
+        keyExtractor={(item, idx) => item.id || `${item.name}-${idx}`}
+        loading={loading}
+        loadingText="Memuat katalog merchandise..."
+        emptyState={
+          <div className="p-4 sm:p-6">
+            <AdminEmptyState
+              icon={ShoppingBag}
+              title="Belum Ada Merchandise"
+              description="Belum ada produk merchandise yang terdaftar untuk filter atau kata kunci pencarian ini."
+            />
+          </div>
+        }
+        renderMobileCard={(item) => (
+          <div className="p-4 flex flex-col gap-3">
             <div className="flex items-start gap-3">
               <div className="size-14 rounded-lg overflow-hidden bg-muted border shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={getMerchandiseImageUrl(item.image_url)}
                   alt={item.name}
@@ -315,8 +313,8 @@ export function MerchandiseList({
               </Button>
             </div>
           </div>
-        ))}
-      </div>
+        )}
+      />
     </Card>
   );
 }

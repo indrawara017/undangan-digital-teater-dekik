@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { getMerchandiseImageUrl, getGlobalAssetUrl } from '@/lib/assets';
 import { cropImageToSquare } from '@/lib/image-crop';
-import { ImageCropperDialog } from '@/app/admin/_components';
+import { AdminFormModal, ImageCropperDialog } from '@/app/admin/_components';
 import {
   DEFAULT_MERCH_CATEGORIES,
   VARIANT_GROUP_PRESETS,
@@ -18,14 +18,6 @@ import {
 } from '@/lib/merchandise';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -340,16 +332,17 @@ export function MerchandiseModal({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-4xl lg:max-w-5xl">
-        <DialogHeader centered>
-          <DialogTitle>
-            {isEditing ? 'Edit Merchandise' : 'Tambah Merchandise'}
-          </DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={onSave} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <DialogBody className="grid grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)_320px] gap-5 items-start">
+    <>
+      <AdminFormModal
+        open={isOpen}
+        onClose={onClose}
+        title={isEditing ? 'Edit Merchandise' : 'Tambah Merchandise'}
+        onSubmit={onSave}
+        saving={saving}
+        submitDisabled={uploadingImage || uploadingVariantPhoto}
+        contentClassName="sm:max-w-4xl lg:max-w-5xl"
+        bodyClassName="space-y-0 grid grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)_320px] gap-5 items-start"
+      >
             {/* Left Column: Product Photos */}
             <div className="space-y-2">
               <Label>Foto Produk</Label>
@@ -990,29 +983,7 @@ export function MerchandiseModal({
                 </div>
               )}
             </div>
-          </DialogBody>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={saving}
-              className="cursor-pointer"
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              disabled={saving || uploadingImage || uploadingVariantPhoto}
-              className="cursor-pointer"
-            >
-              {saving && <Loader2 className="animate-spin" />}
-              <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
+      </AdminFormModal>
 
       <ImageCropperDialog
         file={pendingCropMerch?.file ?? null}
@@ -1035,6 +1006,6 @@ export function MerchandiseModal({
           }
         }}
       />
-    </Dialog>
+    </>
   );
 }

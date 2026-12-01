@@ -12,7 +12,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Youtube } from '@/app/components/icons/SocialIcons';
-import { AdminEmptyState } from '@/app/admin/_components';
+import {
+  AdminDataTable,
+  AdminEmptyState,
+  type AdminDataColumn,
+} from '@/app/admin/_components';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -21,14 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { getEventPosterUrl } from '@/lib/assets';
 import {
   formatEventAdminDateTime,
@@ -71,6 +67,7 @@ export function EventsList({
       <div className="relative w-10 aspect-[9/16] shrink-0 overflow-hidden rounded border bg-muted flex items-center justify-center">
         <ImageIcon className="size-3.5 text-muted-foreground/50" />
         {src && (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}
             alt={`Poster ${ev.title}`}
@@ -163,143 +160,133 @@ export function EventsList({
     </DropdownMenu>
   );
 
-  if (loading && events.length === 0) {
-    return (
-      <p className="p-8 text-xs text-muted-foreground text-center">
-        Memuat jadwal pementasan...
-      </p>
-    );
-  }
-
-  if (events.length === 0) {
-    return (
-      <div className="p-4 sm:p-6">
-        <AdminEmptyState
-          icon={CalendarDays}
-          title="Belum Ada Jadwal Pementasan"
-          description="Tambahkan pementasan baru atau arsip pertunjukan untuk otomatis mencatat ke Linimasa Sejarah, tiket, dan daftar tamu."
-          actionLabel={onAddEvent ? 'Tambah Pementasan' : undefined}
-          onAction={onAddEvent}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <div className="hidden md:block">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="px-6 text-micro uppercase tracking-wider">
-                Nama Pementasan
-              </TableHead>
-              <TableHead className="px-6 text-micro uppercase tracking-wider">
-                Tanggal Pementasan
-              </TableHead>
-              <TableHead className="px-6 text-micro uppercase tracking-wider">
-                Status Pementasan
-              </TableHead>
-              <TableHead className="px-6 text-right text-micro uppercase tracking-wider">
-                Aksi
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orderedEvents.map((ev) => (
-              <TableRow key={ev.id}>
-                <TableCell className="px-6 py-4 whitespace-normal">
-                  <div className="flex items-start gap-3">
-                    {renderPosterThumb(ev)}
-                    <div className="min-w-0">
-                      <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-snug">
-                        {ev.title}
-                      </p>
-                      {(ev.creator || ev.director) && (
-                        <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[320px]">
-                          {[
-                            ev.creator ? `Karya: ${ev.creator}` : null,
-                            ev.director ? `Sutradara: ${ev.director}` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
-                      {ev.location && (
-                        <p className="inline-flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                          <MapPin className="size-3 shrink-0" />
-                          <span className="truncate max-w-[280px]">{ev.location}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell className="px-6 py-4">
-                  <div className="space-y-0.5 text-xs sm:text-sm">
-                    <span className="tabular-nums text-foreground block">
-                      {formatEventAdminDateTime(ev.date, ev.status)}
-                    </span>
-                    {ev.end_date && ev.status !== 'completed' && (
-                      <span className="text-[11px] text-muted-foreground block tabular-nums">
-                        s.d. {formatEventAdminDateTime(ev.end_date, ev.status)}
-                      </span>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell className="px-6 py-4">{renderStatusText(ev)}</TableCell>
-                <TableCell className="px-6 py-4 text-right">
-                  <div className="flex justify-end">{renderActionMenu(ev)}</div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      <div className="md:hidden divide-y">
-        {orderedEvents.map((ev) => (
-          <div key={ev.id} className="flex flex-col gap-3 p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-3 min-w-0">
-                {renderPosterThumb(ev)}
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-tight">
-                    {ev.title}
-                  </p>
-                  {(ev.creator || ev.director) && (
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                      {[
-                        ev.creator ? `Karya: ${ev.creator}` : null,
-                        ev.director ? `Sutradara: ${ev.director}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
-                </div>
-              </div>
-              {renderActionMenu(ev)}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1.5">
-                <CalendarDays className="size-3.5 shrink-0" />
-                <span className="tabular-nums text-foreground">
-                  {formatEventAdminDateTime(ev.date, ev.status)}
-                </span>
-              </div>
-              {renderStatusText(ev)}
-            </div>
-
+  const columns: AdminDataColumn<EventItem>[] = [
+    {
+      id: 'title',
+      header: 'Nama Pementasan',
+      headClassName: 'px-6',
+      cellClassName: 'px-6 py-4 whitespace-normal',
+      cell: (ev) => (
+        <div className="flex items-start gap-3">
+          {renderPosterThumb(ev)}
+          <div className="min-w-0">
+            <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-snug">
+              {ev.title}
+            </p>
+            {(ev.creator || ev.director) && (
+              <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[320px]">
+                {[
+                  ev.creator ? `Karya: ${ev.creator}` : null,
+                  ev.director ? `Sutradara: ${ev.director}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
             {ev.location && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <MapPin className="size-3.5 shrink-0" />
-                <span className="truncate">{ev.location}</span>
-              </div>
+              <p className="inline-flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                <MapPin className="size-3 shrink-0" />
+                <span className="truncate max-w-[280px]">{ev.location}</span>
+              </p>
             )}
           </div>
-        ))}
-      </div>
-    </>
+        </div>
+      ),
+    },
+    {
+      id: 'date',
+      header: 'Tanggal Pementasan',
+      headClassName: 'px-6',
+      cellClassName: 'px-6 py-4',
+      cell: (ev) => (
+        <div className="space-y-0.5 text-xs sm:text-sm">
+          <span className="tabular-nums text-foreground block">
+            {formatEventAdminDateTime(ev.date, ev.status)}
+          </span>
+          {ev.end_date && ev.status !== 'completed' && (
+            <span className="text-[11px] text-muted-foreground block tabular-nums">
+              s.d. {formatEventAdminDateTime(ev.end_date, ev.status)}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status Pementasan',
+      headClassName: 'px-6',
+      cellClassName: 'px-6 py-4',
+      cell: (ev) => renderStatusText(ev),
+    },
+    {
+      id: 'actions',
+      header: 'Aksi',
+      headClassName: 'px-6 text-right',
+      cellClassName: 'px-6 py-4 text-right',
+      cell: (ev) => <div className="flex justify-end">{renderActionMenu(ev)}</div>,
+    },
+  ];
+
+  return (
+    <AdminDataTable
+      data={orderedEvents}
+      columns={columns}
+      keyExtractor={(ev) => ev.id}
+      loading={loading}
+      loadingText="Memuat jadwal pementasan..."
+      emptyState={
+        <div className="p-4 sm:p-6">
+          <AdminEmptyState
+            icon={CalendarDays}
+            title="Belum Ada Jadwal Pementasan"
+            description="Tambahkan pementasan baru atau arsip pertunjukan untuk otomatis mencatat ke Linimasa Sejarah, tiket, dan daftar tamu."
+            actionLabel={onAddEvent ? 'Tambah Pementasan' : undefined}
+            onAction={onAddEvent}
+          />
+        </div>
+      }
+      renderMobileCard={(ev) => (
+        <div className="flex flex-col gap-3 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-3 min-w-0">
+              {renderPosterThumb(ev)}
+              <div className="min-w-0">
+                <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-tight">
+                  {ev.title}
+                </p>
+                {(ev.creator || ev.director) && (
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                    {[
+                      ev.creator ? `Karya: ${ev.creator}` : null,
+                      ev.director ? `Sutradara: ${ev.director}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+              </div>
+            </div>
+            {renderActionMenu(ev)}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <CalendarDays className="size-3.5 shrink-0" />
+              <span className="tabular-nums text-foreground">
+                {formatEventAdminDateTime(ev.date, ev.status)}
+              </span>
+            </div>
+            {renderStatusText(ev)}
+          </div>
+
+          {ev.location && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <MapPin className="size-3.5 shrink-0" />
+              <span className="truncate">{ev.location}</span>
+            </div>
+          )}
+        </div>
+      )}
+    />
   );
 }
