@@ -125,7 +125,7 @@ export function EventsList({
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          onClick={() => window.open(`/preview?event=${ev.id}`, '_blank')}
+          onClick={() => window.open(`/undangan/preview?event=${ev.id}`, '_blank', 'noopener,noreferrer')}
           className="cursor-pointer"
         >
           <Eye />

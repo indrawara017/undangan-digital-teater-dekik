@@ -76,7 +76,7 @@ export function EventsStudioPanel({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => window.open(`/preview?event=${event.id}`, '_blank')}
+              onClick={() => window.open(`/undangan/preview?event=${event.id}`, '_blank', 'noopener,noreferrer')}
               className="cursor-pointer"
             >
               <Eye />

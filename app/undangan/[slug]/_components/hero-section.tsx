@@ -1,7 +1,6 @@
 'use client';
 
 import { motion, Variants } from 'framer-motion';
-import { OptimizedImage } from '@/components/ui/optimized-image';
 
 const heroStagger: Variants = {
   hidden: { opacity: 0 },
@@ -31,18 +30,16 @@ const heroScaleIn: Variants = {
   }
 };
 
-import type { EventItem, GuestItem, StorageFileItem } from '@/lib/types';
+import type { EventItem, GuestItem } from '@/lib/types';
 
 interface HeroSectionProps {
   bgUrl: string;
-  logos: StorageFileItem[];
-  getAssetUrl: (path: string) => string;
   eventData: EventItem;
   guest: GuestItem;
   formatIndonesianDate: (date: string) => string;
 }
 
-export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, formatIndonesianDate }: HeroSectionProps) {
+export function HeroSection({ bgUrl, eventData, guest, formatIndonesianDate }: HeroSectionProps) {
   return (
     <main className="relative min-h-dvh w-full overflow-hidden flex flex-col items-center justify-center">
       {/* HERO BACKGROUND IMAGE */}
@@ -71,47 +68,31 @@ export function HeroSection({ bgUrl, logos, getAssetUrl, eventData, guest, forma
         whileInView="visible" 
         viewport={{ once: false, amount: 0.15 }}
         variants={heroStagger}
-        className="flex-1 w-full flex flex-col items-center justify-center pb-16 md:pb-20 z-10"
+        className="flex-1 w-full max-w-3xl mx-auto px-6 flex flex-col items-center justify-center pb-20 md:pb-24 z-10"
       >
-      
-      {/* LOGOS (Replaces Tipografi/Judul) */}
-      {logos.length > 0 && (
-        <motion.div 
-          variants={heroFadeIn}
-          className="flex flex-wrap items-center justify-center gap-4 md:gap-6 mb-6 w-full px-4"
-        >
-          {logos.map((logo) => (
-            <OptimizedImage
-              key={logo.name}
-              src={getAssetUrl(`logos/${logo.name}`)}
-              alt="Logo"
-              width={160}
-              height={80}
-              sizes="160px"
-              style={{ width: 'auto' }}
-              className="h-12 sm:h-16 md:h-20 w-auto max-w-[160px] object-contain drop-shadow-lg"
-            />
-          ))}
-        </motion.div>
-      )}
 
+      {/* Urutan: Teater Dekik Mempersembahkan -> Karya -> Sutradara -> Judul */}
       <motion.div
         variants={heroFadeIn}
-        className="flex flex-col items-center justify-center gap-1.5 mb-4 w-full"
+        className="flex flex-col items-center justify-center gap-1.5 mb-5 w-full text-center"
       >
-        <p className="text-xs sm:text-sm md:text-base tracking-[0.3em] uppercase text-content font-medium text-center w-full drop-shadow-md">
+        <p className="text-xs sm:text-sm md:text-base tracking-[0.3em] uppercase text-content font-medium drop-shadow-md">
           Teater Dekik Mempersembahkan
         </p>
-        <p className="text-xs sm:text-sm tracking-wider text-content-secondary font-normal italic mt-0.5 text-center w-full drop-shadow-sm">
+        <p className="text-xs sm:text-sm md:text-base tracking-wider text-content-secondary font-normal italic mt-1 drop-shadow-sm">
           Karya: {eventData.creator || '[Nama Penulis Karya]'}
-          {eventData.director ? ` · Sutradara: ${eventData.director}` : ''}
         </p>
+        {eventData.director && (
+          <p className="text-xs sm:text-sm md:text-base tracking-wider text-content-secondary font-normal italic drop-shadow-sm">
+            Sutradara: {eventData.director}
+          </p>
+        )}
       </motion.div>
       
       {/* Typography Title */}
       <motion.h1 
         variants={heroScaleIn}
-        className="w-full text-center font-cormorant text-4xl md:text-5xl lg:text-6xl font-medium mb-6 pb-2 px-4 leading-tight drop-shadow-2xl text-transparent bg-clip-text bg-gradient-to-b from-content to-content-muted"
+        className="w-full text-center font-cormorant text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-medium mb-8 pb-2 leading-tight drop-shadow-2xl text-transparent bg-clip-text bg-gradient-to-b from-content to-content-muted"
       >
         {eventData.title}
       </motion.h1>

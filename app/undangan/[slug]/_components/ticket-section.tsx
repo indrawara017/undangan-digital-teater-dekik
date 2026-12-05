@@ -63,7 +63,7 @@ export function TicketSection({
         />
       </motion.div>
 
-      <motion.div variants={premiumScaleIn} className="w-full max-w-2xl relative">
+      <motion.div variants={premiumScaleIn} className="w-full max-w-3xl relative">
         <div
           className="relative aspect-[16/9] group cursor-zoom-in rounded-panel overflow-hidden border border-line shadow-elevated bg-surface"
           onClick={() => setZoomedImage(ticketUrl)}
@@ -72,7 +72,7 @@ export function TicketSection({
             src={ticketUrl}
             alt="Desain Tiket"
             fill
-            sizes="(max-width: 768px) 95vw, 672px"
+            sizes="(max-width: 768px) 95vw, 768px"
             className="object-cover drop-shadow-[0_0_30px_var(--app-border-subtle)] opacity-90 group-hover:opacity-100 group-hover:scale-102 transition-all duration-500"
             onError={() => setTicketError(true)}
           />

@@ -9,11 +9,12 @@ import type { StorageFileItem } from '@/lib/types';
 
 interface FooterSectionProps {
   sponsors: StorageFileItem[];
+  logos?: StorageFileItem[];
   config: Partial<GlobalConfig>;
   getAssetUrl: (path: string) => string;
 }
 
-export function FooterSection({ sponsors, config, getAssetUrl }: FooterSectionProps) {
+export function FooterSection({ sponsors, logos = [], config, getAssetUrl }: FooterSectionProps) {
   return (
     <>
       {sponsors.length > 0 && (
@@ -67,6 +68,37 @@ export function FooterSection({ sponsors, config, getAssetUrl }: FooterSectionPr
                   })}
                 </motion.div>
               </div>
+            </div>
+          </div>
+        </motion.section>
+      )}
+
+      {logos.length > 0 && (
+        <motion.section
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: false, amount: 0.15 }}
+          transition={{ duration: 0.8, ease: 'easeOut' }}
+          className={`pt-8 pb-6 md:pt-12 md:pb-10 px-6 relative ${
+            sponsors.length === 0 ? 'border-t border-line-subtle' : ''
+          }`}
+        >
+          <div className="max-w-4xl mx-auto text-center space-y-6">
+            <ScriptTypewriterHeader title="Logo Kolaborasi" subtitle="Bekerja Sama Dengan" align="center" />
+            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8 md:gap-12">
+              {logos.map((logo) => (
+                <div key={logo.name} className="h-12 md:h-16 flex items-center justify-center">
+                  <OptimizedImage
+                    src={getAssetUrl(`logos/${logo.name}`)}
+                    alt="Logo Kolaborasi"
+                    width={160}
+                    height={64}
+                    sizes="160px"
+                    style={{ width: 'auto' }}
+                    className="h-10 sm:h-12 md:h-14 w-auto max-w-[160px] object-contain opacity-85 hover:opacity-100 transition-opacity drop-shadow-sm"
+                  />
+                </div>
+              ))}
             </div>
           </div>
         </motion.section>

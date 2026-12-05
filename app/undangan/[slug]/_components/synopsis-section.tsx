@@ -63,10 +63,12 @@ export function SynopsisSection({
       whileInView="visible"
       viewport={{ once: false, amount: 0.15, margin: '0px 0px -100px 0px' }}
       variants={premiumStagger}
-      className="relative py-16 px-6 max-w-full mx-auto flex flex-col items-center justify-center gap-10"
+      className={`relative py-16 md:py-24 px-6 md:px-12 max-w-5xl mx-auto flex flex-col items-center justify-center gap-10 md:gap-16 ${
+        hasDescription ? 'md:flex-row' : ''
+      }`}
     >
       {hasDescription && (
-        <motion.div variants={premiumFadeIn} className="flex-1 space-y-6">
+        <motion.div variants={premiumFadeIn} className="flex-1 space-y-6 text-left">
           <div className="flex items-center gap-4">
             <div className="h-px w-10 bg-line-strong" />
             <span className="text-xs tracking-[0.3em] uppercase text-content-muted">
@@ -84,7 +86,7 @@ export function SynopsisSection({
 
       <motion.div
         variants={premiumScaleIn}
-        className="flex-1 w-full max-w-[230px] md:max-w-[280px] mx-auto"
+        className="w-full max-w-[230px] sm:max-w-[260px] md:max-w-[300px] shrink-0 mx-auto"
       >
         <div
           onClick={() => setZoomedImage(posterSrc)}
@@ -94,7 +96,7 @@ export function SynopsisSection({
             src={posterSrc}
             alt={`Poster ${eventData.title}`}
             fill
-            sizes="(max-width: 768px) 230px, 280px"
+            sizes="(max-width: 768px) 260px, 300px"
             className="object-cover opacity-90 group-hover:opacity-100 group-hover:scale-103 transition-all duration-500"
             onError={() => setPosterFailed(true)}
           />

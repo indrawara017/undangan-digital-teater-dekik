@@ -122,26 +122,39 @@ export function RsvpSection({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.96 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="mac-glass-elevated rounded-window p-5 sm:p-7 space-y-4 shadow-elevated relative overflow-hidden text-center max-w-sm mx-auto"
+              className="mac-glass-elevated rounded-window p-5 sm:p-7 space-y-4 shadow-elevated relative overflow-hidden text-center max-w-md mx-auto"
             >
               <div className="absolute -top-12 -right-12 w-40 h-40 rounded-pill bg-success-soft blur-3xl pointer-events-none" />
+
+              <div className="flex justify-center">
+                {isCheckedIn ? (
+                  <span className="inline-flex items-center gap-1.5 text-nano uppercase tracking-wider text-success font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5" /> Checked-In
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-nano uppercase tracking-wider text-success font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-pill bg-success animate-pulse" /> Tiket Aktif
+                  </span>
+                )}
+              </div>
               
-              <div className="border-b border-line pb-3 space-y-1 text-left">
-                <div className="flex items-center justify-between">
-                  <span className="text-nano uppercase tracking-widest text-content-muted font-medium truncate pr-2">{guest.name}</span>
-                  {isCheckedIn ? (
-                    <span className="inline-flex items-center gap-1.5 text-nano uppercase tracking-wider text-success font-semibold shrink-0">
-                      <ShieldCheck className="w-3.5 h-3.5" /> Checked-In
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-nano uppercase tracking-wider text-success font-semibold shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-pill bg-success animate-pulse" /> Tiket Aktif
-                    </span>
-                  )}
+              <div className="border-b border-line pb-3.5 flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1 text-left space-y-0.5">
+                  <span className="block text-nano uppercase tracking-widest text-content-subtle">
+                    Nama Undangan
+                  </span>
+                  <p className="text-sm sm:text-base font-medium text-content leading-snug break-words">
+                    {guest.name}
+                  </p>
                 </div>
-                <h3 className="font-cormorant text-xl font-medium text-content tracking-wide leading-tight">
-                  {eventData.title}
-                </h3>
+                <div className="min-w-0 flex-1 text-right space-y-0.5">
+                  <span className="block text-nano uppercase tracking-widest text-content-subtle">
+                    Pementasan
+                  </span>
+                  <h3 className="font-cormorant text-lg sm:text-xl font-medium text-content tracking-wide leading-snug break-words">
+                    {eventData.title}
+                  </h3>
+                </div>
               </div>
 
               <motion.div

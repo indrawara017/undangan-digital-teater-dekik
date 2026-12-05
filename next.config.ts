@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
         destination: '/admin/system',
         permanent: true,
       },
+      {
+        source: '/preview',
+        destination: '/undangan/preview',
+        permanent: false,
+      },
     ];
   },
   async headers() {

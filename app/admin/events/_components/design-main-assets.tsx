@@ -24,7 +24,7 @@ interface ResolvedAssetState {
 const ASSET_FIELDS = [
   { name: 'design.jpg', label: 'Poster Pementasan (9:16)' },
   { name: 'background.jpg', label: 'Visual Background' },
-  { name: 'ticket.jpg', label: 'Desain Tiket' },
+  { name: 'ticket.jpg', label: 'Desain Tiket (16:9)' },
 ] as const;
 
 export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
@@ -148,6 +148,7 @@ export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
       <CardContent className="px-0 grid grid-cols-1 md:grid-cols-3 gap-6">
         {ASSET_FIELDS.map((field) => {
           const isPoster = field.name === 'design.jpg';
+          const isTicket = field.name === 'ticket.jpg';
           const isUploading = uploadingImage === field.name;
           const resolved = resolvedAssets[field.name];
           const targetFileName = resolved?.fileName || field.name;
@@ -173,7 +174,11 @@ export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
               <div
                 className={cn(
                   'relative rounded-xl border border-dashed border-border/70 bg-muted/30 overflow-hidden group flex items-center justify-center',
-                  isPoster ? 'w-full max-w-[190px] mx-auto aspect-[9/16]' : 'w-full h-52',
+                  isPoster
+                    ? 'w-full max-w-[190px] mx-auto aspect-[9/16]'
+                    : isTicket
+                      ? 'w-full aspect-[16/9]'
+                      : 'w-full h-52',
                 )}
               >
                 <input
@@ -191,10 +196,7 @@ export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
                   <img
                     src={imageUrl}
                     alt={field.label}
-                    className={cn(
-                      'w-full h-full',
-                      isPoster ? 'object-cover object-center' : 'object-contain p-3',
-                    )}
+                    className="w-full h-full object-cover object-center"
                     onError={() =>
                       setFailedUrls((prev) => ({ ...prev, [field.name]: imageUrl }))
                     }
@@ -236,8 +238,13 @@ export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
       </CardContent>
 
       <ImageCropperDialog
+        key={pendingAssetCrop?.fileName || 'asset-cropper'}
         file={pendingAssetCrop?.file ?? null}
-        title={`Crop ${pendingAssetCrop?.label || 'Gambar'}`}
+        title={
+          pendingAssetCrop?.fileName === 'background.jpg'
+            ? 'Sesuaikan Visual Background'
+            : `Crop ${pendingAssetCrop?.label || 'Gambar'}`
+        }
         aspectPresets={
           pendingAssetCrop?.fileName === 'design.jpg'
             ? [
@@ -249,14 +256,25 @@ export function DesignMainAssets({ selectedEventId }: DesignMainAssetsProps) {
                   targetHeight: 1600,
                 },
               ]
-            : [
-                { id: '16:9', label: '16:9', ratio: 16 / 9 },
-                { id: '4:5', label: '4:5', ratio: 4 / 5 },
-                { id: '1:1', label: '1:1', ratio: 1 },
-                { id: 'free', label: 'Asli', ratio: null },
-              ]
+            : pendingAssetCrop?.fileName === 'ticket.jpg'
+              ? [
+                  {
+                    id: '16:9',
+                    label: '16:9 Landscape',
+                    ratio: 16 / 9,
+                    targetWidth: 1600,
+                    targetHeight: 900,
+                  },
+                ]
+              : [{ id: 'free', label: 'Asli', ratio: null }]
         }
-        initialAspectId={pendingAssetCrop?.fileName === 'design.jpg' ? '9:16' : 'free'}
+        initialAspectId={
+          pendingAssetCrop?.fileName === 'design.jpg'
+            ? '9:16'
+            : pendingAssetCrop?.fileName === 'ticket.jpg'
+              ? '16:9'
+              : 'free'
+        }
         preferredFormat="jpeg"
         maxDimension={1920}
         quality={0.9}

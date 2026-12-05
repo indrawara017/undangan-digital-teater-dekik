@@ -303,29 +303,7 @@ export default function GuestClient({
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,var(--app-backdrop)_100%)] pointer-events-none" />
             </div>
 
-            <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full my-auto py-10 space-y-10 sm:space-y-12">
-              {logos.length > 0 && (
-                <motion.div 
-                  initial={{ opacity: 0, y: -15 }} 
-                  animate={{ opacity: 1, y: 0 }} 
-                  transition={{ delay: 0.1, duration: 0.8 }}
-                  className="flex flex-wrap items-center justify-center gap-4 mb-2"
-                >
-                  {logos.map((logo) => (
-                    <OptimizedImage
-                      key={logo.name}
-                      src={getAssetUrl(`logos/${logo.name}`)}
-                      alt="Logo"
-                      width={150}
-                      height={56}
-                      sizes="150px"
-                      style={{ width: 'auto' }}
-                      className="h-10 sm:h-14 w-auto max-w-[150px] object-contain drop-shadow-[0_0_12px_var(--app-border-strong)]"
-                    />
-                  ))}
-                </motion.div>
-              )}
-
+            <div className="relative z-10 flex flex-col items-center text-center max-w-lg w-full my-auto py-10 space-y-10 sm:space-y-12">
               <motion.div
                 initial={{ opacity: 0, y: 20, filter: 'blur(8px)' }}
                 animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
@@ -344,7 +322,7 @@ export default function GuestClient({
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.45, duration: 0.7 }}
-                className="flex flex-col w-full sm:w-auto gap-3 pt-2"
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-center w-full gap-3 pt-2"
               >
                 <button 
                   onClick={() => {
@@ -387,8 +365,8 @@ export default function GuestClient({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="bg-stage-noir text-content min-h-dvh selection:bg-primary-soft relative overflow-x-clip">
-      <div className="relative mx-auto w-full max-w-[480px] min-h-dvh bg-page md:border-x md:border-line-subtle md:shadow-elevated">
+    <div className="bg-page text-content min-h-dvh selection:bg-primary-soft relative overflow-x-clip">
+      <div className="relative w-full min-h-dvh bg-page">
       
       {wantsMusic && (
         <FloatingAudioPlayer 
@@ -407,8 +385,6 @@ export default function GuestClient({
         
         <HeroSection 
           bgUrl={bgUrl}
-          logos={logos}
-          getAssetUrl={getAssetUrl}
           eventData={eventData}
           guest={guest}
           formatIndonesianDate={formatIndonesianDate}
@@ -466,6 +442,7 @@ export default function GuestClient({
 
         <FooterSection 
           sponsors={sponsors} 
+          logos={logos}
           config={config} 
           getAssetUrl={getAssetUrl} 
         />

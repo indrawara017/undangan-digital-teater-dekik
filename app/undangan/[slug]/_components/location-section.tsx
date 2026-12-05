@@ -63,12 +63,12 @@ export function LocationSection({
 
         <div
           className={`flex flex-col ${
-            hasMap ? 'lg:flex-row items-center gap-10 md:gap-14' : 'items-center text-center'
+            hasMap ? 'md:flex-row items-center justify-between gap-10 md:gap-14' : 'items-center text-center'
           }`}
         >
           <motion.div
             variants={premiumFadeIn}
-            className={`space-y-6 w-full ${hasMap ? 'flex-1 text-left' : 'max-w-lg text-center'}`}
+            className={`space-y-6 w-full ${hasMap ? 'flex-1 text-center md:text-left' : 'max-w-lg text-center'}`}
           >
             <div className="flex flex-col gap-5">
               <div className="flex flex-col">
@@ -92,9 +92,7 @@ export function LocationSection({
                     href={eventData.gmaps_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-inverse text-inverse-foreground text-xs font-medium uppercase tracking-widest rounded-pill hover:bg-inverse-hover transition-colors w-fit shadow-control ${
-                      hasMap ? '' : 'mx-auto'
-                    }`}
+                    className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-inverse text-inverse-foreground text-xs font-medium uppercase tracking-widest rounded-pill hover:bg-inverse-hover transition-colors w-fit shadow-control mx-auto md:mx-0"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z" />
@@ -109,7 +107,7 @@ export function LocationSection({
           {hasMap && eventData.gmaps_url && (
             <motion.div
               variants={premiumScaleIn}
-              className="flex-1 w-full h-[260px] sm:h-[320px] lg:h-[340px] border border-line-strong bg-surface rounded-panel overflow-hidden relative shadow-elevated"
+              className="w-full max-w-[340px] sm:max-w-[380px] md:max-w-[400px] aspect-square shrink-0 mx-auto md:mx-0 border border-line-strong bg-surface rounded-panel overflow-hidden relative shadow-elevated"
             >
               <iframe
                 src={eventData.gmaps_url}
@@ -122,7 +120,7 @@ export function LocationSection({
                 allowFullScreen={true}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                className="w-full h-full"
+                className="absolute inset-0 w-full h-full"
               />
             </motion.div>
           )}
