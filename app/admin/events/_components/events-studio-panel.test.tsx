@@ -34,7 +34,7 @@ vi.mock('./design-gallery', () => ({
 }));
 
 describe('EventsStudioPanel', () => {
-  it('merender studio aset terintegrasi untuk pementasan terpilih dengan tombol kembali dan tab aset', () => {
+  it('menampilkan seluruh bagian aset dan tim secara langsung tanpa tab serta tombol aksi utama', () => {
     const onBack = vi.fn();
     const onEditEvent = vi.fn();
 
@@ -54,17 +54,28 @@ describe('EventsStudioPanel', () => {
     );
 
     expect(screen.getByText('Sandyakala')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+
     expect(screen.getByTestId('design-main-assets')).toHaveTextContent('ev-1');
-    expect(screen.getByRole('tab', { name: /aset visual/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /audio/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /pemeran & tim/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /logo & sponsor/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /galeri/i })).toBeInTheDocument();
+    expect(screen.getByTestId('design-audio-assets')).toBeInTheDocument();
+    expect(screen.getByTestId('design-cast-assigner')).toHaveTextContent('ev-1');
+    expect(screen.getByTestId('design-logos')).toHaveTextContent('ev-1');
+    expect(screen.getByTestId('design-sponsors')).toHaveTextContent('ev-1');
+    expect(screen.getByTestId('design-gallery')).toHaveTextContent('ev-1');
 
-    fireEvent.click(screen.getByRole('button', { name: /kembali/i }));
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { name: /aset visual utama/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /audio & soundtrack/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /pemeran & tim produksi/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /logo kolaborasi & sponsor/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /galeri dokumentasi/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /edit info/i }));
-    expect(onEditEvent).toHaveBeenCalledTimes(1);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    fireEvent.click(screen.getByRole('button', { name: /preview undangan/i }));
+    expect(openSpy).toHaveBeenCalledWith(
+      '/undangan/preview?event=ev-1',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    openSpy.mockRestore();
   });
 });

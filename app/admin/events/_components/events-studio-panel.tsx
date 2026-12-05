@@ -1,8 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import {
-  ArrowLeft,
-  Edit2,
   Eye,
   ImageIcon,
   Images,
@@ -16,10 +15,13 @@ import { DesignGallery } from './design-gallery';
 import { DesignLogos } from './design-logos';
 import { DesignMainAssets } from './design-main-assets';
 import { DesignSponsors } from './design-sponsors';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { formatEventAdminDateTime } from '@/lib/public-events';
+import {
+  getReferenceTimestamp,
+  isPublicEventCompleted,
+} from '@/lib/public-events';
 import type { EventItem } from '@/lib/types';
 
 interface EventsStudioPanelProps {
@@ -29,114 +31,123 @@ interface EventsStudioPanelProps {
   onRefresh: () => void;
 }
 
+function StudioSection({
+  id,
+  icon: Icon,
+  title,
+  children,
+}: {
+  id: string;
+  icon: typeof ImageIcon;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-20 space-y-3">
+      <div className="flex items-center gap-2.5">
+        <div className="size-8 rounded-lg border bg-muted/40 text-foreground flex items-center justify-center shrink-0">
+          <Icon className="size-4" />
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-sm sm:text-base font-semibold text-foreground leading-tight">
+            {title}
+          </h3>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function EventsStudioPanel({
   event,
-  onBack,
-  onEditEvent,
   onRefresh,
 }: EventsStudioPanelProps) {
+  const completed = isPublicEventCompleted(event, getReferenceTimestamp());
+
   return (
-    <div className="flex flex-col gap-5 pb-10">
+    <div className="flex flex-col gap-6 sm:gap-7 pb-12">
       <Card className="p-4 sm:p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onBack}
-              className="shrink-0 cursor-pointer"
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 className="text-base sm:text-lg font-semibold text-foreground break-words">
+              {event.title}
+            </h2>
+            <Badge
+              variant={completed ? 'secondary' : 'default'}
+              className="text-[11px] font-medium shrink-0"
             >
-              <ArrowLeft />
-              <span>Kembali</span>
-            </Button>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-semibold text-foreground truncate">
-                {event.title}
-              </h2>
-              <p className="text-xs text-muted-foreground truncate">
-                {formatEventAdminDateTime(event.date, event.status)}
-                {event.location ? ` · ${event.location}` : ''}
-              </p>
-            </div>
+              {completed ? 'Sudah Selesai' : 'Akan Dimulai'}
+            </Badge>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onEditEvent(event)}
-              className="cursor-pointer"
-            >
-              <Edit2 />
-              <span>Edit Info</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => window.open(`/undangan/preview?event=${event.id}`, '_blank', 'noopener,noreferrer')}
-              className="cursor-pointer"
-            >
-              <Eye />
-              <span>Preview Undangan</span>
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() =>
+              window.open(`/undangan/preview?event=${event.id}`, '_blank', 'noopener,noreferrer')
+            }
+            className="w-full sm:w-auto shrink-0 cursor-pointer"
+          >
+            <Eye />
+            <span>Preview Undangan</span>
+          </Button>
         </div>
       </Card>
 
-      <Tabs defaultValue="visual" className="w-full gap-4">
-        <TabsList className="w-full justify-start overflow-x-auto h-auto flex-wrap sm:flex-nowrap gap-1 p-1">
-          <TabsTrigger value="visual" className="px-3 py-1.5 text-xs sm:text-sm cursor-pointer">
-            <ImageIcon />
-            <span>Aset Visual</span>
-          </TabsTrigger>
-          <TabsTrigger value="audio" className="px-3 py-1.5 text-xs sm:text-sm cursor-pointer">
-            <Music />
-            <span>Audio</span>
-          </TabsTrigger>
-          <TabsTrigger value="cast" className="px-3 py-1.5 text-xs sm:text-sm cursor-pointer">
-            <Users />
-            <span>Pemeran &amp; Tim</span>
-          </TabsTrigger>
-          <TabsTrigger value="branding" className="px-3 py-1.5 text-xs sm:text-sm cursor-pointer">
-            <Layers />
-            <span>Logo &amp; Sponsor</span>
-          </TabsTrigger>
-          <TabsTrigger value="gallery" className="px-3 py-1.5 text-xs sm:text-sm cursor-pointer">
-            <Images />
-            <span>Galeri</span>
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="visual">
+      {/* 1. Aset Visual Utama */}
+      <StudioSection
+        id="studio-visual"
+        icon={ImageIcon}
+        title="Aset Visual Utama"
+      >
+        <Card className="p-4 sm:p-5">
           <DesignMainAssets key={event.id} selectedEventId={event.id} />
-        </TabsContent>
+        </Card>
+      </StudioSection>
 
-        <TabsContent value="audio">
-          <DesignAudioAssets
-            key={event.id}
-            selectedEvent={event}
-            fetchData={onRefresh}
-          />
-        </TabsContent>
+      {/* 2. Audio & Soundtrack */}
+      <StudioSection
+        id="studio-audio"
+        icon={Music}
+        title="Audio & Soundtrack"
+      >
+        <DesignAudioAssets
+          key={event.id}
+          selectedEvent={event}
+          fetchData={onRefresh}
+        />
+      </StudioSection>
 
-        <TabsContent value="cast">
-          <DesignCastAssigner eventId={event.id} />
-        </TabsContent>
+      {/* 3. Pemeran & Tim Produksi */}
+      <StudioSection
+        id="studio-cast"
+        icon={Users}
+        title="Pemeran & Tim Produksi"
+      >
+        <DesignCastAssigner eventId={event.id} />
+      </StudioSection>
 
-        <TabsContent value="branding">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <DesignLogos eventId={event.id} />
-            <DesignSponsors eventId={event.id} />
-          </div>
-        </TabsContent>
+      {/* 4. Logo Kolaborasi & Sponsor */}
+      <StudioSection
+        id="studio-branding"
+        icon={Layers}
+        title="Logo Kolaborasi & Sponsor"
+      >
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+          <DesignLogos eventId={event.id} />
+          <DesignSponsors eventId={event.id} />
+        </div>
+      </StudioSection>
 
-        <TabsContent value="gallery">
-          <DesignGallery eventId={event.id} />
-        </TabsContent>
-      </Tabs>
+      {/* 5. Galeri Dokumentasi */}
+      <StudioSection
+        id="studio-gallery"
+        icon={Images}
+        title="Galeri Dokumentasi"
+      >
+        <DesignGallery eventId={event.id} />
+      </StudioSection>
     </div>
   );
 }

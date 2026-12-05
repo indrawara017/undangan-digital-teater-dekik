@@ -13,6 +13,7 @@ const QRScannerModal = dynamic(
   () => import('@/app/components/QRScannerModal').then((m) => m.QRScannerModal),
   { ssr: false },
 );
+import { AdminBreadcrumbProvider } from '@/components/admin-breadcrumb-context';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -180,15 +181,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           onOpenScanner={() => setIsScannerOpen(true)}
         />
         <SidebarInset className="md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border/70">
-          <SiteHeader
-            pendingOrdersCount={pendingOrdersCount}
-            onOpenScanner={() => setIsScannerOpen(true)}
-          />
-          <div className="flex flex-1 flex-col">
-            <div className="@container/main flex flex-1 flex-col gap-2 px-4 py-4 md:py-6 lg:px-6">
-              {children}
+          <AdminBreadcrumbProvider>
+            <SiteHeader
+              pendingOrdersCount={pendingOrdersCount}
+              onOpenScanner={() => setIsScannerOpen(true)}
+            />
+            <div className="flex flex-1 flex-col">
+              <div className="@container/main flex flex-1 flex-col gap-2 px-4 py-4 md:py-6 lg:px-6">
+                {children}
+              </div>
             </div>
-          </div>
+          </AdminBreadcrumbProvider>
         </SidebarInset>
       </SidebarProvider>
 

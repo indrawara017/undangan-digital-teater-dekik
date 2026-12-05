@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import { Ticket, CheckCircle2, Layers, Users } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
 import type { EventItem } from '@/lib/types';
 import { TicketsToolbar } from './tickets-toolbar';
@@ -27,6 +28,11 @@ export function TicketsView() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [tiers, setTiers] = useState<TicketTierForm[]>([]);
+
+  const selectedEvent = events.find((ev) => ev.id === selectedEventId);
+  useAdminBreadcrumb(
+    selectedEvent ? { trail: [{ label: selectedEvent.title }] } : null,
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');

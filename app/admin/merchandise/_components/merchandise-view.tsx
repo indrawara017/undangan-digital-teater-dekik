@@ -12,6 +12,7 @@ import {
 import { revalidatePublicContent } from '@/lib/revalidate-client';
 import type { EventItem } from '@/lib/types';
 import { AdminStatStrip, ConfirmAlertDialog } from '@/app/admin/_components';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import { MerchandiseToolbar } from './merchandise-toolbar';
 import { MerchandiseList } from './merchandise-list';
 import { MerchandiseModal, type MerchandiseItem } from './merchandise-modal';
@@ -40,6 +41,22 @@ export function MerchandiseView() {
   const [selectedEventId, setSelectedEventId] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua Kategori');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const selectedScopeLabel =
+    selectedEventId === 'general'
+      ? 'Merchandise Umum'
+      : selectedEventId !== 'all'
+        ? events.find((ev) => ev.id === selectedEventId)?.title
+        : undefined;
+
+  useAdminBreadcrumb(
+    selectedScopeLabel
+      ? {
+          parentOnClick: () => setSelectedEventId('all'),
+          trail: [{ label: selectedScopeLabel }],
+        }
+      : null,
+  );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MerchandiseItem | null>(null);

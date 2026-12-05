@@ -43,6 +43,19 @@ interface EventsListProps {
   onAddEvent?: () => void;
 }
 
+function getEventTimestamp(date?: string | null): number {
+  const parsed = date ? Date.parse(date) : NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatEventCredits(ev: EventItem): string | null {
+  const parts = [
+    ev.creator ? `Karya: ${ev.creator}` : null,
+    ev.director ? `Sutradara: ${ev.director}` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 export function EventsList({
   events,
   loading = false,
@@ -53,13 +66,9 @@ export function EventsList({
   onAddEvent,
 }: EventsListProps) {
   const referenceTime = getReferenceTimestamp();
-  const orderedEvents = [...events].sort((a, b) => {
-    const aTime = a.date ? Date.parse(a.date) : NaN;
-    const bTime = b.date ? Date.parse(b.date) : NaN;
-    const safeA = Number.isFinite(aTime) ? aTime : 0;
-    const safeB = Number.isFinite(bTime) ? bTime : 0;
-    return safeB - safeA;
-  });
+  const orderedEvents = [...events].sort(
+    (a, b) => getEventTimestamp(b.date) - getEventTimestamp(a.date),
+  );
 
   const renderPosterThumb = (ev: EventItem) => {
     const src = getEventPosterUrl(ev.id, posterVersion);
@@ -166,32 +175,30 @@ export function EventsList({
       header: 'Nama Pementasan',
       headClassName: 'px-6',
       cellClassName: 'px-6 py-4 whitespace-normal',
-      cell: (ev) => (
-        <div className="flex items-start gap-3">
-          {renderPosterThumb(ev)}
-          <div className="min-w-0">
-            <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-snug">
-              {ev.title}
-            </p>
-            {(ev.creator || ev.director) && (
-              <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[320px]">
-                {[
-                  ev.creator ? `Karya: ${ev.creator}` : null,
-                  ev.director ? `Sutradara: ${ev.director}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+      cell: (ev) => {
+        const credits = formatEventCredits(ev);
+        return (
+          <div className="flex items-start gap-3">
+            {renderPosterThumb(ev)}
+            <div className="min-w-0">
+              <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-snug">
+                {ev.title}
               </p>
-            )}
-            {ev.location && (
-              <p className="inline-flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                <MapPin className="size-3 shrink-0" />
-                <span className="truncate max-w-[280px]">{ev.location}</span>
-              </p>
-            )}
+              {credits && (
+                <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[320px]">
+                  {credits}
+                </p>
+              )}
+              {ev.location && (
+                <p className="inline-flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                  <MapPin className="size-3 shrink-0" />
+                  <span className="truncate max-w-[280px]">{ev.location}</span>
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       id: 'date',
@@ -245,48 +252,44 @@ export function EventsList({
           />
         </div>
       }
-      renderMobileCard={(ev) => (
-        <div className="flex flex-col gap-3 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-start gap-3 min-w-0">
-              {renderPosterThumb(ev)}
-              <div className="min-w-0">
-                <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-tight">
-                  {ev.title}
-                </p>
-                {(ev.creator || ev.director) && (
-                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                    {[
-                      ev.creator ? `Karya: ${ev.creator}` : null,
-                      ev.director ? `Sutradara: ${ev.director}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+      renderMobileCard={(ev) => {
+        const credits = formatEventCredits(ev);
+        return (
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-3 min-w-0">
+                {renderPosterThumb(ev)}
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground text-base font-cormorant tracking-wide leading-tight">
+                    {ev.title}
                   </p>
-                )}
+                  {credits && (
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{credits}</p>
+                  )}
+                </div>
               </div>
+              {renderActionMenu(ev)}
             </div>
-            {renderActionMenu(ev)}
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <CalendarDays className="size-3.5 shrink-0" />
-              <span className="tabular-nums text-foreground">
-                {formatEventAdminDateTime(ev.date, ev.status)}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-1.5">
+                <CalendarDays className="size-3.5 shrink-0" />
+                <span className="tabular-nums text-foreground">
+                  {formatEventAdminDateTime(ev.date, ev.status)}
+                </span>
+              </div>
+              {renderStatusText(ev)}
             </div>
-            {renderStatusText(ev)}
-          </div>
 
-          {ev.location && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <MapPin className="size-3.5 shrink-0" />
-              <span className="truncate">{ev.location}</span>
-            </div>
-          )}
-        </div>
-      )}
+            {ev.location && (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <MapPin className="size-3.5 shrink-0" />
+                <span className="truncate">{ev.location}</span>
+              </div>
+            )}
+          </div>
+        );
+      }}
     />
   );
 }

@@ -6,6 +6,7 @@ import { CalendarClock, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { Card } from '@/components/ui/card';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import { AdminStatStrip, ConfirmAlertDialog, ImageCropperDialog } from '@/app/admin/_components';
 import { getEventPosterUrl } from '@/lib/assets';
 import { formatBytesToReadable } from '@/lib/image-crop';
@@ -32,6 +33,8 @@ const EventsStudioPanel = dynamic(
   { ssr: false },
 );
 
+const MAX_POSTER_FILE_BYTES = 15 * 1024 * 1024;
+
 const EMPTY_EVENT_FORM: EventFormState = {
   title: '',
   creator: '',
@@ -44,6 +47,46 @@ const EMPTY_EVENT_FORM: EventFormState = {
   gmaps_url: '',
   youtube_url: '',
 };
+
+function revokePosterPreviewBlob(url: string | null) {
+  if (url?.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function buildEventPayload(form: EventFormState, slug: string) {
+  const normalizedDate =
+    form.status === 'completed'
+      ? extractEventDateOnly(form.date)
+      : form.date.trim();
+
+  const normalizedEndDate =
+    form.status === 'upcoming' && form.end_date.trim()
+      ? extractEventDateOnly(form.end_date)
+      : null;
+
+  return {
+    title: form.title.trim(),
+    slug,
+    creator: form.creator?.trim() || '',
+    director: form.director?.trim() || null,
+    status: form.status,
+    date: normalizedDate || null,
+    end_date: normalizedEndDate,
+    location: form.location?.trim() || '',
+    description: form.description?.trim() || '',
+    gmaps_url: form.gmaps_url?.trim() || '',
+    youtube_url: form.youtube_url?.trim() || null,
+  };
+}
+
+function formatEventSaveError(error: { code?: string; message: string }, isEditing: boolean): string {
+  if (error.code === '23505') {
+    return 'Slug URL sudah dipakai pementasan lain.';
+  }
+  const action = isEditing ? 'memperbarui' : 'menambahkan';
+  return `Gagal ${action} pementasan: ${error.message}`;
+}
 
 export function EventsView() {
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -62,12 +105,6 @@ export function EventsView() {
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
   const [posterCacheBust, setPosterCacheBust] = useState<number>(0);
 
-  const revokePosterPreviewBlob = (url: string | null) => {
-    if (url && url.startsWith('blob:')) {
-      URL.revokeObjectURL(url);
-    }
-  };
-
   const resetPosterState = () => {
     setPosterPreviewUrl((prev) => {
       revokePosterPreviewBlob(prev);
@@ -80,7 +117,7 @@ export function EventsView() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
+    if (file.size > MAX_POSTER_FILE_BYTES) {
       toast.error('Ukuran file poster maksimal 15MB.');
       return;
     }
@@ -149,29 +186,7 @@ export function EventsView() {
         editingEvent?.slug?.trim() ||
         (await resolveUniqueEventSlug(eventForm.title, editingEvent?.id));
 
-      const normalizedDate =
-        eventForm.status === 'completed'
-          ? extractEventDateOnly(eventForm.date)
-          : eventForm.date.trim();
-
-      const normalizedEndDate =
-        eventForm.status === 'upcoming' && eventForm.end_date.trim()
-          ? extractEventDateOnly(eventForm.end_date)
-          : null;
-
-      const payload = {
-        title: eventForm.title.trim(),
-        slug: resolvedSlug,
-        creator: eventForm.creator?.trim() || '',
-        director: eventForm.director?.trim() || null,
-        status: eventForm.status,
-        date: normalizedDate || null,
-        end_date: normalizedEndDate,
-        location: eventForm.location?.trim() || '',
-        description: eventForm.description?.trim() || '',
-        gmaps_url: eventForm.gmaps_url?.trim() || '',
-        youtube_url: eventForm.youtube_url?.trim() || null,
-      };
+      const payload = buildEventPayload(eventForm, resolvedSlug);
 
       let targetId = editingEvent?.id;
       if (editingEvent) {
@@ -180,11 +195,7 @@ export function EventsView() {
           .update(payload)
           .eq('id', editingEvent.id);
         if (error) {
-          toast.error(
-            error.code === '23505'
-              ? 'Slug URL sudah dipakai pementasan lain.'
-              : 'Gagal memperbarui pementasan: ' + error.message,
-          );
+          toast.error(formatEventSaveError(error, true));
           return;
         }
       } else {
@@ -193,11 +204,7 @@ export function EventsView() {
           .insert([payload])
           .select('id');
         if (error) {
-          toast.error(
-            error.code === '23505'
-              ? 'Slug URL sudah dipakai pementasan lain.'
-              : 'Gagal menambahkan pementasan: ' + error.message,
-          );
+          toast.error(formatEventSaveError(error, false));
           return;
         }
         targetId = Array.isArray(insertedRows) ? insertedRows[0]?.id : undefined;
@@ -208,13 +215,15 @@ export function EventsView() {
       }
 
       const synced = await syncLinimasaSafely();
-      toast[synced ? 'success' : 'warning'](
-        synced
-          ? editingEvent
+      if (synced) {
+        toast.success(
+          editingEvent
             ? 'Pementasan berhasil diperbarui!'
-            : 'Pementasan baru ditambahkan!'
-          : 'Pementasan tersimpan, tetapi sinkronisasi Linimasa gagal.',
-      );
+            : 'Pementasan baru ditambahkan!',
+        );
+      } else {
+        toast.warning('Pementasan tersimpan, tetapi sinkronisasi Linimasa gagal.');
+      }
 
       closeModal();
       void revalidatePublicContent('events');
@@ -246,11 +255,11 @@ export function EventsView() {
     }
 
     const synced = await syncLinimasaSafely();
-    toast[synced ? 'success' : 'warning'](
-      synced
-        ? 'Pementasan berhasil dihapus.'
-        : 'Pementasan terhapus, tetapi sinkronisasi Linimasa gagal.',
-    );
+    if (synced) {
+      toast.success('Pementasan berhasil dihapus.');
+    } else {
+      toast.warning('Pementasan terhapus, tetapi sinkronisasi Linimasa gagal.');
+    }
     void revalidatePublicContent('events');
     void fetchData();
   };
@@ -312,6 +321,18 @@ export function EventsView() {
   const studioEvent = studioEventId
     ? events.find((ev) => ev.id === studioEventId)
     : undefined;
+  const pendingDeleteEvent = pendingDeleteEventId
+    ? events.find((ev) => ev.id === pendingDeleteEventId)
+    : undefined;
+
+  useAdminBreadcrumb(
+    studioEvent
+      ? {
+          parentOnClick: () => setStudioEventId(null),
+          trail: [{ label: studioEvent.title }],
+        }
+      : null,
+  );
 
   return (
     <div className="flex flex-col gap-4 pb-10">
@@ -372,9 +393,7 @@ export function EventsView() {
       <ConfirmAlertDialog
         open={Boolean(pendingDeleteEventId)}
         onOpenChange={(open) => !open && setPendingDeleteEventId(null)}
-        title={`Hapus pementasan "${
-          events.find((ev) => ev.id === pendingDeleteEventId)?.title || 'ini'
-        }"?`}
+        title={`Hapus pementasan "${pendingDeleteEvent?.title || 'ini'}"?`}
         description="Semua aset dan data terkait akan ikut dibersihkan."
         confirmLabel="Hapus Pementasan"
         onConfirm={executeDeleteEvent}

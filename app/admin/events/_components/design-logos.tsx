@@ -51,6 +51,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !eventId) return;
     setUploading(true);
 
@@ -65,7 +66,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
         const compressed = await compressImageFile(file, {
           maxDimension: 1200,
           quality: 0.9,
-          preferredFormat: file.type === 'image/png' ? 'webp' : 'webp',
+          preferredFormat: 'webp',
         });
         uploadBody = compressed.blob;
         ext = compressed.extension;
@@ -92,7 +93,6 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
     }
 
     setUploading(false);
-    e.target.value = '';
   };
 
   const executeDeleteLogo = async () => {
@@ -113,7 +113,7 @@ export function DesignLogos({ eventId }: DesignLogosProps) {
   return (
     <Card>
       <CardContent className="flex flex-col gap-4 pt-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">Daftar Logo</span>
             <Badge variant="secondary" className="tabular-nums">

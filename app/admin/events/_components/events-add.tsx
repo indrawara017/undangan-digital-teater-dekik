@@ -42,6 +42,11 @@ interface EventsAddProps {
   onPosterFileChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
+function extractGmapsUrl(raw: string): string {
+  const iframeMatch = raw.match(/src="([^"]+)"/);
+  return iframeMatch ? iframeMatch[1] : raw;
+}
+
 export function EventsAdd({
   isOpen,
   onClose,
@@ -204,12 +209,9 @@ export function EventsAdd({
               type="text"
               placeholder="Masukkan tautan Google Maps"
               value={eventForm.gmaps_url}
-              onChange={(e) => {
-                let val = e.target.value;
-                const iframeMatch = val.match(/src="([^"]+)"/);
-                if (iframeMatch) val = iframeMatch[1];
-                setEventForm({ ...eventForm, gmaps_url: val });
-              }}
+              onChange={(e) =>
+                setEventForm({ ...eventForm, gmaps_url: extractGmapsUrl(e.target.value) })
+              }
             />
           </div>
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import type { EventItem, InvitationItem } from '@/lib/types';
 import { RSVPView } from './RSVPView';
 
@@ -9,6 +10,11 @@ export function RsvpPageView() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
+
+  const selectedEvent = events.find((ev) => ev.id === selectedEventId);
+  useAdminBreadcrumb(
+    selectedEvent ? { trail: [{ label: selectedEvent.title }] } : null,
+  );
 
   useEffect(() => {
     const fetchData = async () => {

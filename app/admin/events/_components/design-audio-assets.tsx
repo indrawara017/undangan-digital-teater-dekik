@@ -20,10 +20,10 @@ interface DesignAudioAssetsProps {
 }
 
 export function DesignAudioAssets({ selectedEvent, fetchData }: DesignAudioAssetsProps) {
-  const [uploadingAudio, setUploadingAudio] = useState<boolean>(false);
-  const [cacheBust, setCacheBust] = useState<number>(0);
-  const [spotifyInput, setSpotifyInput] = useState<string>(selectedEvent?.spotify_url || '');
-  const [savingSpotify, setSavingSpotify] = useState<boolean>(false);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [cacheBust, setCacheBust] = useState(0);
+  const [spotifyInput, setSpotifyInput] = useState(selectedEvent?.spotify_url || '');
+  const [savingSpotify, setSavingSpotify] = useState(false);
 
   const selectedEventId = selectedEvent?.id;
   const isAudioEnabled = selectedEvent?.is_audio_enabled !== false;
@@ -135,7 +135,7 @@ export function DesignAudioAssets({ selectedEvent, fetchData }: DesignAudioAsset
               className="sr-only"
               title="Unggah Lagu Baru"
             />
-            <Button variant="outline" asChild className="w-full sm:w-auto cursor-pointer">
+            <Button variant="outline" asChild className="w-full lg:w-auto cursor-pointer">
               <label htmlFor="audio-upload-input">
                 <UploadCloud className="text-primary-content" />
                 <span>{uploadingAudio ? 'Mengunggah...' : 'Ganti Audio MP3'}</span>
@@ -163,7 +163,7 @@ export function DesignAudioAssets({ selectedEvent, fetchData }: DesignAudioAsset
               type="button"
               onClick={handleSaveSpotify}
               disabled={savingSpotify}
-              className="shrink-0 cursor-pointer"
+              className="w-full sm:w-auto shrink-0 cursor-pointer"
             >
               {savingSpotify ? 'Menyimpan...' : 'Simpan Spotify'}
             </Button>

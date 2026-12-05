@@ -145,7 +145,7 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
   return (
     <Card>
       <CardContent className="flex flex-col gap-4 pt-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               Foto Dokumentasi
@@ -186,7 +186,7 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
             description="Unggah foto dokumentasi pementasan atau balik layar untuk ditampilkan di halaman publik Galeri."
           />
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
             {items.map((item) => {
               const basePublicUrl = supabase.storage
                 .from('assets')
@@ -203,15 +203,15 @@ export function DesignGallery({ eventId }: DesignGalleryProps) {
                     alt={item.name}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-backdrop/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute top-2 right-2 lg:inset-0 lg:top-0 lg:right-0 lg:bg-backdrop/60 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity flex items-center justify-center">
                     <Button
                       type="button"
                       variant="destructive"
-                      size="icon"
+                      size="icon-sm"
                       onClick={() => setPendingDeletePhoto(item.name)}
                       aria-label={`Hapus foto ${item.name}`}
                       title="Hapus Foto"
-                      className="cursor-pointer"
+                      className="cursor-pointer shadow-sm lg:size-9"
                     >
                       <Trash2 />
                     </Button>

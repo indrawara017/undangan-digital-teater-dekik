@@ -6,6 +6,7 @@ import { getEventSlug } from '@/lib/assets';
 import { Users, CheckCircle2, Clock, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import { AdminEmptyState, AdminStatStrip } from '@/app/admin/_components';
 import type { EventItem, GuestItem, InvitationItem } from '@/lib/types';
 import { DistributionToolbar } from './distribution-toolbar';
@@ -17,6 +18,11 @@ export function DistributionView() {
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [loading, setLoading] = useState(true);
+
+  const selectedEvent = events.find((ev) => ev.id === selectedEventId);
+  useAdminBreadcrumb(
+    selectedEvent ? { trail: [{ label: selectedEvent.title }] } : null,
+  );
 
   const [filterCategory, setFilterCategory] = useState<string>('Semua');
   const [filterStatus, setFilterStatus] = useState<string>('Semua');

@@ -26,6 +26,7 @@ import type { EventItem, StorageFileItem } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import {
   Select,
   SelectContent,
@@ -57,6 +58,17 @@ export function SponsorsAdminView() {
   const [pendingDeleteName, setPendingDeleteName] = useState<string | null>(null);
 
   const storagePrefix = getSponsorStoragePrefix(scope);
+  const selectedScopeEvent =
+    scope !== 'global' ? events.find((ev) => ev.id === scope) : undefined;
+
+  useAdminBreadcrumb(
+    selectedScopeEvent
+      ? {
+          parentOnClick: () => setScope('global'),
+          trail: [{ label: selectedScopeEvent.title }],
+        }
+      : null,
+  );
 
   const loadScopeSponsors = useCallback(async (targetPrefix: string) => {
     const [scopedItems, globalItems] = await Promise.all([

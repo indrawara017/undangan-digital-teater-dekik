@@ -8,6 +8,7 @@ import { getPaymentMethodLabel } from '@/lib/payment';
 import { PAGINATION_LIMITS } from '@/lib/config/limits';
 import { applyQueryRange } from '@/lib/pagination';
 import { AdminPagination } from '@/app/admin/_components';
+import { useAdminBreadcrumb } from '@/components/admin-breadcrumb-context';
 import { OrdersToolbar } from './orders-toolbar';
 import { OrdersList } from './orders-list';
 import { OrdersModal, type OrderDetail } from './orders-modal';
@@ -26,6 +27,20 @@ export function OrdersView() {
     setSelectedEventId(val);
     setPage(1);
   };
+
+  const selectedEvent =
+    selectedEventId !== 'all'
+      ? events.find((ev) => ev.id === selectedEventId)
+      : undefined;
+
+  useAdminBreadcrumb(
+    selectedEvent
+      ? {
+          parentOnClick: () => handleSelectEvent('all'),
+          trail: [{ label: selectedEvent.title }],
+        }
+      : null,
+  );
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
     setPage(1);
