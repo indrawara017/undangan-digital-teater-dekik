@@ -61,6 +61,7 @@ export default function GuestClient({
   const [rsvpStatus, setRsvpStatus] = useState(invitation?.rsvp_status || null);
   const [isChangingRsvp, setIsChangingRsvp] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
   const isCheckedIn = !!invitation?.checked_in;
   const [cast, setCast] = useState<StorageFileItem[]>([]);
   const [assignedCast, setAssignedCast] = useState<AssignedCastItem[]>([]);
@@ -78,6 +79,7 @@ export default function GuestClient({
     if (isPreview) return; // Disable RSVP in preview mode
 
     setIsUpdating(true);
+    setRsvpError(null);
     try {
       const res = await fetch('/api/rsvp', {
         method: 'POST',
@@ -88,13 +90,24 @@ export default function GuestClient({
           status,
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean };
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
       if (res.ok && json.success) {
         setRsvpStatus(status);
         setIsChangingRsvp(false);
+      } else {
+        setRsvpError(
+          json.message ||
+            json.error ||
+            'Gagal menyimpan konfirmasi kehadiran. Silakan coba lagi.',
+        );
       }
     } catch (err) {
       console.error('RSVP update error:', err);
+      setRsvpError('Koneksi terganggu saat menyimpan RSVP. Silakan coba lagi.');
     } finally {
       setIsUpdating(false);
     }
@@ -447,6 +460,7 @@ export default function GuestClient({
             invitation={invitation}
             handleRSVP={handleRSVP}
             isUpdating={isUpdating}
+            rsvpError={rsvpError}
           />
         )}
 

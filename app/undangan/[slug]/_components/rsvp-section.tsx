@@ -37,11 +37,12 @@ interface RsvpSectionProps {
   invitation: InvitationItem;
   handleRSVP: (status: 'attending' | 'declined') => void;
   isUpdating: boolean;
+  rsvpError?: string | null;
 }
 
 export function RsvpSection({ 
   isPreview, rsvpStatus, isChangingRsvp, setIsChangingRsvp, 
-  isCheckedIn, guest, eventData, invitation, handleRSVP, isUpdating 
+  isCheckedIn, guest, eventData, invitation, handleRSVP, isUpdating, rsvpError 
 }: RsvpSectionProps) {
   const qrCardRef = useRef<HTMLDivElement>(null);
   const justConfirmedRef = useRef(false);
@@ -156,7 +157,7 @@ export function RsvpSection({
                   fgColor="var(--app-qr-fg)" 
                   level="H" 
                   imageSettings={{
-                    src: "/logo_teater.png",
+                    src: "/logo.png",
                     x: undefined,
                     y: undefined,
                     height: 40,
@@ -201,7 +202,15 @@ export function RsvpSection({
                   Kami memahami Anda berhalangan hadir. Semoga kita dapat berjumpa di pementasan Teater Dekik berikutnya.
                 </p>
               </div>
-              <div className="pt-2">
+              <div className="pt-2 space-y-3">
+                {rsvpError && (
+                  <p
+                    role="alert"
+                    className="rounded-compact border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger"
+                  >
+                    {rsvpError}
+                  </p>
+                )}
                 <button
                   onClick={() => handleRSVP('attending')}
                   disabled={isUpdating}
@@ -222,6 +231,14 @@ export function RsvpSection({
               transition={{ duration: 0.4 }}
               className="p-8 mac-glass rounded-control space-y-6"
             >
+              {rsvpError && (
+                <p
+                  role="alert"
+                  className="rounded-compact border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger"
+                >
+                  {rsvpError}
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -242,7 +259,7 @@ export function RsvpSection({
                   <span className="relative z-10">{isUpdating ? 'Menyimpan...' : 'Maaf, Tidak Hadir'}</span>
                 </button>
               </div>
-              {rsvpStatus && (
+              {isChangingRsvp && (rsvpStatus === 'attending' || rsvpStatus === 'declined') && (
                 <div className="pt-4 border-t border-line-subtle">
                   <button
                     onClick={() => setIsChangingRsvp(false)}

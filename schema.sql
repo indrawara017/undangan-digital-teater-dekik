@@ -420,6 +420,31 @@ BEGIN
 END;
 $$;
 
+-- 9.5 Pembaruan RSVP Tamu Undangan secara Terbatas (Hanya kolom rsvp_status)
+CREATE OR REPLACE FUNCTION public.update_guest_rsvp(
+  p_invitation_id UUID,
+  p_guest_id UUID,
+  p_status TEXT
+)
+RETURNS TABLE (id UUID, rsvp_status TEXT)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_status IS NULL OR p_status NOT IN ('attending', 'declined') THEN
+    RAISE EXCEPTION 'Status RSVP tidak valid' USING ERRCODE = '22023';
+  END IF;
+
+  RETURN QUERY
+  UPDATE public.invitations AS i
+  SET rsvp_status = p_status
+  WHERE i.id = p_invitation_id
+    AND i.guest_id = p_guest_id
+  RETURNING i.id, i.rsvp_status;
+END;
+$$;
+
 REVOKE ALL ON FUNCTION public.decrease_quota_atomic(UUID, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.decrease_quota_atomic(UUID, INTEGER) TO service_role;
 
@@ -431,6 +456,9 @@ GRANT EXECUTE ON FUNCTION public.restore_quota(UUID) TO authenticated, service_r
 
 REVOKE ALL ON FUNCTION public.expire_pending_orders() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.expire_pending_orders() TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.update_guest_rsvp(UUID, UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.update_guest_rsvp(UUID, UUID, TEXT) TO anon, authenticated, service_role;
 
 
 -- ==============================================================================
